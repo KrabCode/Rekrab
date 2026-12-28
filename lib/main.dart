@@ -8,6 +8,7 @@ import 'ui/theme.dart';
 import 'ui/zoom.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   final sounds = ActionSounds()..load();
   final game = Game(
     save: SaveFile.standard(),
