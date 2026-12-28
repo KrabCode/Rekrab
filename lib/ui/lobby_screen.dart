@@ -161,6 +161,8 @@ class LobbyScreen extends StatelessWidget {
                     hands == 0
                         ? '0 hands'
                         : '${signed(net)} in ${handCount(hands)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 13, color: selected ? ink : mist)),
               ],
             ),

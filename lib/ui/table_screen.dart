@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +9,7 @@ import '../engine/holdem.dart';
 import '../game/game.dart';
 import 'action_bar.dart';
 import 'canvas.dart';
+import 'chips.dart';
 import 'crab_button.dart';
 import 'playing_card.dart';
 import 'review_screen.dart';
@@ -26,7 +29,7 @@ const _betSpots = [
   Offset(796, 420),
   Offset(376, 350),
   Offset(396, 222),
-  Offset(780, 190),
+  Offset(806, 190),
   Offset(884, 222),
   Offset(904, 350),
 ];
@@ -114,10 +117,15 @@ class TableScreen extends StatelessWidget {
           Positioned(
             left: 390,
             width: 500,
-            top: 212,
-            child: Text(_potText(h),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium),
+            top: 186,
+            height: 50,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: h.finished
+                  ? Text(_potText(h),
+                      style: Theme.of(context).textTheme.titleMedium)
+                  : ChipPiles(h.pot, label: _potText(h)),
+            ),
           ),
           Positioned(
             left: 390,
@@ -149,7 +157,8 @@ class TableScreen extends StatelessWidget {
             if (h.seats[i].won > 0)
               Positioned.fill(
                 key: ValueKey((h, i)),
-                child: IgnorePointer(child: _PotSlide(to: _seatSpots[i])),
+                child: IgnorePointer(child: _PotSlide(
+                    amount: h.seats[i].won, to: _seatSpots[i])),
               ),
       ],
     );
@@ -221,7 +230,7 @@ class TableScreen extends StatelessWidget {
           child: _Pod(game: game, hand: h, seat: seat),
         ),
       if (s.streetBet > 0 && !h.finished)
-        _centered(_betSpots[seat], _Bet(s.streetBet)),
+        _centered(_betSpots[seat], ChipPiles(s.streetBet)),
       if (h.button == seat)
         Positioned(
           left: spot.dx + (seat == hero ? -134 : 70),
@@ -269,10 +278,10 @@ class TableScreen extends StatelessWidget {
   }
 
   Widget _centered(Offset at, Widget child) => Positioned(
-        left: at.dx - 60,
-        top: at.dy - 14,
-        width: 120,
-        height: 28,
+        left: at.dx - 110,
+        top: at.dy - 24,
+        width: 220,
+        height: 48,
         child: Center(child: child),
       );
 
@@ -530,79 +539,47 @@ class _Pod extends StatelessWidget {
   }
 }
 
-class _Bet extends StatelessWidget {
-  const _Bet(this.amount);
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _Chip(16),
-          const SizedBox(width: 6),
-          Text('$amount',
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        ],
-      );
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip(this.size);
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: ink,
-          shape: BoxShape.circle,
-          border: Border.all(color: foam, width: size / 4),
-        ),
-      );
-}
-
 /// Slides a handful of chips from the pot to a winner, once. The timing
 /// matches the win sound.
 class _PotSlide extends StatelessWidget {
-  const _PotSlide({required this.to});
+  const _PotSlide({required this.amount, required this.to});
 
+  final int amount;
   final Offset to;
 
   static const _pot = Offset(640, 226);
   static const _size = 22.0;
-  static const _scatter = [
-    Offset(-16, -8), Offset(14, -12), Offset(0, 4), Offset(-20, 12), //
-    Offset(18, 10), Offset(4, -20),
-  ];
+  static const _most = 10;
 
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return const SizedBox();
+    final chips = chipsFor(amount).take(_most).toList();
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 1000),
       builder: (_, t, __) => Stack(
         children: [
           if (t < 1)
-            for (var i = 0; i < _scatter.length; i++) _chip(i, t),
+            for (var i = 0; i < chips.length; i++) _chip(chips[i], i, t),
         ],
       ),
     );
   }
 
-  Widget _chip(int i, double t) {
-    final start = .15 + i * .04;
+  Widget _chip(int value, int i, double t) {
+    final start = .15 + i * .025;
+    // A sunflower spiral spreads any number of chips evenly.
+    final scatter = Offset.fromDirection(i * 2.4, 8 * sqrt(i));
     final moved =
         Interval(start, start + .5, curve: Curves.easeInOutCubic).transform(t);
-    final at = Offset.lerp(_pot + _scatter[i], to + _scatter[i] * .5, moved)!;
+    final at = Offset.lerp(_pot + scatter, to + scatter * .5, moved)!;
     return Positioned(
       left: at.dx - _size / 2,
       top: at.dy - _size / 2,
       child: Opacity(
         opacity: 1 - const Interval(.88, 1).transform(t),
-        child: const _Chip(_size),
+        child: PokerChip(value, size: _size),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +17,7 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     game = Game(
+        random: Random(2),
         grader: (view, action, types, random) async =>
             review(view, action, types, random, rollouts: 5));
     await tester.pumpWidget(RekrabApp(game: game));
