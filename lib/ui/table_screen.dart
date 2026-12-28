@@ -1,0 +1,590 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../bots/coach.dart';
+import '../engine/evaluator.dart';
+import '../engine/holdem.dart';
+import '../game/game.dart';
+import 'action_bar.dart';
+import 'canvas.dart';
+import 'crab_button.dart';
+import 'playing_card.dart';
+import 'review_screen.dart';
+import 'theme.dart';
+
+/// Pod centres by seat, clockwise from the hero.
+const _seatSpots = [
+  Offset(640, 500),
+  Offset(196, 392),
+  Offset(226, 176),
+  Offset(640, 146),
+  Offset(1054, 176),
+  Offset(1084, 392),
+];
+
+const _betSpots = [
+  Offset(796, 420),
+  Offset(376, 350),
+  Offset(396, 222),
+  Offset(780, 190),
+  Offset(884, 222),
+  Offset(904, 350),
+];
+
+class TableScreen extends StatelessWidget {
+  const TableScreen({super.key, required this.game});
+
+  final Game game;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leave(context);
+        },
+        child: Scaffold(
+          body: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.space): _next,
+              const SingleActivator(LogicalKeyboardKey.keyF): () {
+                if (game.heroToAct && game.hand!.toCall(hero) > 0) {
+                  game.act(const PlayerAction.fold());
+                }
+              },
+              const SingleActivator(LogicalKeyboardKey.keyC): () =>
+                  game.act(const PlayerAction.call()),
+            },
+            child: Focus(
+              autofocus: true,
+              child: ListenableBuilder(
+                listenable: game,
+                builder: (context, _) => ScaledCanvas(child: _table(context)),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  void _next() => game.handRunning ? game.skipToEnd() : game.deal();
+
+  Future<void> _leave(BuildContext context) async {
+    final h = game.hand;
+    if (game.handRunning && !game.heroFolded && h!.seats[hero].totalBet > 0) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Leave during this hand?'),
+          content: Text('You give up the ${h.seats[hero].totalBet} '
+              'you have in the pot.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep playing')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Leave table')),
+          ],
+        ),
+      );
+      if (sure != true || !context.mounted) return;
+    }
+    Navigator.pop(context);
+    game.leave();
+  }
+
+  Widget _table(BuildContext context) {
+    final h = game.hand;
+    return Stack(
+      children: [
+        Positioned(
+          left: 180,
+          top: 104,
+          width: 920,
+          height: 392,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: felt,
+              borderRadius: BorderRadius.circular(196),
+              border: Border.all(color: line, width: 2),
+            ),
+          ),
+        ),
+        Positioned(top: 0, left: 0, right: 0, height: 56, child: _top(context)),
+        if (h != null) ...[
+          Positioned(
+            left: 390,
+            width: 500,
+            top: 212,
+            child: Text(_potText(h),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium),
+          ),
+          Positioned(
+            left: 390,
+            width: 500,
+            top: 244,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final card in h.board)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: PlayingCard(card, width: 62),
+                  ),
+              ],
+            ),
+          ),
+          for (var i = 0; i < 6; i++) ..._seat(h, i),
+        ],
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 168,
+          child: ColoredBox(color: panel, child: _bottom(context, h)),
+        ),
+        if (h != null) ..._hero(h),
+      ],
+    );
+  }
+
+  String _potText(HoldemHand h) {
+    if (!h.finished) {
+      final side = h.runningOut ? h.pots().where((p) => p.amount > 0) : const <Pot>[];
+      return side.length > 1
+          ? 'Pots ${side.map((p) => p.amount).join(', ')}'
+          : 'Pot ${h.pot}';
+    }
+    final winners = [for (var i = 0; i < 6; i++) if (h.seats[i].won > 0) i];
+    final names = winners.map((i) => playerNames[i]).join(' and ');
+    final verb = winners.length > 1 || winners.first == hero ? 'win' : 'wins';
+    if (winners.length > 1) return '$names $verb a share';
+    final how = h.showdown ? ' with ${describe(h.scoreOf(winners.first))}' : '';
+    return '$names $verb ${h.seats[winners.first].won}$how';
+  }
+
+  Widget _top(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            TextButton(
+                onPressed: () => _leave(context),
+                child: const Text('Leave table')),
+            const SizedBox(width: 16),
+            Text('${game.stakes.name} no-limit'),
+            const SizedBox(width: 24),
+            Text('${signed(game.sessionNet)} in ${handCount(game.sessionHands)}',
+                style: TextStyle(color: netColor(game.sessionNet))),
+            const Spacer(),
+            _SettingsBar(game),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: game.history.isEmpty
+                  ? null
+                  : () => openReview(context, game),
+              child: const Text('Review hands'),
+            ),
+          ],
+        ),
+      );
+
+  List<Widget> _seat(HoldemHand h, int seat) {
+    final s = h.seats[seat];
+    final spot = _seatSpots[seat];
+    final showing = !s.folded && (h.runningOut || h.showdown);
+    return [
+      if (seat != hero && !s.folded)
+        Positioned(
+          left: spot.dx - 48,
+          top: spot.dy - 88,
+          child: Row(
+            children: [
+              for (final card in s.hole)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: PlayingCard(showing ? card : null, width: 44),
+                ),
+            ],
+          ),
+        ),
+      if (seat != hero)
+        Positioned(
+          left: spot.dx - 86,
+          top: spot.dy - 28,
+          child: _Pod(game: game, hand: h, seat: seat),
+        ),
+      if (s.streetBet > 0 && !h.finished)
+        _centered(_betSpots[seat], _Bet(s.streetBet)),
+      if (h.button == seat)
+        Positioned(
+          left: spot.dx + (seat == hero ? -134 : 70),
+          top: spot.dy - (seat == hero ? 19 : 58),
+          child: Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration:
+                const BoxDecoration(color: foam, shape: BoxShape.circle),
+            child: const Text('D',
+                style: TextStyle(
+                    color: ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    height: 1)),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _hero(HoldemHand h) {
+    final spot = _seatSpots[hero];
+    return [
+      Positioned(
+        left: spot.dx - 72,
+        top: spot.dy - 122,
+        child: Row(
+          children: [
+            for (final card in h.seats[hero].hole)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: PlayingCard(card,
+                    width: 66, dim: h.seats[hero].folded),
+              ),
+          ],
+        ),
+      ),
+      Positioned(
+        left: spot.dx - 86,
+        top: spot.dy - 28,
+        child: _Pod(game: game, hand: h, seat: hero),
+      ),
+    ];
+  }
+
+  Widget _centered(Offset at, Widget child) => Positioned(
+        left: at.dx - 60,
+        top: at.dy - 14,
+        width: 120,
+        height: 28,
+        child: Center(child: child),
+      );
+
+  Widget _bottom(BuildContext context, HoldemHand? h) => Row(
+        children: [
+          if (game.canRekrab)
+            SizedBox(
+              width: 226,
+              child: Center(
+                child: CrabButton(
+                  caption: game.rekrabQueued
+                      ? 'After this hand (undo)'
+                      : game.handRunning
+                          ? 'Back to 1000 after this hand'
+                          : 'Back to 1000',
+                  urgent: game.rekrabQueued || game.heroStack == 0,
+                  onPressed: game.rekrab,
+                ),
+              ),
+            ),
+          SizedBox(
+            width: game.canRekrab ? 400 : 626,
+            child: Padding(
+              padding:
+                  EdgeInsets.fromLTRB(game.canRekrab ? 0 : 28, 34, 16, 10),
+              child: _feedback(context, h),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 34, 24, 14),
+              child: _controls(h),
+            ),
+          ),
+        ],
+      );
+
+  Widget _feedback(BuildContext context, HoldemHand? h) {
+    if (h == null) return const SizedBox();
+    if (game.grading && (h.finished || game.gradeLive)) {
+      return const Text('Grading',
+          style: TextStyle(color: mist));
+    }
+    if (game.decisions.isEmpty) return const SizedBox();
+    if (h.finished) {
+      return _HandGrades(
+        decisions: game.decisions,
+        onOpen: (i) => openReview(context, game, decision: i),
+      );
+    }
+    if (!game.gradeLive) return const SizedBox();
+    final d = game.decisions.last;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          d.grade == Grade.good
+              ? 'Good: ${d.chosen}'
+              : '${gradeName(d.grade)}: ${d.chosen}. Better: ${d.best}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: gradeColor(d.grade)),
+        ),
+        const SizedBox(height: 4),
+        Expanded(
+          child: Text(d.reason,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13.5, height: 1.3)),
+        ),
+      ],
+    );
+  }
+
+  Widget _controls(HoldemHand? h) {
+    if (h != null && h.toAct == hero) {
+      return ActionBar(
+        // A fresh bar per decision resets the raise slider.
+        key: ValueKey((h, h.events.length)),
+        hand: h,
+        onAction: game.act,
+      );
+    }
+    final Widget child;
+    if (!game.handRunning) {
+      child = game.stack == 0
+          ? const Text('Out of chips')
+          : FilledButton(
+              onPressed: game.deal,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                child: Text('Deal next hand (Space)'),
+              ),
+            );
+    } else if (game.heroFolded) {
+      child = OutlinedButton(
+        onPressed: game.skipToEnd,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Text('Skip to the end (Space)'),
+        ),
+      );
+    } else {
+      final seat = h!.toAct;
+      child = Text(
+          seat == null ? '' : '${playerNames[seat]} is thinking',
+          style: const TextStyle(color: mist));
+    }
+    return Align(alignment: Alignment.centerRight, child: child);
+  }
+}
+
+/// The table settings, tucked away behind a button until needed.
+class _SettingsBar extends StatefulWidget {
+  const _SettingsBar(this.game);
+
+  final Game game;
+
+  @override
+  State<_SettingsBar> createState() => _SettingsBarState();
+}
+
+class _SettingsBarState extends State<_SettingsBar> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final game = widget.game;
+    return Row(
+      children: [
+        if (_open) ...[
+          _toggle('Sound', game.sound, game.setSound),
+          const SizedBox(width: 16),
+          _toggle('Grade as I play', game.gradeLive, game.setGradeLive),
+          const SizedBox(width: 16),
+          _toggle('Auto-deal', game.autoDeal, game.setAutoDeal),
+          const SizedBox(width: 8),
+        ],
+        TextButton(
+          onPressed: () => setState(() => _open = !_open),
+          child: Text(_open ? 'Hide settings' : 'Settings'),
+        ),
+      ],
+    );
+  }
+
+  Widget _toggle(String label, bool value, ValueChanged<bool> onChanged) =>
+      MergeSemantics(
+        child: Row(
+          children: [
+            Text(label),
+            Transform.scale(
+                scale: .75, child: Switch(value: value, onChanged: onChanged)),
+          ],
+        ),
+      );
+}
+
+class _Pod extends StatelessWidget {
+  const _Pod({required this.game, required this.hand, required this.seat});
+
+  final Game game;
+  final HoldemHand hand;
+  final int seat;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = hand.seats[seat];
+    final acting = hand.toAct == seat;
+    final won = hand.finished && s.won > 0;
+    final type = game.types[seat];
+    final stack = seat == hero ? game.heroStack : s.stack;
+    return Container(
+      width: 172,
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: won ? foam : raised,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: acting ? foam : (won ? foam : line),
+            width: acting ? 2 : 1),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(
+            color: won
+                ? ink
+                : s.folded
+                    ? mist
+                    : foam,
+            height: 1.25),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                          text: playerNames[seat],
+                          style:
+                              const TextStyle(fontWeight: FontWeight.w700)),
+                      if (type != null)
+                        TextSpan(
+                            text: '  ${typeName(type)}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: won
+                                    ? ink
+                                    : typeColor(type).withValues(
+                                        alpha: s.folded ? .6 : 1))),
+                    ]),
+                    maxLines: 1,
+                  ),
+                ),
+                Text(positionName(hand.positionOf(seat)),
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(s.allIn && !hand.finished ? 'All in' : '$stack',
+                      style: const TextStyle(fontSize: 16)),
+                ),
+                Text(_status(s), style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _status(SeatState s) {
+    if (hand.finished && s.net != 0) return signed(s.net);
+    if (s.folded) return 'Folded';
+    for (final e in hand.events.reversed) {
+      if (e.street != hand.street) break;
+      if (e.seat != seat) continue;
+      return switch (e.kind) {
+        EventKind.blind => '',
+        EventKind.fold => 'Folded',
+        EventKind.check => 'Check',
+        EventKind.call => 'Call',
+        EventKind.bet => 'Bet',
+        EventKind.raise => 'Raise',
+      };
+    }
+    return '';
+  }
+}
+
+class _Bet extends StatelessWidget {
+  const _Bet(this.amount);
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: foam, width: 4),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text('$amount',
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        ],
+      );
+}
+
+/// Every decision of the finished hand, each opening its full review.
+class _HandGrades extends StatelessWidget {
+  const _HandGrades({required this.decisions, required this.onOpen});
+
+  final List<Decision> decisions;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        children: [
+          for (var i = 0; i < decisions.length; i++)
+            InkWell(
+              onTap: () => onOpen(i),
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                        width: 62, child: Text(streetName(decisions[i].street))),
+                    Expanded(
+                      child: Text(
+                        decisions[i].grade == Grade.good
+                            ? decisions[i].chosen
+                            : '${decisions[i].chosen} (better: ${decisions[i].best})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(gradeName(decisions[i].grade),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: gradeColor(decisions[i].grade))),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+}

@@ -1,0 +1,189 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rekrab/bots/coach.dart';
+import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/table_view.dart';
+import 'package:rekrab/engine/holdem.dart';
+import 'package:rekrab/game/game.dart';
+import 'package:rekrab/game/save_file.dart';
+import 'package:rekrab/game/sounds.dart';
+
+Future<void> until(bool Function() done) async {
+  for (var i = 0; i < 5000 && !done(); i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+  expect(done(), isTrue);
+}
+
+Future<Decision> quickGrader(TableView view, PlayerAction action,
+        List<PlayerType?> types, Random random) async =>
+    review(view, action, types, random, rollouts: 5);
+
+void main() {
+  late Directory dir;
+  setUp(() => dir = Directory.systemTemp.createTempSync('rekrab'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test('plays, refills, records and survives a restart', () async {
+    final path = '${dir.path}/save.json';
+    final game = Game(save: SaveFile(path), random: Random(3), pace: 0, grader: quickGrader)
+      ..setStakes(3)
+      ..setType(1, PlayerType.tag)
+      ..sitDown();
+    var decided = 0;
+    var expected = 0;
+    for (var n = 0; n < 40; n++) {
+      final before = game.stack;
+      while (game.handRunning) {
+        await until(() => game.heroToAct || !game.handRunning);
+        if (game.heroToAct) {
+          decided++;
+          game.act(n.isEven
+              ? const PlayerAction.call()
+              : const PlayerAction.fold());
+        }
+      }
+      expected += game.stack - before;
+      if (game.stack == 0) {
+        game.deal();
+        expect(game.handRunning, isFalse);
+      }
+      if (game.stack < 500) game.rekrab();
+      if (n < 39) game.deal();
+    }
+    await game.graded;
+    expect(game.sessionHands, 40);
+    expect(game.sessionNet, expected);
+    expect(game.history.length, 40);
+    expect(game.history.expand((h) => h.decisions).length, decided);
+
+    final again = Game(save: SaveFile(path));
+    expect(again.stack, game.stack);
+    expect(again.stakesIndex, 3);
+    expect(again.types, game.types);
+    expect(again.results, game.results);
+    expect(again.history.first.toJson(), game.history.first.toJson());
+  });
+
+  test('rekrab mid-hand waits until the hand is over', () async {
+    final game = Game(random: Random(1), pace: 0, grader: quickGrader)
+      ..stack = 400
+      ..sitDown()
+      ..rekrab();
+    expect(game.rekrabQueued, isTrue);
+    expect(game.heroStack, lessThanOrEqualTo(400));
+    while (game.handRunning) {
+      await until(() => game.heroToAct || !game.handRunning);
+      game.act(const PlayerAction.fold());
+    }
+    expect(game.stack, 1000);
+    expect(game.rekrabQueued, isFalse);
+  });
+
+  test('sounds follow actions, exist, and can be muted', () async {
+    for (final muted in [false, true]) {
+      final heard = <HandEvent>[];
+      final game = Game(random: Random(1), pace: 0, grader: quickGrader, onAction: heard.add)
+        ..setSound(!muted)
+        ..sitDown();
+      while (game.handRunning) {
+        await until(() => game.heroToAct || !game.handRunning);
+        game.act(const PlayerAction.call());
+      }
+      final actions =
+          game.hand!.events.where((e) => e.kind != EventKind.blind);
+      expect(heard, muted ? isEmpty : actions.toList());
+      for (final name in heard.expand(soundsFor)) {
+        expect(File('assets/sounds/$name.wav').existsSync(), isTrue);
+      }
+    }
+  });
+
+  test('a save from the first version still loads', () {
+    final path = '${dir.path}/save.json';
+    Game(save: SaveFile(path)).setStakes(2);
+    final json = SaveFile(path).read()!
+      ..remove('sound')
+      ..['levels'] = ['shrimp', 'lobster', 'shark', 'lobster', 'shark'];
+    SaveFile(path).write(json);
+    final game = Game(save: SaveFile(path));
+    expect(game.stakesIndex, 2);
+    expect(game.sound, isTrue);
+    expect(game.types[1], PlayerType.station);
+    expect(game.types[3], PlayerType.tag);
+  });
+
+  test('rekrab only tops up, and never takes chips away', () {
+    final game = Game()..stack = 1500;
+    expect(game.canRekrab, isFalse);
+    game.rekrab();
+    expect(game.stack, 1500);
+    game
+      ..stack = 999
+      ..rekrab();
+    expect(game.stack, 1000);
+    expect(game.canRekrab, isFalse);
+  });
+
+  test('a queued rekrab leaves a winning stack alone', () async {
+    for (var seed = 0; seed < 200; seed++) {
+      final game = Game(random: Random(seed), pace: 0, grader: quickGrader)
+        ..stack = 900
+        ..sitDown()
+        ..rekrab();
+      while (game.handRunning) {
+        await until(() => game.heroToAct || !game.handRunning);
+        if (!game.heroToAct) break;
+        final h = game.hand!;
+        game.act(h.canRaise(hero)
+            ? PlayerAction.raise(h.maxRaiseTo(hero))
+            : const PlayerAction.call());
+      }
+      final end = game.hand!.seats[hero].stack;
+      expect(game.stack, max(end, 1000));
+      if (end > 1000) return;
+    }
+    fail('the hero never won a big pot');
+  });
+
+  test('background grading fills in the hand record, in order', () async {
+    final game = Game(random: Random(4), pace: 0)..sitDown();
+    var acted = 0;
+    while (game.handRunning) {
+      await until(() => game.heroToAct || !game.handRunning);
+      if (!game.heroToAct) break;
+      game.act(const PlayerAction.call());
+      acted++;
+    }
+    await game.graded;
+    final decisions = game.history.single.decisions;
+    expect(game.grading, isFalse);
+    expect(decisions.length, acted);
+    expect(decisions.map((d) => d.street.index).toList(),
+        [...decisions.map((d) => d.street.index)]..sort());
+  });
+
+  test('leaving mid-hand forfeits the pot', () async {
+    final game = Game(random: Random(1), pace: 0, grader: quickGrader)..sitDown();
+    await until(() => game.heroToAct || !game.handRunning);
+    if (game.handRunning) {
+      game.act(const PlayerAction.call());
+      final left = game.hand!.seats[hero].stack;
+      if (game.handRunning) {
+        game.leave();
+        expect(game.stack, left);
+        expect(game.history.length, 1);
+      }
+    }
+  });
+
+  test('a broken save is set aside, not overwritten', () {
+    final path = '${dir.path}/save.json';
+    File(path).writeAsStringSync('{nope');
+    final game = Game(save: SaveFile(path));
+    expect(game.stack, 1000);
+    expect(dir.listSync().single.path, endsWith('.broken'));
+  });
+}

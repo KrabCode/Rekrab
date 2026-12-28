@@ -1,0 +1,383 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../bots/coach.dart';
+import '../engine/holdem.dart';
+import '../game/game.dart';
+import '../game/hand_record.dart';
+import 'canvas.dart';
+import 'playing_card.dart';
+import 'theme.dart';
+
+String streetName(Street street) => switch (street) {
+      Street.preflop => 'Preflop',
+      Street.flop => 'Flop',
+      Street.turn => 'Turn',
+      Street.river => 'River',
+    };
+
+/// Opens on the latest hand, scrolled to [decision] when given.
+void openReview(BuildContext context, Game game, {int decision = 0}) {
+  // Hands dealt meanwhile must not shift the list being read.
+  final hands = List.of(game.history);
+  Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+          builder: (_) => ReviewScreen(hands: hands, decision: decision)));
+}
+
+class ReviewScreen extends StatefulWidget {
+  const ReviewScreen({super.key, required this.hands, this.decision = 0});
+
+  final List<HandRecord> hands;
+  final int decision;
+
+  @override
+  State<ReviewScreen> createState() => _ReviewScreenState();
+}
+
+class _ReviewScreenState extends State<ReviewScreen> {
+  bool _mistakesOnly = false;
+  late HandRecord? _selected = widget.hands.firstOrNull;
+  final _target = GlobalKey();
+
+  List<HandRecord> get _shown => _mistakesOnly
+      ? widget.hands.where((h) => h.hasMistake).toList()
+      : widget.hands;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _target.currentContext;
+      if (widget.decision > 0 && target != null) {
+        Scrollable.ensureVisible(target);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hands = _shown;
+    return Scaffold(
+      body: ScaledCanvas(
+        child: Column(
+          children: [
+            Container(
+              color: panel,
+              height: 92,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Back')),
+                  const SizedBox(width: 24),
+                  Expanded(child: _Summary(widget.hands)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: 330, child: _list(hands)),
+                  Expanded(
+                    child: _selected == null
+                        ? const Center(child: Text('No hand selected'))
+                        : _HandReview(_selected!,
+                            target: _selected == widget.hands.firstOrNull
+                                ? widget.decision
+                                : -1,
+                            targetKey: _target),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _list(List<HandRecord> hands) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Mistakes only')),
+                Transform.scale(
+                  scale: .75,
+                  child: Switch(
+                    value: _mistakesOnly,
+                    onChanged: (v) => setState(() {
+                      _mistakesOnly = v;
+                      if (!_shown.contains(_selected)) {
+                        _selected = _shown.firstOrNull;
+                      }
+                    }),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: hands.isEmpty
+                ? const Center(child: Text('No mistakes'))
+                : ListView.builder(
+                    itemCount: hands.length,
+                    itemExtent: 58,
+                    itemBuilder: (_, i) => _row(hands[i]),
+                  ),
+          ),
+        ],
+      );
+
+  Widget _row(HandRecord hand) {
+    final worst = hand.worst;
+    return Material(
+      color: hand == _selected ? raised : Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _selected = hand),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              CardRow(hand.hole, width: 30),
+              const SizedBox(width: 8),
+              SizedBox(width: 42, child: Text(hand.position)),
+              Expanded(
+                child: Text(worst == null ? 'No decision' : gradeName(worst),
+                    style: TextStyle(
+                        color: worst == null ? mist : gradeColor(worst))),
+              ),
+              Text(signed(hand.net)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary(this.hands);
+  final List<HandRecord> hands;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = [for (final h in hands) ...h.decisions];
+    if (all.isEmpty) return const Text('No decisions yet');
+    int count(Grade g) => all.where((d) => d.grade == g).length;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+                '${all.length} decisions in ${handCount(hands.length)}',
+                style: Theme.of(context).textTheme.titleMedium),
+            for (final g in Grade.values) ...[
+              const SizedBox(width: 22),
+              Text('${gradeName(g)} ${count(g)}',
+                  style: TextStyle(color: gradeColor(g))),
+            ],
+          ],
+        ),
+        if (_leak(all) case final leak when leak.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(leak, style: const TextStyle(color: mist)),
+        ],
+      ],
+    );
+  }
+
+  /// Names the street with the highest mistake rate, once there is enough data.
+  String _leak(List<Decision> all) {
+    Street? worst;
+    var worstRate = 0.0;
+    var text = '';
+    for (final street in Street.values) {
+      final here = all.where((d) => d.street == street);
+      final bad = here.where((d) => d.grade.index >= Grade.mistake.index);
+      if (here.length < 10 || bad.isEmpty) continue;
+      final rate = bad.length / here.length;
+      if (rate > worstRate) {
+        worst = street;
+        worstRate = rate;
+        text = '${bad.length} of ${here.length}';
+      }
+    }
+    return worst == null
+        ? ''
+        : 'Most mistakes: ${streetName(worst).toLowerCase()}, $text';
+  }
+}
+
+class _HandReview extends StatelessWidget {
+  const _HandReview(this.hand, {required this.target, required this.targetKey});
+
+  final HandRecord hand;
+  final int target;
+  final Key targetKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = hand.date.toIso8601String();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            key: ValueKey(hand),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CardRow(hand.hole, width: 48),
+                    const SizedBox(width: 16),
+                    CardRow(hand.board, width: 40),
+                    const Spacer(),
+                    Text(signed(hand.net),
+                        style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            color: netColor(hand.net))),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                if (hand.decisions.isEmpty)
+                  const Text('No decisions'),
+                for (var i = 0; i < hand.decisions.length; i++)
+                  _DecisionView(hand.decisions[i],
+                      key: i == target ? targetKey : null),
+              ],
+            ),
+          ),
+        ),
+        Container(
+          width: 270,
+          color: panel,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text('Hand ${hand.number}',
+                  style: Theme.of(context).textTheme.titleMedium),
+              Text('${hand.stakes}, ${date.substring(0, 10)} '
+                  '${date.substring(11, 16)}'),
+              const SizedBox(height: 12),
+              for (final line in hand.log)
+                Padding(
+                  padding: EdgeInsets.only(top: line.contains(':') ? 10 : 2),
+                  child: Text(line,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: line.contains(':')
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: line.startsWith('You') ? foam : mist)),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DecisionView extends StatelessWidget {
+  const _DecisionView(this.decision, {super.key});
+  final Decision decision;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = decision;
+    final color = gradeColor(d.grade);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(left: 16),
+      decoration:
+          BoxDecoration(border: Border(left: BorderSide(color: color, width: 5))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(streetName(d.street),
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(width: 12),
+              CardRow(d.board, width: 24),
+              const Spacer(),
+              Text(
+                  'Pot ${d.pot}${d.toCall > 0 ? ', ${d.toCall} to call' : ''}',
+                  style: const TextStyle(color: mist)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            d.grade == Grade.good
+                ? 'Good: ${d.chosen}'
+                : '${gradeName(d.grade)}: ${d.chosen}. Better: ${d.best}',
+            style: TextStyle(
+                fontSize: 17, fontWeight: FontWeight.w700, color: color),
+          ),
+          Text(d.reason),
+          if (d.options.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text('EV in chips',
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            for (final o in d.options) _option(o),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _chips(double value) => value.abs() < 10
+      ? '${value > 0 ? '+' : ''}${value.toStringAsFixed(1)}'
+      : signed(value);
+
+  Widget _option(OptionValue o) {
+    final biggest =
+        decision.options.map((x) => x.value.abs()).reduce(max).clamp(1, 1e9);
+    final chosen = o.label == decision.chosen;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 170,
+            child: Text(chosen ? '${o.label} (you)' : o.label,
+                style: TextStyle(
+                    fontWeight: chosen ? FontWeight.w700 : FontWeight.w400)),
+          ),
+          SizedBox(
+              width: 56,
+              child: Text(_chips(o.value), textAlign: TextAlign.right)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: (o.value.abs() / biggest).clamp(.004, 1),
+                child: Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: chosen ? foam : (o.value < 0 ? line : mist),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

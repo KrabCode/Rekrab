@@ -1,0 +1,389 @@
+import 'dart:math';
+
+import '../engine/holdem.dart';
+import 'bot.dart';
+import 'ranges.dart';
+import 'reads.dart';
+import 'table_view.dart';
+
+enum Grade { good, close, mistake, blunder }
+
+class OptionValue {
+  const OptionValue(this.label, this.value);
+
+  final String label;
+
+  /// Estimated chips won on average from here, where folding is 0.
+  final double value;
+
+  List<Object> toJson() => [label, value];
+  static OptionValue fromJson(List<dynamic> j) =>
+      OptionValue(j[0] as String, (j[1] as num).toDouble());
+}
+
+class Decision {
+  const Decision({
+    required this.street,
+    required this.pot,
+    required this.toCall,
+    required this.board,
+    required this.chosen,
+    required this.best,
+    required this.grade,
+    required this.reason,
+    this.cost = 0,
+    this.equity,
+    this.options = const [],
+  });
+
+  final Street street;
+  final int pot;
+  final int toCall;
+  final List<int> board;
+  final String chosen;
+  final String best;
+  final Grade grade;
+  final String reason;
+
+  /// Estimated chips given up against the best option.
+  final double cost;
+  final double? equity;
+  final List<OptionValue> options;
+
+  Map<String, dynamic> toJson() => {
+        'street': street.name,
+        'pot': pot,
+        'toCall': toCall,
+        'board': board,
+        'chosen': chosen,
+        'best': best,
+        'grade': grade.name,
+        'reason': reason,
+        'cost': cost,
+        'equity': equity,
+        'options': [for (final o in options) o.toJson()],
+      };
+
+  static Decision fromJson(Map<String, dynamic> j) => Decision(
+        street: Street.values.byName(j['street'] as String),
+        pot: j['pot'] as int,
+        toCall: j['toCall'] as int,
+        board: (j['board'] as List).cast<int>(),
+        chosen: j['chosen'] as String,
+        best: j['best'] as String,
+        grade: Grade.values.byName(j['grade'] as String),
+        reason: j['reason'] as String,
+        cost: (j['cost'] as num).toDouble(),
+        equity: (j['equity'] as num?)?.toDouble(),
+        options: [
+          for (final o in j['options'] as List)
+            OptionValue.fromJson(o as List)
+        ],
+      );
+}
+
+/// Grades one choice using only what the player could see at the time.
+///
+/// Preflop is compared to solid ranges. Postflop, and for big preflop calls,
+/// every option is played out many times against the opponents' likely hands.
+Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
+    Random random, {int rollouts = fullRollouts}) {
+  if (usesChart(view)) return reviewPreflop(view, action);
+  final options = optionsFor(view, action);
+  return judge(
+      view,
+      action,
+      options,
+      playOut(view, options, types, random.nextInt(1 << 31), rollouts),
+      types,
+      random);
+}
+
+bool usesChart(TableView view) =>
+    view.street == Street.preflop && !view.isBigPreflopCall;
+
+String actionLabel(TableView view, PlayerAction action) =>
+    switch (action.move) {
+      Move.fold => 'Fold',
+      Move.call => view.toCall == 0 ? 'Check' : 'Call ${view.toCall}',
+      Move.raise => action.to == view.maxRaiseTo
+          ? 'All in ${action.to}'
+          : view.currentBet == 0
+              ? 'Bet ${action.to}'
+              : 'Raise to ${action.to}',
+    };
+
+// ---- Preflop ----
+
+Decision reviewPreflop(TableView view, PlayerAction action) {
+  final hand = percentileOf(view.hole);
+  final raises = view.preflopRaises;
+  final position = view.position;
+  final where = positionName(position);
+
+  final double raiseTop;
+  final double callTop;
+  final String situation;
+  if (raises == 0) {
+    final open = solidRanges.open[position];
+    final limped = view.limpers > 0;
+    raiseTop = limped ? open * .7 : open;
+    callTop = limped ? open * 1.3 : 0;
+    situation = limped ? 'over limpers from $where' : 'opening from $where';
+  } else if (raises == 1) {
+    raiseTop = solidRanges.threeBet;
+    callTop = solidRanges.continueVsOpen(position);
+    situation = 'facing a raise from $where';
+  } else {
+    raiseTop = raises == 2 ? solidRanges.fourBet : .01;
+    callTop = raises == 2 ? solidRanges.callThreeBet : .035;
+    situation = 'facing a re-raise';
+  }
+
+  final free = view.toCall == 0;
+  final playTop = max(raiseTop, callTop);
+  final bestMove = hand <= raiseTop && view.canRaise
+      ? Move.raise
+      : hand <= playTop || free
+          ? Move.call
+          : Move.fold;
+
+  // Distance from the edge of the range where this choice would be right.
+  final double miss;
+  if (action.move == bestMove) {
+    miss = 0;
+  } else if (action.move == Move.fold) {
+    miss = free ? .5 : (playTop - hand) / playTop * .3;
+  } else if (bestMove == Move.fold) {
+    miss = hand - playTop;
+  } else if (action.move == Move.raise) {
+    // Raising a hand that is only good enough to call.
+    miss = (hand - raiseTop) * .4;
+  } else {
+    // Calling with a hand that wants a raise.
+    miss = raises == 0 ? .06 + (raiseTop - hand) * .2 : .05;
+  }
+  var grade = miss == 0
+      ? Grade.good
+      : miss <= .05
+          ? Grade.close
+          : miss <= .25
+              ? Grade.mistake
+              : Grade.blunder;
+  // Playing a weak hand cheaply is a leak, not a disaster.
+  final cheap = action.move == Move.call
+      ? view.toCall <= view.bigBlind
+      : action.move == Move.raise && raises == 0;
+  if (cheap && grade == Grade.blunder) grade = Grade.mistake;
+
+  final top = '${max(1, (hand * 100).round())}%';
+  final range = '${(playTop * 100).round()}%';
+  var reason = 'Top $top hand. Range $situation: top $range.';
+  if (bestMove == Move.raise && action.move == Move.call) {
+    reason += ' Raise for value.';
+  } else if (free && bestMove == Move.call) {
+    reason = action.move == Move.fold
+        ? 'Checking is free.'
+        : 'Top $top hand. Take the free flop.';
+  }
+
+  if (action.move == Move.raise && grade.index < Grade.mistake.index) {
+    final bb = view.bigBlind;
+    final usual =
+        raises == 0 ? bb * (3 + view.limpers) : view.currentBet * 4;
+    if (action.to > usual * 3 && action.to > view.minRaiseTo) {
+      grade = Grade.mistake;
+      reason += ' Far too big, around $usual is enough.';
+    } else if (action.to > usual * 1.7 && action.to > view.minRaiseTo) {
+      grade = Grade.close;
+      reason += ' A bit big, around $usual is enough.';
+    }
+  }
+
+  return Decision(
+    street: view.street,
+    pot: view.pot,
+    toCall: view.toCall,
+    board: view.board,
+    chosen: actionLabel(view, action),
+    best: switch (bestMove) {
+      Move.fold => 'Fold',
+      Move.call => free ? 'Check' : 'Call ${view.toCall}',
+      Move.raise => 'Raise',
+    },
+    grade: grade,
+    reason: reason,
+  );
+}
+
+// ---- By playing it out ----
+
+/// How many times each option is played out in a full review.
+const fullRollouts = 2400;
+
+/// Chips won from here, by option and then by rollout. The same rollout uses
+/// the same cards for every option, so luck mostly cancels out.
+typedef Rollouts = List<List<double>>;
+
+List<PlayerAction> optionsFor(TableView view, PlayerAction action) {
+  final raises = <int>{
+    if (view.canRaise) ...[
+      view.potRaiseTo(.33),
+      view.potRaiseTo(.67),
+      view.potRaiseTo(1),
+      if (view.maxRaiseTo <= view.potRaiseTo(1) * 2) view.maxRaiseTo,
+    ],
+    if (action.move == Move.raise) action.to,
+  }.toList()
+    ..sort();
+  return [
+    if (view.toCall > 0 || action.move == Move.fold) const PlayerAction.fold(),
+    const PlayerAction.call(),
+    for (final to in raises) PlayerAction.raise(to),
+  ];
+}
+
+/// Plays every option to the end of the hand [count] times. Opponents hold
+/// cards that fit their actions and play their own style. The player carries
+/// on like a solid TAG.
+Rollouts playOut(TableView view, List<PlayerAction> options,
+    List<PlayerType?> types, int seed, int count) {
+  final random = Random(seed);
+  final known = {...view.hole, ...view.board};
+  final reads = {
+    for (final seat in view.opponents)
+      seat: readOpponent(view, seat, types: types)
+  };
+  final results = [for (final _ in options) <double>[]];
+  for (var n = 0; n < count; n++) {
+    final used = {...known};
+    final holes = <int, List<int>>{};
+    // A random order keeps the first seat from always getting first pick.
+    for (final seat in [...view.opponents]..shuffle(random)) {
+      used.addAll(holes[seat] = reads[seat]!.sample(used, view.board, random));
+    }
+    final deck = runOut(view.board, used, random).sublist(view.board.length);
+    final luck = random.nextInt(1 << 31);
+    for (var o = 0; o < options.length; o++) {
+      results[o].add(options[o].move == Move.fold
+          ? 0
+          : _playOnce(view, options[o], holes, deck, types, Random(luck)));
+    }
+  }
+  return results;
+}
+
+double _playOnce(TableView view, PlayerAction first, Map<int, List<int>> holes,
+    List<int> deck, List<PlayerType?> types, Random random) {
+  final hand = view.imagine(holes, deck)..act(first);
+  while (!hand.finished) {
+    final seat = hand.toAct;
+    if (seat == null) {
+      hand.advance();
+      continue;
+    }
+    final type = seat == view.seat ? PlayerType.tag : types[seat]!;
+    hand.act(decide(TableView.of(hand, seat), type, random, effort: .12));
+    if (hand.seats[view.seat].folded) break;
+  }
+  return (hand.seats[view.seat].stack - view.stack).toDouble();
+}
+
+/// Turns finished [rollouts] of [options] into a graded decision.
+Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
+    Rollouts rollouts, List<PlayerType?> types, Random random) {
+  final values = [for (final r in rollouts) _mean(r)];
+  final chosen = options
+      .indexWhere((o) => o.move == action.move && o.to == action.to);
+  var best = chosen;
+  for (var i = 0; i < values.length; i++) {
+    if (values[i] > values[best]) best = i;
+  }
+  final cost = values[best] - values[chosen];
+
+  // Only count what is unlikely to be luck of the draw.
+  final gaps = [
+    for (var n = 0; n < rollouts[best].length; n++)
+      rollouts[best][n] - rollouts[chosen][n]
+  ];
+  final proven = max(0.0, cost - 2 * _standardError(gaps));
+  final share = proven / (view.pot + view.toCall);
+  final grade = share <= .05
+      ? Grade.good
+      : share <= .15
+          ? Grade.close
+          : share <= .40
+              ? Grade.mistake
+              : Grade.blunder;
+
+  final contenders = view.street == Street.preflop
+      ? view.opponents.where((s) => view.preflop.any((e) =>
+          e.seat == s && (e.isAggressive || e.kind == EventKind.call)))
+      : view.opponents;
+  final eq = equity(
+      view.hole,
+      view.board,
+      [for (final s in contenders) readOpponent(view, s, types: types)],
+      random,
+      2500);
+
+  return Decision(
+    street: view.street,
+    pot: view.pot,
+    toCall: view.toCall,
+    board: view.board,
+    chosen: actionLabel(view, action),
+    best: actionLabel(view, options[grade == Grade.good ? chosen : best]),
+    grade: grade,
+    reason:
+        _explain(view, action, options[best], grade, eq),
+    cost: grade == Grade.good ? 0 : cost,
+    equity: eq,
+    options: [
+      for (var i = 0; i < options.length; i++)
+        OptionValue(actionLabel(view, options[i]), values[i])
+    ],
+  );
+}
+
+double _mean(List<double> values) =>
+    values.reduce((a, b) => a + b) / values.length;
+
+double _standardError(List<double> values) {
+  final mean = _mean(values);
+  final squares =
+      values.fold(0.0, (sum, v) => sum + (v - mean) * (v - mean));
+  return sqrt(squares) / values.length;
+}
+
+String _explain(TableView view, PlayerAction action, PlayerAction best,
+    Grade grade, double eq) {
+  final win = '${(eq * 100).round()}%';
+  final need = '${(view.potOdds * 100).round()}%';
+  final facts = view.toCall > 0
+      ? '$win equity, $need needed to call.'
+      : '$win equity.';
+  if (grade == Grade.good) return facts;
+
+  final advice = switch ((action.move, best.move)) {
+    (Move.fold, _) when view.toCall == 0 =>
+      'Checking is free.',
+    (Move.fold, _) => eq >= view.potOdds
+        ? 'The price was good.'
+        : 'Later bets make up for the price.',
+    (Move.call, Move.fold) => eq < view.potOdds
+        ? 'The price was too high.'
+        : 'Later bets cost more than you win.',
+    (Move.call, Move.raise) => eq > .5
+        ? 'Bet for value.'
+        : 'Raising gets enough folds.',
+    (Move.raise, Move.raise) => action.to > best.to
+        ? 'Smaller keeps worse hands in.'
+        : 'Bigger earns more.',
+    (Move.raise, Move.call) =>
+      'Worse hands fold, better ones call.',
+    (Move.raise, _) => 'Not enough folds for a bluff.',
+    _ => '',
+  };
+  return '$facts $advice'.trim();
+}

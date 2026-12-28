@@ -1,0 +1,205 @@
+import 'package:flutter/material.dart';
+
+import '../bots/reads.dart';
+import '../game/game.dart';
+import 'canvas.dart';
+import 'crab_button.dart';
+import 'review_screen.dart';
+import 'table_screen.dart';
+import 'theme.dart';
+
+class LobbyScreen extends StatelessWidget {
+  const LobbyScreen({super.key, required this.game});
+
+  final Game game;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: ListenableBuilder(
+          listenable: game,
+          builder: (context, _) => ScaledCanvas(
+            child: Row(
+              children: [
+                Container(
+                  width: 400,
+                  color: panel,
+                  padding: const EdgeInsets.all(48),
+                  child: _you(context),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(56, 48, 56, 48),
+                    child: _tableSetup(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _you(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Rekrab', style: text.displayLarge),
+        const Spacer(),
+        const Text('Your stack'),
+        Text('${game.stack}',
+            style: text.displayLarge!.copyWith(fontWeight: FontWeight.w300)),
+        if (game.canRekrab) ...[
+          const SizedBox(height: 16),
+          CrabButton(
+            caption: 'Back to 1000',
+            urgent: game.stack == 0,
+            onPressed: game.rekrab,
+          ),
+        ],
+        const Spacer(),
+        OutlinedButton(
+          onPressed: game.history.isEmpty
+              ? null
+              : () => openReview(context, game),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            child: const Text('Review hands'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tableSetup(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Stakes', style: text.headlineSmall),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (var i = 0; i < allStakes.length; i++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                      right: i < allStakes.length - 1 ? 12 : 0),
+                  child: _stakes(context, i),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        Row(
+          children: [
+            Expanded(child: Text('Opponents', style: text.headlineSmall)),
+            const Text('Set all to'),
+            for (final type in PlayerType.values)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: typeColor(type)),
+                onPressed: () => game.setAllTypes(type),
+                child: Text(typeName(type)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (var seat = 1; seat < 6; seat++) _opponent(context, seat),
+        const Spacer(),
+        SizedBox(
+          width: double.infinity,
+          height: 60,
+          child: FilledButton(
+            onPressed: game.stack == 0
+                ? null
+                : () {
+                    game.sitDown();
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => TableScreen(game: game)));
+                  },
+            child: Text(
+              game.stack == 0
+                  ? 'Out of chips'
+                  : 'Sit down at ${game.stakes.name}',
+              style: const TextStyle(fontSize: 20),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stakes(BuildContext context, int index) {
+    final stakes = allStakes[index];
+    final selected = index == game.stakesIndex;
+    final (hands, net) = game.results[stakes.name] ?? (0, 0);
+    final color = selected ? ink : foam;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? foam : panel,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => game.setStakes(index),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(stakes.name,
+                    style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        color: color)),
+                Text('${buyIn ~/ stakes.big} BB deep',
+                    style: TextStyle(fontSize: 13, color: selected ? ink : mist)),
+                const SizedBox(height: 10),
+                Text(
+                    hands == 0
+                        ? '0 hands'
+                        : '${signed(net)} in ${handCount(hands)}',
+                    style: TextStyle(fontSize: 13, color: selected ? ink : mist)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _opponent(BuildContext context, int seat) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(playerNames[seat],
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+            SegmentedButton<PlayerType>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                foregroundColor: foam,
+                selectedForegroundColor: ink,
+                selectedBackgroundColor: typeColor(game.types[seat]!),
+                side: const BorderSide(color: line),
+              ),
+              segments: [
+                for (final type in PlayerType.values)
+                  ButtonSegment(
+                    value: type,
+                    label: SizedBox(
+                        width: 76,
+                        child: Text(typeName(type),
+                            textAlign: TextAlign.center)),
+                  ),
+              ],
+              selected: {game.types[seat]!},
+              onSelectionChanged: (s) => game.setType(seat, s.first),
+            ),
+          ],
+        ),
+      );
+}

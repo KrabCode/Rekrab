@@ -1,0 +1,24 @@
+import 'package:flutter/material.dart';
+
+import 'game/game.dart';
+import 'game/save_file.dart';
+import 'game/sounds.dart';
+import 'ui/lobby_screen.dart';
+import 'ui/theme.dart';
+
+void main() => runApp(RekrabApp(
+    game: Game(save: SaveFile.standard(), onAction: ActionSounds().play)));
+
+class RekrabApp extends StatelessWidget {
+  const RekrabApp({super.key, required this.game});
+
+  final Game game;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Rekrab',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        home: LobbyScreen(game: game),
+      );
+}

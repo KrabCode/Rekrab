@@ -1,0 +1,144 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rekrab/bots/coach.dart';
+import 'package:rekrab/engine/holdem.dart';
+import 'package:rekrab/game/game.dart';
+import 'package:rekrab/main.dart';
+import 'package:rekrab/ui/crab_button.dart';
+
+/// Set REKRAB_SHOTS to a folder to also save a picture of every screen.
+final _shots = Platform.environment['REKRAB_SHOTS'];
+
+Future<void> _shot(WidgetTester tester, String name) async {
+  await tester.pump(const Duration(milliseconds: 400));
+  expect(tester.takeException(), isNull);
+  if (_shots == null) return;
+  final view = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('shot')));
+  await tester.runAsync(() async {
+    final image = await view.toImage();
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('$_shots/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
+
+Future<void> _loadFont(String family, String path) async {
+  final file = File(path);
+  if (!file.existsSync()) return;
+  final bytes = file.readAsBytesSync();
+  await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes))))
+      .load();
+}
+
+void main() {
+  testWidgets('lobby, a session at the table, and the review', (tester) async {
+    await tester.runAsync(
+        () => _loadFont('Bahnschrift', r'C:\Windows\Fonts\bahnschrift.ttf'));
+    final flutter = Platform.environment['FLUTTER_ROOT'];
+    await tester.runAsync(() => _loadFont('MaterialIcons',
+        '$flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'));
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final game = Game(
+        random: Random(5),
+        grader: (view, action, types, random) async =>
+            review(view, action, types, random, rollouts: 200));
+    await tester.pumpWidget(RepaintBoundary(
+        key: const ValueKey('shot'), child: RekrabApp(game: game)));
+    expect(find.byType(CrabButton), findsNothing);
+    await _shot(tester, '1_lobby');
+
+    await tester.tap(find.textContaining('Sit down'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 20));
+
+    var postflop = false, showdown = false, live = false;
+    for (var n = 0; n < 60 && !(postflop && showdown); n++) {
+      while (game.handRunning) {
+        if (game.heroToAct) {
+          final flop = game.hand!.street != Street.preflop;
+          if (n == 0 && game.decisions.isEmpty) {
+            await _shot(tester, '2_preflop');
+          }
+          if (flop && !postflop) {
+            postflop = true;
+            await _shot(tester, '3_postflop');
+          }
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+          await tester.pump();
+          if (flop && !live && game.handRunning) {
+            live = true;
+            await _shot(tester, '4_live_grade');
+          }
+        }
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      if (game.hand!.showdown && !game.heroFolded) {
+        showdown = true;
+        break;
+      }
+      if (game.stack < 1000) game.rekrab();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+    }
+    expect(postflop && showdown, isTrue);
+
+    expect(find.text('Sound'), findsNothing);
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump();
+    expect(game.sound, isFalse);
+    await _shot(tester, '9_settings');
+    await tester.tap(find.text('Hide settings'));
+    await tester.pump();
+    expect(find.byType(Switch), findsNothing);
+    await _shot(tester, '5_hand_over');
+
+    await tester.tap(find.text('Preflop').first);
+    await tester.pumpAndSettle();
+    await _shot(tester, '6_review');
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await _shot(tester, '7_mistakes');
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+
+    // Space must still deal after clicking around in the settings.
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump();
+    final played = game.sessionHands;
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(game.handRunning || game.sessionHands > played, isTrue);
+    expect(game.sound, isTrue);
+    while (game.handRunning) {
+      if (game.heroToAct) game.act(const PlayerAction.fold());
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    await tester.tap(find.text('Leave table'));
+    await tester.pumpAndSettle();
+    expect(find.text('Stakes'), findsOneWidget);
+
+    game
+      ..stack = 640
+      ..setStakes(1);
+    await tester.pump();
+    await _shot(tester, '8_lobby_short');
+    await tester.tap(find.byType(CrabButton));
+    await tester.pump();
+    expect(game.stack, 1000);
+    expect(find.byType(CrabButton), findsNothing);
+  });
+}

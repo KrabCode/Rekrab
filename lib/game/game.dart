@@ -1,0 +1,375 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../bots/bot.dart';
+import '../bots/coach.dart';
+import '../bots/reads.dart';
+import '../bots/table_view.dart';
+import '../engine/cards.dart';
+import '../engine/evaluator.dart';
+import '../engine/holdem.dart';
+import 'grading.dart';
+import 'hand_record.dart';
+import 'save_file.dart';
+
+class Stakes {
+  const Stakes(this.small, this.big);
+  final int small;
+  final int big;
+  String get name => '$small/$big';
+}
+
+const allStakes = [Stakes(1, 2), Stakes(2, 5), Stakes(5, 10), Stakes(10, 20)];
+const buyIn = 1000;
+const hero = 0;
+const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Gil'];
+/// What saves from the first version called the player types.
+const _oldNames = {'shrimp': 'station', 'lobster': 'nit', 'shark': 'tag'};
+
+const _historyLimit = 500;
+
+class Game extends ChangeNotifier {
+  Game({this.save, Random? random, this.pace = 1, this.onAction,
+      this.grader = gradeInBackground}) : _random = random ?? Random() {
+    _load();
+  }
+
+  final SaveFile? save;
+  final Random _random;
+
+  /// Multiplies every pause. Zero plays instantly.
+  final double pace;
+
+  /// Told about every action as it happens, unless muted or skipping.
+  final void Function(HandEvent event)? onAction;
+
+  final Grader grader;
+
+  int stack = buyIn;
+  int stakesIndex = 0;
+
+  /// Bot type by seat. The hero's seat is null.
+  List<PlayerType?> types = [
+    null, PlayerType.station, PlayerType.nit, PlayerType.station, //
+    PlayerType.lag, PlayerType.tag,
+  ];
+  bool gradeLive = true;
+  bool autoDeal = false;
+  bool sound = true;
+  final List<HandRecord> history = [];
+  final Map<String, (int hands, int net)> results = {};
+  int _handNumber = 0;
+
+  HoldemHand? hand;
+
+  /// Grades of the current hand. They arrive a moment after each action, so
+  /// the hand's history record shares this list.
+  List<Decision> decisions = [];
+  int _ungraded = 0;
+  Future<void> _grading = Future.value();
+  bool _disposed = false;
+  int sessionHands = 0;
+  int sessionNet = 0;
+  bool rekrabQueued = false;
+  List<int> _botStacks = [];
+  int _button = 0;
+  bool _skipping = false;
+
+  /// Bumped to make any running hand loop or auto-deal timer stop.
+  int _run = 0;
+
+  Stakes get stakes => allStakes[stakesIndex];
+  bool get handRunning => hand != null && !hand!.finished;
+  bool get grading => _ungraded > 0;
+
+  /// Completes once every decision so far has its grade.
+  Future<void> get graded => _grading;
+
+  bool get heroToAct => hand?.toAct == hero;
+  bool get heroFolded => hand?.seats[hero].folded ?? false;
+  int get heroStack => handRunning ? hand!.seats[hero].stack : stack;
+
+  /// Uses the stack from before the hand, so posting a blind changes nothing.
+  bool get canRekrab => stack < buyIn;
+
+  // ---- Table settings ----
+
+  void setStakes(int index) {
+    stakesIndex = index;
+    _changed();
+  }
+
+  void setType(int seat, PlayerType type) {
+    types = [...types]..[seat] = type;
+    _changed();
+  }
+
+  void setAllTypes(PlayerType type) {
+    types = [null, for (var i = 1; i < 6; i++) type];
+    _changed();
+  }
+
+  void setGradeLive(bool value) {
+    gradeLive = value;
+    _changed();
+  }
+
+  void setSound(bool value) {
+    sound = value;
+    _changed();
+  }
+
+  void setAutoDeal(bool value) {
+    autoDeal = value;
+    _changed();
+    if (hand?.finished ?? false) _scheduleAutoDeal();
+  }
+
+  /// Puts the hero back to 1000, right away or once the hand is over.
+  void rekrab() {
+    if (!canRekrab) return;
+    if (handRunning) {
+      rekrabQueued = !rekrabQueued;
+    } else {
+      stack = buyIn;
+    }
+    _changed();
+  }
+
+  // ---- Playing ----
+
+  void sitDown() {
+    _botStacks = List.filled(6, buyIn);
+    _button = _random.nextInt(6);
+    sessionHands = 0;
+    sessionNet = 0;
+    hand = null;
+    if (stack > 0) deal();
+  }
+
+  /// Leaving mid-hand gives up whatever is already in the pot.
+  void leave() {
+    _run++;
+    if (handRunning) _settle();
+    hand = null;
+    _changed();
+  }
+
+  void deal() {
+    if (handRunning || stack == 0) return;
+    final run = ++_run;
+    _button = (_button + 1) % 6;
+    _handNumber++;
+    _skipping = false;
+    decisions = [];
+    hand = HoldemHand(
+      stacks: [
+        stack,
+        for (var i = 1; i < 6; i++) max(_botStacks[i], buyIn),
+      ],
+      button: _button,
+      smallBlind: stakes.small,
+      bigBlind: stakes.big,
+      random: _random,
+    );
+    notifyListeners();
+    unawaited(_play(run));
+  }
+
+  void act(PlayerAction action) {
+    if (!heroToAct) return;
+    final view = TableView.of(hand!, hero);
+    _grading = _grade(_grading, view, action, decisions);
+    hand!.act(action);
+    _announce();
+    notifyListeners();
+    unawaited(_play(_run));
+  }
+
+  Future<void> _grade(Future<void> previous, TableView view,
+      PlayerAction action, List<Decision> into) async {
+    _ungraded++;
+    final result = grader(view, action, types, _random);
+    await previous;
+    into.add(await result);
+    _ungraded--;
+    if (_disposed) return;
+    final recorded = history.any((h) => identical(h.decisions, into));
+    recorded ? _changed() : notifyListeners();
+  }
+
+  /// Rushes through the rest of a hand the hero is no longer in.
+  void skipToEnd() {
+    if (!heroFolded || !handRunning) return;
+    _skipping = true;
+    unawaited(_play(++_run));
+  }
+
+  Future<void> _play(int run) async {
+    final h = hand!;
+    while (!h.finished) {
+      if (h.toAct == hero) return;
+      await _pause(h.toAct == null
+          ? (h.runningOut ? 1950 : 1050)
+          : 825 + _random.nextInt(675));
+      if (run != _run) return;
+      final seat = h.toAct;
+      if (seat == null) {
+        h.advance();
+      } else {
+        h.act(decide(TableView.of(h, seat), types[seat]!, _random));
+        _announce();
+      }
+      notifyListeners();
+    }
+    _settle();
+    _changed();
+    _scheduleAutoDeal();
+  }
+
+  void _announce() {
+    if (sound && !_skipping) onAction?.call(hand!.events.last);
+  }
+
+  Future<void> _pause(int ms) {
+    final factor = _skipping ? 0 : (heroFolded ? .35 : 1);
+    return Future.delayed(
+        Duration(milliseconds: (ms * factor * pace).round()));
+  }
+
+  /// A mistake holds the table so there is time to read why.
+  Future<void> _scheduleAutoDeal() async {
+    if (!autoDeal || stack == 0) return;
+    final run = _run;
+    await _grading;
+    if (run != _run) return;
+    if (decisions.any((d) => d.grade.index >= Grade.mistake.index)) return;
+    await Future.delayed(
+        Duration(milliseconds: ((heroFolded ? 1500 : 3500) * pace).round()));
+    if (run == _run && autoDeal && (hand?.finished ?? false)) deal();
+  }
+
+  void _settle() {
+    final h = hand!;
+    final net = h.seats[hero].net;
+    stack = h.seats[hero].stack;
+    _botStacks = [for (final s in h.seats) s.stack];
+    // Winning the hand can make a queued refill unnecessary.
+    if (rekrabQueued) stack = max(stack, buyIn);
+    rekrabQueued = false;
+
+    sessionHands++;
+    sessionNet += net;
+    final (hands, total) = results[stakes.name] ?? (0, 0);
+    results[stakes.name] = (hands + 1, total + net);
+    history.insert(
+        0,
+        HandRecord(
+          number: _handNumber,
+          date: DateTime.now(),
+          stakes: stakes.name,
+          position: positionName(h.positionOf(hero)),
+          hole: h.seats[hero].hole,
+          board: h.board,
+          net: net,
+          log: _log(h),
+          decisions: decisions,
+        ));
+    if (history.length > _historyLimit) history.removeLast();
+  }
+
+  List<String> _log(HoldemHand h) {
+    final lines = <String>[];
+    var street = Street.preflop;
+    void deal(Street s) {
+      final cards = h.board.take(s.index + 2).toList();
+      final name = s.name[0].toUpperCase() + s.name.substring(1);
+      lines.add('$name: ${cardsText(cards)}');
+    }
+
+    for (final e in h.events) {
+      while (street.index < e.street.index) {
+        street = Street.values[street.index + 1];
+        deal(street);
+      }
+      lines.add(eventText(e, playerNames[e.seat], you: e.seat == hero));
+    }
+    while (street.index < h.street.index) {
+      street = Street.values[street.index + 1];
+      deal(street);
+    }
+    if (!h.finished) return lines..add('You left the table');
+    for (final i in h.showdown ? h.liveSeats : const <int>[]) {
+      lines.add('${playerNames[i]} ${i == hero ? 'show' : 'shows'} '
+          '${cardsText(h.seats[i].hole)}, ${describe(h.scoreOf(i))}');
+    }
+    for (var i = 0; i < 6; i++) {
+      if (h.seats[i].won > 0) {
+        lines.add('${playerNames[i]} ${i == hero ? 'win' : 'wins'} '
+            '${h.seats[i].won}');
+      }
+    }
+    return lines;
+  }
+
+  // ---- Saving ----
+
+  void _changed() {
+    save?.write(_toJson());
+    notifyListeners();
+  }
+
+  void _load() {
+    try {
+      final json = save?.read();
+      if (json != null) _fromJson(json);
+    } on Object {
+      history.clear();
+      results.clear();
+      save!.setAside();
+    }
+  }
+
+  Map<String, dynamic> _toJson() => {
+        'stack': stack,
+        'stakes': stakesIndex,
+        'levels': [for (final l in types.skip(1)) l!.name],
+        'gradeLive': gradeLive,
+        'autoDeal': autoDeal,
+        'sound': sound,
+        'handNumber': _handNumber,
+        'results': {
+          for (final e in results.entries) e.key: [e.value.$1, e.value.$2]
+        },
+        'history': [for (final h in history) h.toJson()],
+      };
+
+  void _fromJson(Map<String, dynamic> j) {
+    stack = j['stack'] as int;
+    stakesIndex = j['stakes'] as int;
+    types = [
+      null,
+      for (final l in j['levels'] as List) PlayerType.values.byName(_oldNames[l] ?? l as String)
+    ];
+    gradeLive = j['gradeLive'] as bool;
+    autoDeal = j['autoDeal'] as bool;
+    sound = j['sound'] as bool? ?? true;
+    _handNumber = j['handNumber'] as int;
+    (j['results'] as Map<String, dynamic>).forEach((k, v) {
+      results[k] = ((v as List)[0] as int, v[1] as int);
+    });
+    history.addAll([
+      for (final h in j['history'] as List)
+        HandRecord.fromJson(h as Map<String, dynamic>)
+    ]);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _run++;
+    super.dispose();
+  }
+}
