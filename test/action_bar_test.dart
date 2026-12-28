@@ -25,6 +25,7 @@ void main() {
       ),
     ));
     expect(find.text('Raise to 15 (R)'), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
 
     final mouse = TestPointer(1, PointerDeviceKind.mouse)
       ..hover(tester.getCenter(find.byType(Slider)));
@@ -36,6 +37,7 @@ void main() {
     await scroll(-100);
     await scroll(-100);
     expect(find.text('Raise to 25 (R)'), findsOneWidget);
+    expect(find.text('25'), findsOneWidget);
     for (var i = 0; i < 10; i++) {
       await scroll(100);
     }

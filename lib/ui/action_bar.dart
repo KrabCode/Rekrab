@@ -154,6 +154,37 @@ class _ActionBarState extends State<ActionBar> {
         ),
       );
 
+  /// The amount rides above the thumb.
+  Widget _slider(int range) {
+    // Squared, so small raises get most of the slider's travel.
+    final value = sqrt((_to - _low) / range).clamp(0.0, 1.0);
+    const inset = 24.0, width = 80.0;
+    return LayoutBuilder(
+      builder: (_, box) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Slider(
+            value: value,
+            onChanged: (v) => _set(_low + (v * v * range).round()),
+          ),
+          Positioned(
+            top: -8,
+            left: inset + value * (box.maxWidth - inset * 2) - width / 2,
+            width: width,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Text('$_to',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        height: 1.2, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _sizing() {
     final bb = _hand.bigBlind;
     final range = max(1, _high - _low);
@@ -169,14 +200,7 @@ class _ActionBarState extends State<ActionBar> {
             onPressed: () => _set(to),
             child: Text(label),
           ),
-        Expanded(
-          // Squared, so small raises get most of the slider's travel.
-          child: Slider(
-            value: sqrt((_to - _low) / range).clamp(0, 1),
-            label: '$_to',
-            onChanged: (v) => _set(_low + (v * v * range).round()),
-          ),
-        ),
+        Expanded(child: _slider(range)),
         IconButton(
             tooltip: 'One big blind less',
             onPressed: () => _set(_to - bb),
