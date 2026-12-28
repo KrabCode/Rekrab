@@ -17,6 +17,7 @@ import 'review_screen.dart';
 import 'settings_screen.dart';
 import 'tag_chip.dart';
 import 'theme.dart';
+import 'thinking.dart';
 
 /// Pod centres by seat, clockwise from the hero.
 const _seatSpots = [
@@ -448,9 +449,7 @@ class TableScreen extends StatelessWidget {
       );
     } else {
       final seat = h!.toAct;
-      child = Text(
-          seat == null ? '' : '${playerNames[seat]} is thinking',
-          style: const TextStyle(color: mist));
+      child = Thinking(seat == null ? null : playerNames[seat]);
     }
     return Align(alignment: Alignment.centerRight, child: child);
   }
