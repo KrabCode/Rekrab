@@ -64,7 +64,7 @@ class Game extends ChangeNotifier {
   ];
   bool gradeLive = true;
   bool autoDeal = false;
-  bool sound = true;
+  double volume = .5;
   double zoom = 1;
   final List<HandRecord> history = [];
   final Map<String, (int hands, int net)> results = {};
@@ -135,9 +135,15 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
-  void setSound(bool value) {
-    sound = value;
+  void setVolume(double value) {
+    volume = value;
+    notifyListeners();
+  }
+
+  /// Once the slider is let go, with a sound to judge the level by.
+  void saveVolume() {
     _changed();
+    if (volume > 0) onWin?.call();
   }
 
   void setAutoDeal(bool value) {
@@ -252,11 +258,11 @@ class Game extends ChangeNotifier {
     _changed();
     _scheduleAutoDeal();
     await Future<void>.delayed(winHold * pace);
-    if (run == _run && sound && !_skipping) onWin?.call();
+    if (run == _run && volume > 0 && !_skipping) onWin?.call();
   }
 
   void _announce() {
-    if (sound && !_skipping) onAction?.call(hand!.events.last);
+    if (volume > 0 && !_skipping) onAction?.call(hand!.events.last);
   }
 
   Future<void> _pause(int ms) {
@@ -368,7 +374,7 @@ class Game extends ChangeNotifier {
         'levels': [for (final l in types.skip(1)) l!.name],
         'gradeLive': gradeLive,
         'autoDeal': autoDeal,
-        'sound': sound,
+        'volume': volume,
         'zoom': zoom,
         'handNumber': _handNumber,
         'results': {
@@ -388,7 +394,7 @@ class Game extends ChangeNotifier {
     ];
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;
-    sound = j['sound'] as bool? ?? true;
+    volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     zoom = (j['zoom'] as num? ?? 1).toDouble();
     _handNumber = j['handNumber'] as int;
     (j['results'] as Map<String, dynamic>).forEach((k, v) {

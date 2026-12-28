@@ -5,6 +5,7 @@ import '../game/game.dart';
 import 'canvas.dart';
 import 'crab_button.dart';
 import 'review_screen.dart';
+import 'settings_screen.dart';
 import 'table_screen.dart';
 import 'theme.dart';
 import 'winnings_chart.dart';
@@ -62,18 +63,31 @@ class LobbyScreen extends StatelessWidget {
           ),
         ],
         const Spacer(),
-        OutlinedButton(
-          onPressed: game.history.isEmpty
-              ? null
-              : () => openReview(context, game),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            child: const Text('Review hands'),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _button('Review hands',
+                  game.history.isEmpty ? null : () => openReview(context, game)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _button('Settings', () => openSettings(context, game)),
+            ),
+          ],
         ),
       ],
     );
   }
+
+  Widget _button(String label, VoidCallback? onPressed) => OutlinedButton(
+        style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12)),
+        onPressed: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(label, maxLines: 1),
+        ),
+      );
 
   Widget _tableSetup(BuildContext context) {
     final text = Theme.of(context).textTheme;

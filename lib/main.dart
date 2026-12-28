@@ -9,12 +9,15 @@ import 'ui/zoom.dart';
 
 void main() {
   final sounds = ActionSounds()..load();
-  runApp(RekrabApp(
-      game: Game(
+  final game = Game(
     save: SaveFile.standard(),
     onAction: sounds.play,
     onWin: sounds.playWin,
-  )));
+  );
+  void setVolume() => sounds.volume = game.volume;
+  setVolume();
+  game.addListener(setVolume);
+  runApp(RekrabApp(game: game));
 }
 
 class RekrabApp extends StatelessWidget {

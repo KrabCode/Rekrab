@@ -111,16 +111,15 @@ void main() {
     await _shot(tester, '11_pot_slide');
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Sound'), findsNothing);
     await tester.tap(find.text('Settings'));
-    await tester.pump();
-    await tester.tap(find.byType(Switch).first);
-    await tester.pump();
-    expect(game.sound, isFalse);
+    await tester.pumpAndSettle();
     await _shot(tester, '9_settings');
-    await tester.tap(find.text('Hide settings'));
+    await tester.drag(find.byType(Slider), const Offset(-400, 0));
     await tester.pump();
-    expect(find.byType(Switch), findsNothing);
+    expect(game.volume, 0);
+    expect(find.text('0%'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
     await _shot(tester, '5_hand_over');
 
     await tester.tap(find.text('Preflop').first);
@@ -136,14 +135,16 @@ void main() {
 
     // Space must still deal after clicking around in the settings.
     await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Slider), const Offset(400, 0));
     await tester.pump();
-    await tester.tap(find.byType(Switch).first);
-    await tester.pump();
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
     final played = game.sessionHands;
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(game.handRunning || game.sessionHands > played, isTrue);
-    expect(game.sound, isTrue);
+    expect(game.volume, 1);
     while (game.handRunning) {
       if (game.heroToAct) game.act(const PlayerAction.fold());
       await tester.pump(const Duration(milliseconds: 200));

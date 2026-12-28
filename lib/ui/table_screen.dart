@@ -13,6 +13,7 @@ import 'chips.dart';
 import 'crab_button.dart';
 import 'playing_card.dart';
 import 'review_screen.dart';
+import 'settings_screen.dart';
 import 'theme.dart';
 
 /// Pod centres by seat, clockwise from the hero.
@@ -191,7 +192,10 @@ class TableScreen extends StatelessWidget {
             Text('${signed(game.sessionNet)} in ${handCount(game.sessionHands)}',
                 style: TextStyle(color: netColor(game.sessionNet))),
             const Spacer(),
-            _SettingsBar(game),
+            TextButton(
+              onPressed: () => openSettings(context, game),
+              child: const Text('Settings'),
+            ),
             const SizedBox(width: 8),
             TextButton(
               onPressed: game.history.isEmpty
@@ -394,52 +398,6 @@ class TableScreen extends StatelessWidget {
     }
     return Align(alignment: Alignment.centerRight, child: child);
   }
-}
-
-/// The table settings, tucked away behind a button until needed.
-class _SettingsBar extends StatefulWidget {
-  const _SettingsBar(this.game);
-
-  final Game game;
-
-  @override
-  State<_SettingsBar> createState() => _SettingsBarState();
-}
-
-class _SettingsBarState extends State<_SettingsBar> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final game = widget.game;
-    return Row(
-      children: [
-        if (_open) ...[
-          _toggle('Sound', game.sound, game.setSound),
-          const SizedBox(width: 16),
-          _toggle('Grade as I play', game.gradeLive, game.setGradeLive),
-          const SizedBox(width: 16),
-          _toggle('Auto-deal', game.autoDeal, game.setAutoDeal),
-          const SizedBox(width: 8),
-        ],
-        TextButton(
-          onPressed: () => setState(() => _open = !_open),
-          child: Text(_open ? 'Hide settings' : 'Settings'),
-        ),
-      ],
-    );
-  }
-
-  Widget _toggle(String label, bool value, ValueChanged<bool> onChanged) =>
-      MergeSemantics(
-        child: Row(
-          children: [
-            Text(label),
-            Transform.scale(
-                scale: .75, child: Switch(value: value, onChanged: onChanged)),
-          ],
-        ),
-      );
 }
 
 class _Pod extends StatelessWidget {

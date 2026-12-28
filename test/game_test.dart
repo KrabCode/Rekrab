@@ -92,7 +92,7 @@ void main() {
       final heard = <HandEvent>[];
       var wins = 0;
       final game = Game(random: Random(1), pace: 0, grader: quickGrader, onAction: heard.add, onWin: () => wins++)
-        ..setSound(!muted)
+        ..setVolume(muted ? 0 : 1)
         ..sitDown();
       while (game.handRunning) {
         await until(() => game.heroToAct || !game.handRunning);
@@ -113,12 +113,16 @@ void main() {
     final path = '${dir.path}/save.json';
     Game(save: SaveFile(path)).setStakes(2);
     final json = SaveFile(path).read()!
-      ..remove('sound')
+      ..remove('volume')
+      ..['sound'] = false
       ..['levels'] = ['shrimp', 'lobster', 'shark', 'lobster', 'shark'];
     SaveFile(path).write(json);
     final game = Game(save: SaveFile(path));
     expect(game.stakesIndex, 2);
-    expect(game.sound, isTrue);
+    expect(game.volume, 0);
+    game.setVolume(.8);
+    game.saveVolume();
+    expect(Game(save: SaveFile(path)).volume, .8);
     expect(game.types[1], PlayerType.station);
     expect(game.types[3], PlayerType.tag);
   });

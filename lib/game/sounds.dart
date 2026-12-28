@@ -5,8 +5,6 @@ import 'package:flutter/foundation.dart';
 
 import '../engine/holdem.dart';
 
-const _volume = .5;
-
 /// Repeated actions alternate between takes so they don't sound mechanical.
 List<String> soundsFor(HandEvent e) => switch (e.kind) {
       EventKind.blind => const [],
@@ -35,6 +33,8 @@ class ActionSounds {
   final Map<String, List<Future<AudioPlayer>>> _players = {};
   int _count = 0;
 
+  double volume = 1;
+
   void load() {
     for (final clip in _clips) {
       _players[clip] = [for (var i = 0; i < 2; i++) _open(clip, i)];
@@ -53,7 +53,6 @@ class ActionSounds {
     final player = AudioPlayer(playerId: '$clip-$i');
     try {
       await player.setReleaseMode(ReleaseMode.stop);
-      await player.setVolume(_volume);
       await player.setSource(AssetSource('sounds/$clip.wav'));
     } on Object catch (e) {
       debugPrint('Could not load $clip: $e');
@@ -67,7 +66,9 @@ class ActionSounds {
     final next = players.removeAt(0);
     players.add(next);
     try {
-      await (await next).resume();
+      final player = await next;
+      await player.setVolume(volume);
+      await player.resume();
     } on Object catch (e) {
       // A missing audio device should never interrupt a hand.
       debugPrint('Could not play $clip: $e');
