@@ -30,6 +30,10 @@ const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
 const winHold = Duration(milliseconds: 1000);
 const winSlide = Duration(milliseconds: 1000);
 
+/// How long a grade stays up before a folded hand is skipped. The light in
+/// the bottom bar is over by then.
+const gradeRead = Duration(milliseconds: 2400);
+
 /// What saves from the first version called the player types.
 const _oldNames = {'shrimp': 'station', 'lobster': 'nit', 'shark': 'tag'};
 
@@ -111,6 +115,9 @@ class Game extends ChangeNotifier {
   List<int> _botStacks = [];
   int _button = 0;
   bool _skipping = false;
+
+  /// Done once the grade of a skipped fold has been up long enough to read.
+  Future<void> _read = Future.value();
 
   /// Bumped to make any running hand loop or auto-deal timer stop.
   int _run = 0;
@@ -335,9 +342,11 @@ class Game extends ChangeNotifier {
     _grading = _grade(_grading, view, action, decisions);
     hand!.act(action);
     _announce();
-    if (_autoSkipped) _skipping = true;
+    // Without live grades there is nothing to read until the hand is over.
+    if (_autoSkipped && !gradeLive) _skipping = true;
     notifyListeners();
     unawaited(_play(_run));
+    if (_autoSkipped) unawaited(_skipOnceRead(_run));
   }
 
   Future<void> _grade(Future<void> previous, TableView view,
@@ -350,6 +359,11 @@ class Game extends ChangeNotifier {
     if (_disposed) return;
     final recorded = history.any((h) => identical(h.decisions, into));
     recorded ? _changed() : notifyListeners();
+  }
+
+  Future<void> _skipOnceRead(int run) async {
+    await (_read = _grading.then((_) => Future.delayed(gradeRead * pace)));
+    if (run == _run) skipToEnd();
   }
 
   bool get _autoSkipped =>
@@ -418,8 +432,11 @@ class Game extends ChangeNotifier {
     if (run != _run) return;
     if (decisions.any((d) => d.grade.index >= Grade.mistake.index)) return;
     final look = Duration(milliseconds: heroFolded ? 1500 : 2500);
-    await Future<void>.delayed(
-        (_autoSkipped ? winHold : winHold + winSlide + look) * _tempo);
+    if (_autoSkipped) {
+      await Future.wait([_read, Future<void>.delayed(winHold * _tempo)]);
+    } else {
+      await Future<void>.delayed((winHold + winSlide + look) * _tempo);
+    }
     if (run == _run && autoDeal && (hand?.finished ?? false)) deal();
   }
 

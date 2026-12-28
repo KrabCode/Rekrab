@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
+import 'package:rekrab/game/hand_record.dart';
+import 'package:rekrab/ui/hand_bricks.dart';
 import 'package:rekrab/ui/playing_card.dart';
 import 'package:rekrab/ui/reveal_card.dart';
 import 'package:rekrab/ui/table_screen.dart';
@@ -34,7 +36,7 @@ void main() {
     expect(tester.getRect(find.byType(PlayingCard)), still);
   });
 
-  testWidgets('every grade lights up the table', (tester) async {
+  testWidgets('every grade lights up the bottom bar', (tester) async {
     final font = File(r'C:\Windows\Fonts\bahnschrift.ttf').readAsBytesSync();
     await tester.runAsync(() => (FontLoader('Bahnschrift')
           ..addFont(Future.value(ByteData.sublistView(font))))
@@ -119,8 +121,8 @@ void main() {
         child:
             MaterialApp(theme: buildTheme(), home: TableScreen(game: game))));
 
-    /// Red minus green on the rim, and its brightness.
-    Future<(int, int)> rim(String name) async {
+    /// Red minus green on the bar's edge, and its brightness.
+    Future<(int, int)> edge(String name) async {
       final view = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(const ValueKey('shot')));
       return (await tester.runAsync(() async {
@@ -130,7 +132,7 @@ void main() {
           File('$shots/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
         }
         final data = (await image.toByteData())!;
-        const at = (495 * 1280 + 450) * 4;
+        const at = (552 * 1280 + 100) * 4;
         final red = data.getUint8(at), green = data.getUint8(at + 1);
         return (red - green, red + green);
       }))!;
@@ -140,15 +142,15 @@ void main() {
     while (!game.heroToAct) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    final (_, dark) = await rim('28_dark');
+    final (_, dark) = await edge('28_dark');
     game.act(const PlayerAction.call());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 750));
-    final (neutral, lit) = await rim('29_glow_waiting');
+    final (neutral, lit) = await edge('29_glow_waiting');
     expect(lit, greaterThan(dark + 60));
     expect(neutral, lessThan(10));
     await tester.pump(const Duration(milliseconds: 1500));
-    expect((await rim('29_glow_waiting')).$2, lit);
+    expect((await edge('29_glow_waiting')).$2, lit);
 
     graded.complete(const Decision(
       street: Street.preflop,
@@ -163,10 +165,68 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect((await rim('30_glow_resolved')).$1, greaterThan(50));
+    final (red, bright) = await edge('30_glow_resolved');
+    expect(red, greaterThan(50));
     await tester.pump(const Duration(milliseconds: 1500));
-    expect((await rim('31_glow_faded')).$2, dark);
+    final (tint, faded) = await edge('31_glow_faded');
+    expect(tint, greaterThan(10));
+    expect(faded, inExclusiveRange(dark, bright));
     game.leave();
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('bricks show the last five hands by their worst grade',
+      (tester) async {
+    HandRecord hand(int number, List<Grade> grades) => HandRecord(
+          number: number,
+          date: DateTime(2026),
+          stakes: '2/5',
+          position: 'BB',
+          hole: const [1, 0],
+          board: const [],
+          net: number,
+          log: const [],
+          decisions: [
+            for (final g in grades)
+              Decision(
+                  street: Street.preflop,
+                  board: const [],
+                  pot: 7,
+                  toCall: 5,
+                  chosen: 'Fold',
+                  best: 'Fold',
+                  grade: g,
+                  reason: '')
+          ],
+        );
+    final history = [
+      hand(6, []),
+      hand(5, [Grade.good]),
+      hand(4, [Grade.good, Grade.blunder, Grade.close]),
+      hand(3, [Grade.mistake]),
+      hand(2, [Grade.close]),
+      hand(1, [Grade.good]),
+    ];
+    HandRecord? opened;
+    await tester.pumpWidget(MaterialApp(
+        home: Material(
+            child: HandBricks(history,
+                playing: true, onOpen: (h) => opened = h))));
+    final colors = [
+      for (final box in tester
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer)))
+        (box.decoration! as BoxDecoration).color
+    ];
+    Color of(Grade g) => Color.lerp(background, gradeColor(g), .8)!;
+    expect(colors, [
+      of(Grade.close),
+      of(Grade.mistake),
+      of(Grade.blunder),
+      of(Grade.good),
+      raised,
+      line,
+    ]);
+    await tester.tap(find.text('+4'));
+    expect(opened, history[2]);
   });
 }

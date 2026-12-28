@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -91,23 +92,71 @@ void main() {
   test('hands folded before the flop can be skipped', () async {
     final path = '${dir.path}/save.json';
     expect(Game().skipFolded, isFalse);
-    final game = Game(save: SaveFile(path), random: Random(1), grader: quickGrader)
+    Game(save: SaveFile(path)).setSkipFolded(true);
+    expect(Game(save: SaveFile(path)).skipFolded, isTrue);
+
+    for (final live in [true, false]) {
+      final graded = Completer<void>();
+      final game = Game(
+          random: Random(1),
+          pace: .1,
+          grader: (view, action, types, random) async {
+            await graded.future;
+            return quickGrader(view, action, types, random);
+          })
+        ..setSkipFolded(true)
+        ..setGradeLive(live)
+        ..setSpeed(50)
+        ..sitDown();
+      while (!game.heroToAct) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      // Slow enough that only skipping can finish the hand in time.
+      game
+        ..setSpeed(.001)
+        ..choose(const PlayerAction.fold());
+      expect(game.heroFolded, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(game.handRunning, live, reason: 'waits for a live grade');
+      graded.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(game.handRunning, live, reason: 'leaves time to read it');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(game.handRunning, isFalse);
+      game.leave();
+    }
+  });
+
+  test('the next hand waits until a skipped fold can be read', () async {
+    final game = Game(random: Random(1), pace: .1, grader: quickGrader)
       ..setSkipFolded(true)
+      ..setGradeLive(false)
+      ..setAutoDeal(true)
       ..setSpeed(50)
       ..sitDown();
-    expect(Game(save: SaveFile(path)).skipFolded, isTrue);
-    while (!game.heroToAct) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+    // Folds until one is graded well enough not to hold the table.
+    for (var n = 0; n < 40; n++) {
+      while (game.handRunning && !game.heroToAct) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      final h = game.hand!;
+      if (game.heroToAct && h.toCall(hero) > 0) {
+        final clock = Stopwatch()..start();
+        game.choose(const PlayerAction.fold());
+        await game.graded;
+        if (!game.decisions.any((d) => d.grade.index >= 2)) {
+          while (identical(game.hand, h) && clock.elapsedMilliseconds < 2000) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          expect(clock.elapsedMilliseconds, inInclusiveRange(235, 1500));
+          game.leave();
+          return;
+        }
+      }
+      game.leave();
+      game.sitDown();
     }
-    expect(game.hand!.toCall(hero), greaterThan(0));
-    // Slow enough that only skipping can finish the hand in time.
-    game
-      ..setSpeed(.01)
-      ..choose(const PlayerAction.fold());
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    expect(game.heroFolded, isTrue);
-    expect(game.handRunning, isFalse);
-    game.leave();
+    fail('no fold to read');
   });
 
   test('sounds follow actions, exist, and can be muted', () async {

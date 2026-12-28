@@ -13,6 +13,7 @@ import 'canvas.dart';
 import 'chips.dart';
 import 'crab_button.dart';
 import 'grade_glow.dart';
+import 'hand_bricks.dart';
 import 'playing_card.dart';
 import 'reveal_card.dart';
 import 'review_screen.dart';
@@ -40,7 +41,6 @@ const _betSpots = [
   Offset(904, 350),
 ];
 
-const _table = Rect.fromLTWH(180, 104, 920, 392);
 const _panel = Rect.fromLTWH(0, 552, 1280, 168);
 
 class TableScreen extends StatelessWidget {
@@ -123,8 +123,11 @@ class TableScreen extends StatelessWidget {
     final h = game.hand;
     return Stack(
       children: [
-        Positioned.fromRect(
-          rect: _table,
+        Positioned(
+          left: 180,
+          top: 104,
+          width: 920,
+          height: 392,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: felt,
@@ -135,16 +138,22 @@ class TableScreen extends StatelessWidget {
         ),
         Positioned.fromRect(
             rect: _panel, child: const ColoredBox(color: panel)),
-        Positioned.fill(
+        Positioned.fromRect(
+          rect: _panel,
           child: GradeGlow(_lit,
               grading: _showGrading,
               held: game.gradeLive &&
                   game.handRunning &&
-                  (game.grading || game.decisions.isNotEmpty),
-              table: _table,
-              panel: _panel),
+                  (game.grading || game.decisions.isNotEmpty)),
         ),
         Positioned(top: 0, left: 0, right: 0, height: 56, child: _top(context)),
+        Positioned(
+          left: 25,
+          top: 508,
+          child: HandBricks(game.history,
+              playing: game.handRunning,
+              onOpen: (hand) => openReview(context, game, hand: hand)),
+        ),
         if (h != null) ...[
           Positioned(
             left: 390,

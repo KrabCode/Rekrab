@@ -14,6 +14,7 @@ import 'package:rekrab/game/updater.dart';
 import 'package:rekrab/game/window.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/crab_button.dart';
+import 'package:rekrab/ui/hand_bricks.dart';
 import 'package:rekrab/ui/mini_table.dart';
 import 'package:rekrab/ui/reveal_card.dart';
 import 'package:rekrab/ui/winnings_chart.dart';
@@ -230,6 +231,17 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     await _shot(tester, '5_hand_over');
+
+    final last = game.history.take(HandBricks.count).toList();
+    final bricks = find.descendant(
+        of: find.byType(HandBricks), matching: find.byType(InkWell));
+    expect(bricks, findsNWidgets(last.length));
+    await tester.tap(bricks.first);
+    await tester.pumpAndSettle();
+    expect(find.byType(MiniTable), findsNWidgets(last.last.decisions.length));
+    await _shot(tester, '32_review_brick');
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Preflop').first);
     await tester.pumpAndSettle();

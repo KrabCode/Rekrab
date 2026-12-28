@@ -20,20 +20,24 @@ String streetName(Street street) => switch (street) {
       Street.river => 'River',
     };
 
-/// Opens on the latest hand, scrolled to [decision] when given.
-void openReview(BuildContext context, Game game, {int decision = 0}) {
+/// Opens on [hand], or on the latest one, scrolled to [decision] when given.
+void openReview(BuildContext context, Game game,
+    {HandRecord? hand, int decision = 0}) {
   // Hands dealt meanwhile must not shift the list being read.
   final hands = List.of(game.history);
   Navigator.push(
       context,
       MaterialPageRoute<void>(
-          builder: (_) => ReviewScreen(hands: hands, decision: decision)));
+          builder: (_) =>
+              ReviewScreen(hands: hands, hand: hand, decision: decision)));
 }
 
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, required this.hands, this.decision = 0});
+  const ReviewScreen(
+      {super.key, required this.hands, this.hand, this.decision = 0});
 
   final List<HandRecord> hands;
+  final HandRecord? hand;
   final int decision;
 
   @override
@@ -42,7 +46,7 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   bool _mistakesOnly = false;
-  late HandRecord? _selected = widget.hands.firstOrNull;
+  late HandRecord? _selected = widget.hand ?? widget.hands.firstOrNull;
   final _target = GlobalKey();
 
   List<HandRecord> get _shown => _mistakesOnly
