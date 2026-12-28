@@ -295,6 +295,7 @@ class Game extends ChangeNotifier {
           net: net,
           log: _log(h),
           decisions: decisions,
+          types: types,
         ));
     if (history.length > _historyLimit) history.removeLast();
   }

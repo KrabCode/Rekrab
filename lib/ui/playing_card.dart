@@ -10,6 +10,14 @@ const _suitColors = [
   Color(0xFF1E7D3C),
 ];
 
+/// The same four suits, light enough for text on the dark background.
+const suitColorsOnDark = [
+  foam,
+  Color(0xFFFF7B72),
+  Color(0xFF5AA2FF),
+  Color(0xFF5FCB86),
+];
+
 /// A four-colour card face, or a card back when [card] is null.
 class PlayingCard extends StatelessWidget {
   const PlayingCard(this.card, {super.key, this.width = 44, this.dim = false});
@@ -49,10 +57,8 @@ class PlayingCard extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: height * .05),
-                  CustomPaint(
-                    size: Size.square(width * .4),
-                    painter: _SuitPainter(suitOf(face)),
-                  ),
+                  SuitIcon(suitOf(face),
+                      size: width * .4, color: _suitColors[suitOf(face)]),
                 ],
               ),
       ),
@@ -79,13 +85,26 @@ class CardRow extends StatelessWidget {
       );
 }
 
-class _SuitPainter extends CustomPainter {
-  const _SuitPainter(this.suit);
+class SuitIcon extends StatelessWidget {
+  const SuitIcon(this.suit, {super.key, required this.size, required this.color});
+
   final int suit;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+      size: Size.square(size), painter: _SuitPainter(suit, color));
+}
+
+class _SuitPainter extends CustomPainter {
+  const _SuitPainter(this.suit, this.color);
+  final int suit;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = _suitColors[suit];
+    final paint = Paint()..color = color;
     canvas.scale(size.width);
     switch (suit) {
       case 0:
@@ -131,5 +150,6 @@ class _SuitPainter extends CustomPainter {
     ..close();
 
   @override
-  bool shouldRepaint(_SuitPainter old) => old.suit != suit;
+  bool shouldRepaint(_SuitPainter old) =>
+      old.suit != suit || old.color != color;
 }

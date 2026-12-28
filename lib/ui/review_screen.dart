@@ -7,6 +7,7 @@ import '../engine/holdem.dart';
 import '../game/game.dart';
 import '../game/hand_record.dart';
 import 'canvas.dart';
+import 'hand_log.dart';
 import 'playing_card.dart';
 import 'theme.dart';
 
@@ -153,7 +154,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     style: TextStyle(
                         color: worst == null ? mist : gradeColor(worst))),
               ),
-              Text(signed(hand.net)),
+              Text(signed(hand.net),
+                  style: TextStyle(color: netColor(hand.net))),
             ],
           ),
         ),
@@ -271,17 +273,7 @@ class _HandReview extends StatelessWidget {
               Text('${hand.stakes}, ${date.substring(0, 10)} '
                   '${date.substring(11, 16)}'),
               const SizedBox(height: 12),
-              for (final line in hand.log)
-                Padding(
-                  padding: EdgeInsets.only(top: line.contains(':') ? 10 : 2),
-                  child: Text(line,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: line.contains(':')
-                              ? FontWeight.w700
-                              : FontWeight.w400,
-                          color: line.startsWith('You') ? foam : mist)),
-                ),
+              HandLog(hand),
             ],
           ),
         ),

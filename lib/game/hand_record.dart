@@ -1,4 +1,5 @@
 import '../bots/coach.dart';
+import '../bots/reads.dart';
 
 class HandRecord {
   const HandRecord({
@@ -11,6 +12,7 @@ class HandRecord {
     required this.net,
     required this.log,
     required this.decisions,
+    this.types = const [],
   });
 
   final int number;
@@ -22,6 +24,9 @@ class HandRecord {
   final int net;
   final List<String> log;
   final List<Decision> decisions;
+
+  /// Player types by seat, null for the hero.
+  final List<PlayerType?> types;
 
   Grade? get worst => decisions.isEmpty
       ? null
@@ -38,6 +43,7 @@ class HandRecord {
         'board': board,
         'net': net,
         'log': log,
+        'types': [for (final t in types) t?.name],
         'decisions': [for (final d in decisions) d.toJson()],
       };
 
@@ -50,6 +56,10 @@ class HandRecord {
         board: (j['board'] as List).cast<int>(),
         net: j['net'] as int,
         log: (j['log'] as List).cast<String>(),
+        types: [
+          for (final t in j['types'] as List? ?? const [])
+            t == null ? null : PlayerType.values.byName(t as String)
+        ],
         decisions: [
           for (final d in j['decisions'] as List)
             Decision.fromJson(d as Map<String, dynamic>)
