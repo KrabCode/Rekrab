@@ -254,6 +254,12 @@ void main() {
     await tester.pump();
     expect(game.stack, 1000);
     expect(find.byType(CrabButton), findsNothing);
+    expect(find.byType(WinningsChart), findsNothing);
+    game
+      ..nets.add(20)
+      ..setStakes(1);
+    await tester.pump();
+    expect(find.byType(WinningsChart), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
 
     await tester.tap(find.text('Charts'));

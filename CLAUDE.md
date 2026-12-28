@@ -28,7 +28,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Buy-in is 100 big blinds, or the whole bankroll if that is less. The crab
   refills the bankroll to 1000 and only shows below 1000. Re-buy tops up the
   table stack and shows when the bankroll is 1000 or more.
-- The winnings graph restarts at 0 on each Rekrab.
+- The winnings graph restarts at 0 on each Rekrab, and is hidden until the next
+  hand is played.
 - `lib/engine` and `lib/bots` stay pure Dart, so `tool/` can compile them.
 - Ask before adding dependencies. `audioplayers` is the only one so far.
 

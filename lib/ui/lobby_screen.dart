@@ -50,7 +50,7 @@ class LobbyScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Rekrab', style: text.displayLarge),
-        if (game.nets.isNotEmpty) ...[
+        if (game.nets.length > (game.rekrabs.lastOrNull ?? 0)) ...[
           const SizedBox(height: 28),
           WinningsChart(game.nets, rekrabs: game.rekrabs),
         ],
