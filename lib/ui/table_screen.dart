@@ -144,6 +144,13 @@ class TableScreen extends StatelessWidget {
           child: ColoredBox(color: panel, child: _bottom(context, h)),
         ),
         if (h != null) ..._hero(h),
+        if (h != null && h.finished)
+          for (var i = 0; i < 6; i++)
+            if (h.seats[i].won > 0)
+              Positioned.fill(
+                key: ValueKey((h, i)),
+                child: IgnorePointer(child: _PotSlide(to: _seatSpots[i])),
+              ),
       ],
     );
   }
@@ -531,20 +538,74 @@ class _Bet extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: foam, width: 4),
-            ),
-          ),
+          const _Chip(16),
           const SizedBox(width: 6),
           Text('$amount',
               style:
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         ],
       );
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.size);
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: ink,
+          shape: BoxShape.circle,
+          border: Border.all(color: foam, width: size / 4),
+        ),
+      );
+}
+
+/// Slides a handful of chips from the pot to a winner, once. The timing
+/// matches the win sound.
+class _PotSlide extends StatelessWidget {
+  const _PotSlide({required this.to});
+
+  final Offset to;
+
+  static const _pot = Offset(640, 226);
+  static const _size = 22.0;
+  static const _scatter = [
+    Offset(-16, -8), Offset(14, -12), Offset(0, 4), Offset(-20, 12), //
+    Offset(18, 10), Offset(4, -20),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return const SizedBox();
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1000),
+      builder: (_, t, __) => Stack(
+        children: [
+          if (t < 1)
+            for (var i = 0; i < _scatter.length; i++) _chip(i, t),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(int i, double t) {
+    final start = .15 + i * .04;
+    final moved =
+        Interval(start, start + .5, curve: Curves.easeInOutCubic).transform(t);
+    final at = Offset.lerp(_pot + _scatter[i], to + _scatter[i] * .5, moved)!;
+    return Positioned(
+      left: at.dx - _size / 2,
+      top: at.dy - _size / 2,
+      child: Opacity(
+        opacity: 1 - const Interval(.88, 1).transform(t),
+        child: const _Chip(_size),
+      ),
+    );
+  }
 }
 
 /// Every decision of the finished hand, each opening its full review.

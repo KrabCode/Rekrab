@@ -27,6 +27,8 @@ class ActionSounds {
     unawaited(_play(takes[_count++ % takes.length]));
   }
 
+  void playWin() => unawaited(_play('win'));
+
   Future<void> _play(String name) async {
     try {
       final player = _players[name] ??= AudioPlayer(playerId: name);

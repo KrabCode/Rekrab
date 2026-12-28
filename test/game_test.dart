@@ -85,7 +85,8 @@ void main() {
   test('sounds follow actions, exist, and can be muted', () async {
     for (final muted in [false, true]) {
       final heard = <HandEvent>[];
-      final game = Game(random: Random(1), pace: 0, grader: quickGrader, onAction: heard.add)
+      var wins = 0;
+      final game = Game(random: Random(1), pace: 0, grader: quickGrader, onAction: heard.add, onWin: () => wins++)
         ..setSound(!muted)
         ..sitDown();
       while (game.handRunning) {
@@ -95,7 +96,8 @@ void main() {
       final actions =
           game.hand!.events.where((e) => e.kind != EventKind.blind);
       expect(heard, muted ? isEmpty : actions.toList());
-      for (final name in heard.expand(soundsFor)) {
+      expect(wins, muted ? 0 : 1);
+      for (final name in [...heard.expand(soundsFor), 'win']) {
         expect(File('assets/sounds/$name.wav').existsSync(), isTrue);
       }
     }

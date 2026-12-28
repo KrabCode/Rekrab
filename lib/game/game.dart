@@ -31,7 +31,7 @@ const _oldNames = {'shrimp': 'station', 'lobster': 'nit', 'shark': 'tag'};
 const _historyLimit = 500;
 
 class Game extends ChangeNotifier {
-  Game({this.save, Random? random, this.pace = 1, this.onAction,
+  Game({this.save, Random? random, this.pace = 1, this.onAction, this.onWin,
       this.grader = gradeInBackground}) : _random = random ?? Random() {
     _load();
   }
@@ -44,6 +44,9 @@ class Game extends ChangeNotifier {
 
   /// Told about every action as it happens, unless muted or skipping.
   final void Function(HandEvent event)? onAction;
+
+  /// Told when the pot goes to its winners, unless muted or skipping.
+  final void Function()? onWin;
 
   final Grader grader;
 
@@ -230,6 +233,7 @@ class Game extends ChangeNotifier {
       }
       notifyListeners();
     }
+    if (sound && !_skipping) onWin?.call();
     _settle();
     _changed();
     _scheduleAutoDeal();

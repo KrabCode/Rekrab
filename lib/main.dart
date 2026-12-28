@@ -7,8 +7,15 @@ import 'ui/lobby_screen.dart';
 import 'ui/theme.dart';
 import 'ui/zoom.dart';
 
-void main() => runApp(RekrabApp(
-    game: Game(save: SaveFile.standard(), onAction: ActionSounds().play)));
+void main() {
+  final sounds = ActionSounds();
+  runApp(RekrabApp(
+      game: Game(
+    save: SaveFile.standard(),
+    onAction: sounds.play,
+    onWin: sounds.playWin,
+  )));
+}
 
 class RekrabApp extends StatelessWidget {
   const RekrabApp({super.key, required this.game});

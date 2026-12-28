@@ -90,6 +90,8 @@ void main() {
       await tester.pump();
     }
     expect(postflop && showdown, isTrue);
+    await _shot(tester, '10_pot_slide');
+    await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('Sound'), findsNothing);
     await tester.tap(find.text('Settings'));
