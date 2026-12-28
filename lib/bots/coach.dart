@@ -107,7 +107,7 @@ class Decision {
         'equity': equity,
         'options': [for (final o in options) o.toJson()],
         'table': table?.toJson(),
-        if (chart case final c?) 'chart': [c.kind.name, c.position],
+        if (chart case final c?) 'chart': [c.kind.name, c.position, c.raiser],
       };
 
   static Decision fromJson(Map<String, dynamic> j) => Decision(
@@ -128,11 +128,16 @@ class Decision {
         table: j['table'] == null
             ? null
             : TableSnapshot.fromJson(j['table'] as Map<String, dynamic>),
-        chart: j['chart'] == null
-            ? null
-            : ChartSpot(
-                ChartKind.values.byName((j['chart'] as List)[0] as String),
-                j['chart'][1] as int),
+        // Hands saved with the older tight and loose charts go without one.
+        chart: switch (j['chart']) {
+          ['vsRaise', final int position, final int raiser] =>
+            ChartSpot.vsRaise(position, raiser),
+          ['open', final int position, ...] =>
+            ChartSpot(ChartKind.open, position),
+          ['limped', final int position, ...] =>
+            ChartSpot(ChartKind.limped, position),
+          _ => null,
+        },
       );
 }
 
@@ -169,13 +174,27 @@ String actionLabel(TableView view, PlayerAction action) =>
 
 // ---- Preflop ----
 
-/// Which chart covers a pot with at most one raise.
-ChartKind chartKind(TableView view, List<PlayerType?> types) {
+/// Which chart covers this pot, if any. Charts assume a solid raiser, so a
+/// tighter or looser one is looked up as the position that opens as much.
+ChartSpot? chartSpot(TableView view, List<PlayerType?> types) {
+  final position = view.position;
   if (view.preflopRaises == 0) {
-    return view.limpers > 0 ? ChartKind.limped : ChartKind.open;
+    return ChartSpot(
+        view.limpers > 0 ? ChartKind.limped : ChartKind.open, position);
   }
-  final raiser = readOpponent(view, view.lastAggressor!, types: types);
-  return raiser.to >= .25 ? ChartKind.vsLoose : ChartKind.vsTight;
+  if (view.preflopRaises > 1) return null;
+  final raiser = view.positionOf(view.lastAggressor!);
+  final charted = raisersBefore(position);
+  // Limping and then facing a raise has no chart.
+  if (!charted.contains(raiser)) return null;
+  final share = readOpponent(view, view.lastAggressor!, types: types).to;
+  double gap(int p) => (solidRanges.open[p] - share).abs();
+  var closest = raiser;
+  for (final p in charted) {
+    // Only the SB plays out of position against the BB.
+    if (p != 1 && gap(p) < gap(closest) - .02) closest = p;
+  }
+  return ChartSpot.vsRaise(position, closest);
 }
 
 Decision reviewPreflop(
@@ -186,15 +205,27 @@ Decision reviewPreflop(
   final position = view.position;
   final free = view.toCall == 0;
 
-  // Beyond one raise there is no chart, only the share of hands to play.
-  final spot =
-      raises < 2 ? ChartSpot(chartKind(view, types), position) : null;
-  final raiseTop = raises == 2 ? solidRanges.fourBet : .01;
-  final callTop = raises == 2 ? solidRanges.callThreeBet : .035;
-  final raise = spot?.chart.raise.contains(name) ?? hand <= raiseTop;
-  final call = spot?.chart.call.contains(name) ?? hand <= callTop;
+  // Without a chart there is only the share of hands to play.
+  final spot = chartSpot(view, types);
+  final chart = spot?.chart;
+  final raiser =
+      raises == 0 ? null : view.positionOf(view.lastAggressor!);
+  final (raiseTop, callTop) = switch (raises) {
+    1 => (
+        solidRanges.threeBet,
+        solidRanges.continueVsOpen(
+            position, raiser!, view.currentBet / view.bigBlind)
+      ),
+    2 => (
+        solidRanges.fourBet,
+        solidRanges.continueVsThreeBet(position, opened: view.hasRaised)
+      ),
+    _ => (.01, .035),
+  };
+  final raise = chart?.raise.contains(name) ?? hand <= raiseTop;
+  final call = chart?.call.contains(name) ?? hand <= callTop;
   final played =
-      spot == null ? callTop : shareOf(spot.chart.raise) + shareOf(spot.chart.call);
+      chart == null ? callTop : shareOf(chart.raise) + shareOf(chart.call);
 
   final bestMove = raise && view.canRaise
       ? Move.raise
@@ -240,12 +271,11 @@ Decision reviewPreflop(
     Move.call => free ? 'check' : 'call',
     Move.fold => 'fold',
   };
-  final situation = switch (spot?.kind) {
-    ChartKind.open => '',
-    ChartKind.limped => ' over limpers',
-    ChartKind.vsTight => ' facing a tight raise',
-    ChartKind.vsLoose => ' facing a loose raise',
-    null => ' facing a re-raise',
+  final situation = switch (raises) {
+    0 => spot!.kind == ChartKind.limped ? ' over limpers' : '',
+    1 => ' facing a ${_width(raiser!, spot?.raiser)}'
+        '${positionName(raiser)} raise',
+    _ => ' facing a re-raise',
   };
   var reason = free && action.move == Move.fold
       ? 'Checking is free.'
@@ -281,6 +311,14 @@ Decision reviewPreflop(
     reason: reason,
   );
 }
+
+/// How a raiser compares to a solid one, when the chart is not their own.
+String _width(int raiser, int? charted) =>
+    charted == null || charted == raiser
+        ? ''
+        : solidRanges.open[charted] < solidRanges.open[raiser]
+            ? 'tight '
+            : 'loose ';
 
 // ---- By playing it out ----
 

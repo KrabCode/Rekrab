@@ -33,7 +33,10 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - It only uses what the player could see, plus the opponents' types. Never
   their cards or the result.
 - Preflop, up to one raise: graded against `lib/bots/charts.dart`. Re-raised
-  pots still use the older hand ranking in `ranges.dart`.
+  pots, and limping then facing a raise, still use the older hand ranking in
+  `ranges.dart`.
+- A raiser much tighter or looser than a TAG is looked up in the chart of the
+  position that opens about as much, such as UTG for a station on the BTN.
 - Postflop: deals opponents hands that fit their actions, plays every option
   to the end many times and grades the chips lost against the best one. A gap
   has to be bigger than chance to count.
@@ -47,23 +50,30 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   and [PokerStrategy](https://www.pokerstrategy.com/strategy/bss/no-limit-6-max-preflop-ranges/).
 - First in is the most reliable part, except SB, where sources disagree. The
   exact hands at the edges are judgment calls.
-- Do not fit ranges to the bots. They fold too much, so `tool/hand_values.dart`
-  says to raise even 72o from the SB.
+- Facing a raise there is a chart per raiser. Sources disagree most on the BB:
+  PokerStrategy defends 8% against UTG and 25% against CO, the solver about 36%
+  and 40 to 52%. The charts sit between, closer to the solver.
+- `tool/hand_values.dart` backs up the calls: they earn chips in every chart.
+  Do not use it for 3-bets, it likes too many of them against the bots.
 - Small pairs stay in as calls: they earn well against the bots, though
   published ranges mostly fold them against tight raises.
+
+## Bots
+
+- How much they defend depends on the raiser's position and the raise size, in
+  `ranges.dart`. `tool/fold_rates.dart` counts folds by spot. TAGs in the BB
+  should fold about 40% to BTN, 48% to CO and 64% to UTG, like the solver.
 
 ## Gotchas
 
 - `WidgetsFlutterBinding.ensureInitialized()` must run before the sounds load,
   or everything is silent without an error.
 - Keep sound clips loaded. Reopening them for each action crackles.
-- No UTG raise counts as loose, so HJ never faces `vsLoose`. Dealing at random
-  until that spot comes up never ends.
+- `tool/hand_values.dart` deals until the raiser fits the chart. A chart that no
+  player type fits would never end.
 - Fullscreen, window placement and always on top live in `windows/runner`.
 
 ## Ideas
 
-- A chart per opener, so BB against BTN and BB against CO are separate.
-- Bots that defend their blinds more.
 - Charts for re-raised pots.
 - Settle how TAG, LAG and Nit rank. Stations are clearly the weakest.

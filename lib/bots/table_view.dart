@@ -53,6 +53,7 @@ class TableView {
   Iterable<HandEvent> get preflop =>
       events.where((e) => e.street == Street.preflop);
   int get preflopRaises => preflop.where((e) => e.isAggressive).length;
+  bool get hasRaised => preflop.any((e) => e.seat == seat && e.isAggressive);
   int get limpers => preflop
       .where((e) => e.kind == EventKind.call && e.to <= bigBlind)
       .length;

@@ -5,8 +5,7 @@ import 'ranges.dart';
 
 /// Preflop charts that start from "The Course" by Ed Miller, adjusted to
 /// published six-max ranges. tool/hand_values.dart plays hands out against the
-/// bots, which fold too much to judge the edges of a range, so it only backs up
-/// small changes. Hands are named like AKs, AKo and AA.
+/// bots to check the calls. Hands are named like AKs, AKo and AA.
 
 const _ranks = '23456789TJQKA';
 
@@ -59,17 +58,25 @@ Iterable<String> _expand(String part) sync* {
   }
 }
 
-/// What a chart covers. Tight and loose describe the range of the raiser.
-enum ChartKind { open, limped, vsTight, vsLoose }
+enum ChartKind { open, limped, vsRaise }
 
-/// Points at one chart. [position] is an index into [positionName].
+/// Points at one chart. Positions are indexes into [positionName].
 class ChartSpot {
-  const ChartSpot(this.kind, this.position);
+  const ChartSpot(this.kind, this.position) : raiser = null;
+  const ChartSpot.vsRaise(this.position, int this.raiser)
+      : kind = ChartKind.vsRaise;
 
   final ChartKind kind;
   final int position;
 
-  PreflopChart get chart => chartFor(kind, position);
+  /// Who raised first, for [ChartKind.vsRaise].
+  final int? raiser;
+
+  PreflopChart get chart => switch (kind) {
+        ChartKind.open => _open[position],
+        ChartKind.limped => _limped[position],
+        ChartKind.vsRaise => _vsRaise[position]![raiser]!,
+      };
 }
 
 class PreflopChart {
@@ -92,8 +99,6 @@ const _button = '22+ A2s+ K2s+ Q3s+ J6s+ T7s+ 43s++ 53s++ 96s++ '
 const _smallBlind = '22+ A2s+ K4s+ Q6s+ J7s+ T7s+ 96s+ 85s+ 75s+ 64s+ 54s '
     'A7o+ A5o K9o+ Q9o+ J9o+ T9o 98o';
 const _blindsOverLimpers = '77+ A8s+ KTs+ QTs+ ATo+ KJo+';
-const _tightCall = '22+ ATs+ KTs+ QTs+ 76s++ AQo+';
-const _looseRaise = 'QQ+ AKs A5s A4s A3s A2s T9s 87s AKo';
 
 final _open = [
   PreflopChart(_button),
@@ -111,38 +116,58 @@ final _limped = [
   ..._open.skip(3),
 ];
 
-final _tight = PreflopChart('KK+ A5s', _tightCall);
-final _vsTight = [
-  _tight,
-  PreflopChart('KK+ A5s', '22+ AJs+ KQs JTs T9s AQo+'),
-  PreflopChart('KK+ A5s', '$_tightCall A2s+ K8s+ Q9s+ T8s++ 54s++ AJo KQo'),
-  _tight,
-  PreflopChart('KK+ A5s', '22+ AJs+ KJs+ QJs JTs T9s 98s AQo+'),
-  _tight,
-];
+const _vsUtgCall = '22+ ATs+ KTs+ QTs+ 65s++ AQo+';
 
-final _loose = PreflopChart(
-    _looseRaise, '22+ A6s+ KTs+ QTs+ JTs 98s 76s AQo');
-final _vsLoose = [
-  PreflopChart('99+ ATs+ A5s A4s A3s A2s KJs+ JTs++ 97s 75s AKo',
-      '22+ A6s+ K9s+ Q9s+ 43s++ T8s++ 64s 53s T7s++ ATo+ KJo+'),
-  PreflopChart(_looseRaise, '22+ A6s+ KTs+ QTs+ JTs 98s 76s AJo+ KQo'),
-  PreflopChart('TT+ AJs+ A5s A4s A3s A2s KQs K6s K5s T8s 97s 86s 75s AQo+',
-      '22+ A2s+ K2s+ Q5s+ J7s+ T7s+ 96s+ 85s+ 75s+ 64s+ 43s++ '
-      'A8o+ A5o K9o+ Q9o+ J9o+ T9o'),
-  _loose,
-  _loose,
-  PreflopChart('JJ+ AKs A7s A5s A4s A3s A2s T9s 87s 54s AKo',
-      '22+ A8s+ A6s K9s+ Q9s+ JTs 98s 76s 65s 86s++ AJo+ KQo'),
-];
+/// By position, then by the position of the raiser.
+final _vsRaise = {
+  4: {3: PreflopChart('KK+ A5s', '22+ ATs+ KJs+ QTs+ JTs T9s 98s AQo+')},
+  5: {
+    3: PreflopChart('KK+ A5s', _vsUtgCall),
+    4: PreflopChart('QQ+ AKs A5s A4s AKo',
+        '22+ ATs+ KTs+ QTs+ 65s++ AJo+ KQo'),
+  },
+  0: {
+    3: PreflopChart('KK+ A5s', _vsUtgCall),
+    4: PreflopChart('QQ+ AKs A5s A4s AKo',
+        '22+ A9s+ KTs+ QTs+ J9s+ 65s++ AJo+ KQo'),
+    5: PreflopChart('TT+ AKs A5s A4s A3s A2s K8s 76s 65s 54s AQo+',
+        '22+ A6s+ K9s+ Q9s+ J9s+ T8s+ 97s+ 87s ATo+ KJo+ QJo'),
+  },
+  1: {
+    3: PreflopChart('KK+ A5s', '22+ AJs+ KQs JTs T9s AQo+'),
+    4: PreflopChart('QQ+ AKs A5s AKo', '22+ AJs+ KJs+ QJs JTs T9s AQo+'),
+    5: PreflopChart('TT+ AKs ATs A5s A4s A3s A2s KTs 76s AQo+',
+        '22+ AJs+ KJs+ QTs+ JTs T9s 98s 87s AJo+ KQo'),
+    0: PreflopChart(
+        'TT+ AKs A9s A5s A4s A3s A2s K9s Q9s J9s T8s 97s 65s AQo+',
+        '22+ A8s+ KTs+ QTs+ JTs T9s 98s 87s 76s ATo+ KJo+ QJo'),
+  },
+  2: {
+    3: PreflopChart(
+        'KK+ AKs A5s A4s',
+        '22+ A2s+ K6s+ Q8s+ J8s+ T8s+ 97s+ 86s+ 75s+ 64s+ 43s++ '
+            'ATo+ KJo+ QJo'),
+    4: PreflopChart(
+        'QQ+ AKs A5s A4s AKo',
+        '22+ A2s+ K4s+ Q7s+ J8s+ T7s+ 96s+ 85s+ 75s+ 64s+ 53s+ 43s++ '
+            'ATo+ KTo+ QTo+ JTo'),
+    5: PreflopChart(
+        'TT+ AKs A5s A4s K7s K6s Q8s J8s T7s 86s 76s 65s AQo+',
+        '22+ A2s+ K2s+ Q4s+ J7s+ T6s+ 96s+ 85s+ 74s+ 63s+ 53s+ 43s++ '
+            'A8o+ A5o K9o+ QTo+ JTo T9o'),
+    0: PreflopChart(
+        'TT+ AJs+ A5s A4s A3s A2s KQs K6s K5s T8s 97s 86s 75s AQo+',
+        '22+ A2s+ K2s+ Q2s+ J4s+ T6s+ 95s+ 84s+ 74s+ 63s+ 53s+ 43s++ '
+            'A2o+ K7o+ Q8o+ J8o+ T8o+ 97o+ 87o'),
+    1: PreflopChart(
+        'TT+ AJs+ A5s A4s A3s A2s KQs K5s K4s Q5s J7s T7s 86s 75s AQo+',
+        '22+ A2s+ K2s+ Q2s+ J2s+ T4s+ 95s+ 84s+ 74s+ 63s+ 53s+ 43s++ '
+            'A2o+ K6o+ Q7o+ J8o+ T8o+ 97o+ 87o 76o'),
+  },
+};
 
-/// Charts are indexed by position: BTN, SB, BB, UTG, HJ, CO.
-PreflopChart chartFor(ChartKind kind, int position) => switch (kind) {
-      ChartKind.open => _open,
-      ChartKind.limped => _limped,
-      ChartKind.vsTight => _vsTight,
-      ChartKind.vsLoose => _vsLoose,
-    }[position];
+/// The raisers there is a chart for, from the tightest to the loosest.
+List<int> raisersBefore(int position) => [...?_vsRaise[position]?.keys];
 
 /// The share of all starting hands in [hands].
 double shareOf(Set<String> hands) =>

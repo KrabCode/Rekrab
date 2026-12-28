@@ -36,7 +36,7 @@ PlayerAction _stationPreflop(TableView view, Random random) {
   if (hand < .05 && view.preflopRaises < 2) {
     return _raiseTo(view, view.currentBet * 3 + view.bigBlind);
   }
-  final limit = price <= 1
+  final limit = price <= 2
       ? .60
       : price <= 5
           ? .45
@@ -74,7 +74,8 @@ PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
           ? const PlayerAction.call()
           : const PlayerAction.fold();
     case 1:
-      final limit = ranges.continueVsOpen(view.position);
+      final limit = ranges.continueVsOpen(view.position,
+          view.positionOf(view.lastAggressor!), view.currentBet / bb);
       final bluff = hand > limit &&
           hand < limit + .10 &&
           random.nextDouble() < bluffs;
@@ -88,7 +89,9 @@ PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
     default:
       final canReraise = view.preflopRaises == 2 ? ranges.fourBet : .01;
       if (hand <= canReraise) return _raiseTo(view, view.currentBet * 2.3);
-      final limit = view.preflopRaises == 2 ? ranges.callThreeBet : .035;
+      final limit = view.preflopRaises == 2
+          ? ranges.continueVsThreeBet(view.position, opened: view.hasRaised)
+          : .035;
       return hand <= limit
           ? const PlayerAction.call()
           : const PlayerAction.fold();

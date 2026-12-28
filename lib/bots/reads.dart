@@ -65,15 +65,23 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
   };
   var from = 0.0, to = 1.0;
   var raises = 0;
+  var raiser = 0;
+  var size = 1.0;
+  var opened = false;
   var strength = 0.0;
 
   for (final e in view.events) {
     final mine = e.seat == seat;
     if (e.street == Street.preflop) {
-      if (e.isAggressive) raises++;
+      if (e.isAggressive) {
+        raises++;
+        raiser = view.positionOf(e.seat);
+        size = e.to / view.bigBlind;
+      }
       if (!mine) continue;
       final position = view.positionOf(seat);
       if (e.isAggressive) {
+        if (raises == 1) opened = true;
         from = 0;
         to = switch (raises) {
           1 => loose ? .10 : ranges.open[position],
@@ -89,8 +97,18 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
       } else if (e.kind == EventKind.call) {
         (from, to) = switch (raises) {
           0 => (.06, .60),
-          1 => (.03, loose ? .55 : ranges.continueVsOpen(position) + .02),
-          2 => (.015, loose ? .25 : .10),
+          1 => (
+              .03,
+              loose
+                  ? (position == 1 || position == 2 ? .62 : .47)
+                  : ranges.continueVsOpen(position, raiser, size) + .02
+            ),
+          2 => (
+              .015,
+              loose
+                  ? .25
+                  : ranges.continueVsThreeBet(position, opened: opened) + .015
+            ),
           _ => (0, .05),
         };
       } else if (e.kind == EventKind.check) {

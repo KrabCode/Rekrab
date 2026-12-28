@@ -19,12 +19,14 @@ int _ranking(TableView v) {
     return limped && p <= open * 1.3 ? 1 : 0;
   }
   if (p <= solidRanges.threeBet) return 2;
-  return p <= solidRanges.continueVsOpen(v.position) ? 1 : 0;
+  return p <= solidRanges.continueVsOpen(v.position,
+              v.positionOf(v.lastAggressor!), v.currentBet / v.bigBlind)
+      ? 1 : 0;
 }
 
 int _chart(TableView v, List<PlayerType?> types) {
   final name = handName(v.hole);
-  final chart = chartFor(chartKind(v, types), v.position);
+  final chart = chartSpot(v, types)!.chart;
   return chart.raise.contains(name) ? 2 : chart.call.contains(name) ? 1 : 0;
 }
 
@@ -47,7 +49,7 @@ void main(List<String> args) {
       if (seat == null) break;
       final v = TableView.of(h, seat);
       if (seat == hero) {
-        if (!usesChart(v) || v.preflopRaises > 1 || v.toCall == 0) break;
+        if (!usesChart(v) || v.toCall == 0 || chartSpot(v, types) == null) break;
         final a = _ranking(v), b = _chart(v, types);
         // Only the spots they disagree on can tell them apart.
         if (a == b) {

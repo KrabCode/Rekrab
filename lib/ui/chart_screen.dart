@@ -10,8 +10,7 @@ const _callColor = Color(0xFF5B7480);
 String _kindName(ChartKind kind) => switch (kind) {
       ChartKind.open => 'First in',
       ChartKind.limped => 'Over limpers',
-      ChartKind.vsTight => 'Facing a tight raise',
-      ChartKind.vsLoose => 'Facing a loose raise',
+      ChartKind.vsRaise => 'Facing a raise',
     };
 
 /// Table order, as indexes into [positionName].
@@ -46,17 +45,26 @@ class ChartScreen extends StatefulWidget {
 class _ChartScreenState extends State<ChartScreen> {
   late ChartKind _kind = widget.spot.kind;
   late int _position = widget.spot.position;
+  late int _raiser = widget.spot.raiser ?? 3;
   String? _hovered;
 
-  void _show(ChartKind kind, int position) => setState(() {
+  void _show(ChartKind kind, int position, [int? raiser]) => setState(() {
         _kind = kind;
         _position = _exists(kind, position) ? position : 0;
+        if (raiser != null) _raiser = raiser;
+        final raisers = raisersBefore(_position);
+        if (kind == ChartKind.vsRaise && !raisers.contains(_raiser)) {
+          _raiser = raisers.last;
+        }
       });
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final chart = chartFor(_kind, _position);
+    final chart = (_kind == ChartKind.vsRaise
+            ? ChartSpot.vsRaise(_position, _raiser)
+            : ChartSpot(_kind, _position))
+        .chart;
     final raise = shareOf(chart.raise), call = shareOf(chart.call);
     final free = _kind == ChartKind.limped && _position == 2;
     final fold = free ? 'Check' : 'Fold';
@@ -102,6 +110,17 @@ class _ChartScreenState extends State<ChartScreen> {
                                       () => _show(_kind, p)),
                             ],
                           ),
+                          if (_kind == ChartKind.vsRaise) ...[
+                            const SizedBox(height: 16),
+                            const Text('Raiser', style: TextStyle(color: mist)),
+                            Wrap(
+                              children: [
+                                for (final p in raisersBefore(_position))
+                                  _choice(positionName(p), p == _raiser,
+                                      () => _show(_kind, _position, p)),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 28),
                           _legend('Raise', foam, raise),
                           if (chart.call.isNotEmpty)

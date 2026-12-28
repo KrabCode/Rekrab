@@ -50,7 +50,8 @@ double _score(int hi, int lo, bool suited) {
   return score + tieBreak;
 }
 
-/// Opening ranges are indexed by position: BTN, SB, BB, UTG, HJ, CO.
+/// Lists are indexed by position: BTN, SB, BB, UTG, HJ, CO. For [callOpen] and
+/// [defendBigBlind] that is the position of the raiser.
 class PreflopRanges {
   const PreflopRanges({
     required this.open,
@@ -59,42 +60,55 @@ class PreflopRanges {
     required this.defendBigBlind,
     required this.fourBet,
     required this.callThreeBet,
+    required this.keepOpen,
   });
 
   final List<double> open;
   final double threeBet;
-  final double callOpen;
-  final double defendBigBlind;
+  final List<double> callOpen;
+  final List<double> defendBigBlind;
   final double fourBet;
+
+  /// Calling a re-raise without having raised first.
   final double callThreeBet;
 
-  double continueVsOpen(int position) =>
-      position == 2 ? defendBigBlind : callOpen;
+  /// The share of the opening range that carries on against a re-raise.
+  final double keepOpen;
+
+  /// [size] is the raise in big blinds. Big ones get called less.
+  double continueVsOpen(int position, int raiser, double size) =>
+      (position == 2 ? defendBigBlind : callOpen)[raiser] * min(1, 3.5 / size);
+
+  double continueVsThreeBet(int position, {required bool opened}) =>
+      opened ? open[position] * keepOpen : callThreeBet;
 }
 
 const solidRanges = PreflopRanges(
   open: [.46, .40, .25, .17, .20, .28],
   threeBet: .05,
-  callOpen: .17,
-  defendBigBlind: .36,
+  callOpen: [.21, .21, .17, .17, .17, .20],
+  defendBigBlind: [.56, .55, .36, .36, .40, .46],
   fourBet: .025,
   callThreeBet: .085,
+  keepOpen: .5,
 );
 
 const looseRanges = PreflopRanges(
   open: [.58, .48, .34, .23, .27, .37],
   threeBet: .08,
-  callOpen: .21,
-  defendBigBlind: .43,
+  callOpen: [.26, .26, .21, .21, .21, .24],
+  defendBigBlind: [.64, .63, .43, .43, .47, .54],
   fourBet: .035,
   callThreeBet: .11,
+  keepOpen: .5,
 );
 
 const tightRanges = PreflopRanges(
   open: [.30, .24, .12, .13, .16, .21],
   threeBet: .03,
-  callOpen: .14,
-  defendBigBlind: .24,
+  callOpen: [.16, .16, .14, .14, .14, .15],
+  defendBigBlind: [.40, .39, .24, .24, .27, .32],
   fourBet: .012,
   callThreeBet: .05,
+  keepOpen: .4,
 );

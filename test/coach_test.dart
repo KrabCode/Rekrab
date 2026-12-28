@@ -66,18 +66,52 @@ void main() {
 
   test('the raiser\'s range decides the chart', () {
     final h = deal('As Ad')..act(const PlayerAction.raise(25));
-    ChartKind kind(PlayerType type) =>
-        chartKind(TableView.of(h, 4), List.filled(6, type));
-    expect(kind(PlayerType.tag), ChartKind.vsTight);
+    int? raiser(PlayerType type) =>
+        chartSpot(TableView.of(h, 4), List.filled(6, type))!.raiser;
+    expect(raiser(PlayerType.tag), 3);
+    expect(raiser(PlayerType.lag), 3);
     final late = deal('As Ad');
     for (var i = 0; i < 3; i++) {
       late.act(fold);
     }
     late.act(const PlayerAction.raise(25));
-    ChartKind lateKind(PlayerType type) =>
-        chartKind(TableView.of(late, 1), List.filled(6, type));
-    expect(lateKind(PlayerType.lag), ChartKind.vsLoose);
-    expect(lateKind(PlayerType.station), ChartKind.vsTight);
+    int? lateRaiser(PlayerType type) =>
+        chartSpot(TableView.of(late, 1), List.filled(6, type))!.raiser;
+    expect(lateRaiser(PlayerType.tag), 0);
+    expect(lateRaiser(PlayerType.lag), 0);
+    expect(lateRaiser(PlayerType.nit), 5);
+    expect(lateRaiser(PlayerType.station), 3);
+    String reason(PlayerType type) => reviewPreflop(
+        TableView.of(late, 1), call, List.filled(6, type)).reason;
+    expect(reason(PlayerType.tag), endsWith(' facing a BTN raise.'));
+    expect(reason(PlayerType.station), endsWith(' facing a tight BTN raise.'));
+  });
+
+  test('limping into a raise has no chart but still gets a grade', () {
+    final h = deal('As Ad')..act(call);
+    for (var i = 0; i < 2; i++) {
+      h.act(fold);
+    }
+    h.act(const PlayerAction.raise(40));
+    while (h.toAct != 3) {
+      h.act(fold);
+    }
+    final d = grade(h, fold);
+    expect(d.chart, isNull);
+    expect(d.grade, Grade.blunder);
+    expect(d.reason, 'AA from UTG is a raise facing a BTN raise.');
+  });
+
+  test('saved decisions keep their chart, older raise charts are dropped', () {
+    final h = deal('As Ad')..act(const PlayerAction.raise(25));
+    final json = grade(h, call).toJson();
+    final chart = Decision.fromJson(json).chart!;
+    expect((chart.kind, chart.position, chart.raiser),
+        (ChartKind.vsRaise, 4, 3));
+    Decision saved(List<Object> chart) =>
+        Decision.fromJson({...json, 'chart': chart});
+    expect(saved(['vsTight', 4]).chart, isNull);
+    expect(saved(['open', 5]).chart!.position, 5);
   });
 
   test('charts expand and add up', () {
@@ -90,12 +124,17 @@ void main() {
     };
     expect(all.length, 169);
     expect(shareOf(all), closeTo(1, 1e-9));
-    for (final kind in ChartKind.values) {
-      for (var p = 0; p < 6; p++) {
-        final chart = chartFor(kind, p);
-        expect(all.containsAll({...chart.raise, ...chart.call}), isTrue);
-        expect(chart.raise.intersection(chart.call), isEmpty);
-      }
+    final spots = [
+      for (var p = 0; p < 6; p++) ...[
+        ChartSpot(ChartKind.open, p),
+        ChartSpot(ChartKind.limped, p),
+        for (final raiser in raisersBefore(p)) ChartSpot.vsRaise(p, raiser),
+      ]
+    ];
+    expect(spots.length, 12 + 15);
+    for (final ChartSpot(:chart) in spots) {
+      expect(all.containsAll({...chart.raise, ...chart.call}), isTrue);
+      expect(chart.raise.intersection(chart.call), isEmpty);
     }
     expect(percentileOfName('AA'), percentileOf(parseCards('As Ad')));
     expect(percentileOfName('T9s'), percentileOf(parseCards('Ts 9s')));

@@ -189,7 +189,11 @@ void main() {
 
     await tester.tap(find.text('Charts'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Facing a loose raise'));
+    await tester.tap(find.text('Facing a raise'));
+    await tester.pump();
+    await tester.tap(find.text('BB'));
+    await tester.pump();
+    await tester.tap(find.text('BTN').last);
     await tester.pump();
     final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await pointer.addPointer(location: tester.getCenter(find.text('KTs')));
