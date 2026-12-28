@@ -149,6 +149,8 @@ class TableScreen extends StatelessWidget {
           for (var i = 0; i < 6; i++) ..._seat(h, i),
         ],
         Positioned(
+          // Cards and chips come and go before it, and it has animations to keep.
+          key: const ValueKey('bottom'),
           left: 0,
           right: 0,
           bottom: 0,
