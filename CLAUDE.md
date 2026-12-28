@@ -13,6 +13,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Release: bump `version` in `pubspec.yaml` (both parts), check, build, run
   `pwsh tool/package.ps1`, push, then `gh release create vX.Y.Z` with the zip.
 - Pushing and releasing need the owner's go-ahead.
+- The app updates itself from the latest GitHub release (`lib/game/updater.dart`).
+  It needs the tag `vX.Y.Z`, a zip ending in `-windows-x64.zip` and a `Rekrab`
+  folder inside, so keep those names.
 
 ## Decisions
 

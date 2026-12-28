@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
+import 'package:rekrab/game/updater.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/crab_button.dart';
 import 'package:rekrab/ui/mini_table.dart';
@@ -40,7 +41,52 @@ Future<void> _loadFont(String family, String path) async {
       .load();
 }
 
+class _FakeUpdater extends Updater {
+  _FakeUpdater() : super(version: '1.0.9', folder: '');
+
+  @override
+  String? newVersion;
+  @override
+  double? progress;
+  @override
+  bool failed = false;
+  @override
+  Future<void> install() async => set(progress: .45);
+
+  void set({String? newVersion, double? progress, bool failed = false}) {
+    this.newVersion = newVersion ?? this.newVersion;
+    this.progress = progress;
+    this.failed = failed;
+    notifyListeners();
+  }
+}
+
 void main() {
+  testWidgets('the lobby offers an update', (tester) async {
+    await tester.runAsync(
+        () => _loadFont('Bahnschrift', r'C:\Windows\Fonts\bahnschrift.ttf'));
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final updater = _FakeUpdater();
+    await tester.pumpWidget(RepaintBoundary(
+        key: const ValueKey('shot'),
+        child: RekrabApp(game: Game(random: Random(5)), updater: updater)));
+    expect(find.textContaining('Update'), findsNothing);
+    final stakes = tester.getTopLeft(find.text('Stakes'));
+    updater.set(newVersion: '1.0.10');
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Stakes')), stakes);
+    await _shot(tester, '17_update');
+    await tester.tap(find.text('Update to 1.0.10'));
+    await tester.pump();
+    expect(find.text('Updating 45%'), findsOneWidget);
+    updater.set(failed: true);
+    await tester.pump();
+    expect(find.text('Update failed, retry'), findsOneWidget);
+  });
+
   testWidgets('lobby, a session at the table, and the review', (tester) async {
     await tester.runAsync(
         () => _loadFont('Bahnschrift', r'C:\Windows\Fonts\bahnschrift.ttf'));

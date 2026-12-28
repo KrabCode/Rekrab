@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../bots/reads.dart';
 import '../game/game.dart';
+import '../game/updater.dart';
 import 'canvas.dart';
 import 'chart_screen.dart';
 import 'crab_button.dart';
@@ -12,14 +13,15 @@ import 'theme.dart';
 import 'winnings_chart.dart';
 
 class LobbyScreen extends StatelessWidget {
-  const LobbyScreen({super.key, required this.game});
+  const LobbyScreen({super.key, required this.game, this.updater});
 
   final Game game;
+  final Updater? updater;
 
   @override
   Widget build(BuildContext context) => Scaffold(
         body: ListenableBuilder(
-          listenable: game,
+          listenable: Listenable.merge([game, updater]),
           builder: (context, _) => ScaledCanvas(
             child: Row(
               children: [
@@ -99,7 +101,15 @@ class LobbyScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Stakes', style: text.headlineSmall),
+        SizedBox(
+          height: 36,
+          child: Row(
+            children: [
+              Expanded(child: Text('Stakes', style: text.headlineSmall)),
+              if (updater case Updater(:final newVersion?)) _update(newVersion),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -151,6 +161,18 @@ class LobbyScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _update(String version) {
+    final progress = updater!.progress;
+    return OutlinedButton(
+      onPressed: progress == null ? updater!.install : null,
+      child: Text(progress != null
+          ? 'Updating ${(progress * 100).round()}%'
+          : updater!.failed
+              ? 'Update failed, retry'
+              : 'Update to $version'),
     );
   }
 

@@ -59,6 +59,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
+    # So the app knows its own version.
+    - pubspec.yaml
 
   # To add assets to your application, add an assets section, like this:
   # assets:
