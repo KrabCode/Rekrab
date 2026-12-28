@@ -11,3 +11,5 @@ Offline 6-max no-limit hold'em cash game trainer for Windows. Play chips only.
 `dart run tool/duel.dart <seed> <big blind> tag lag` pits two player types against each other.
 
 Sounds are from Casino Audio by Kenney (www.kenney.nl), CC0.
+
+Code is under the MIT licence, see `LICENSE`.
