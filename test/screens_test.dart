@@ -54,6 +54,11 @@ class _FakeUpdater extends Updater {
   bool closing = false;
   @override
   Future<void> install() async => set(progress: .45);
+  @override
+  void forget() {
+    newVersion = null;
+    set();
+  }
 
   void set({String? newVersion, double? progress, bool failed = false}) {
     this.newVersion = newVersion ?? this.newVersion;
@@ -108,6 +113,23 @@ void main() {
     expect(game.autoUpdate, isTrue);
     updater.set(progress: .45);
     await _shot(tester, '19_settings_update');
+    updater.set();
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+
+    // Clearing from the table counts too.
+    await tester.tap(find.textContaining('Sit down'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 20));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear data').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Stakes'), findsOneWidget);
+    expect(find.textContaining('Update'), findsNothing);
+    // Lets the abandoned hand's last timer run out.
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('lobby, a session at the table, and the review', (tester) async {

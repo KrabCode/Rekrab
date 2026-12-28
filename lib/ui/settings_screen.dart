@@ -16,8 +16,6 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.game, this.updater});
 
   final Game game;
-
-  /// Only passed from the lobby, since updating closes the app.
   final Updater? updater;
 
   @override
@@ -134,6 +132,7 @@ class SettingsScreen extends StatelessWidget {
     );
     if (sure != true || !context.mounted) return;
     game.clearData();
+    updater?.forget();
     Navigator.popUntil(context, (route) => route.isFirst);
   }
 

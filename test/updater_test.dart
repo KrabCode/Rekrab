@@ -136,6 +136,14 @@ void main() {
     expect(leftovers(), isEmpty);
   });
 
+  test('forgetting drops the version that was found', () async {
+    final u = await updater();
+    u.forget();
+    expect((u.newVersion, u.status), (null, CheckStatus.none));
+    await u.install();
+    expect(file('data\\app.so').readAsStringSync(), 'old');
+  });
+
   test('a damaged download changes nothing', () async {
     digest = '0' * 64;
     final u = await updater();

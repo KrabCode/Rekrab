@@ -87,6 +87,15 @@ class Updater extends ChangeNotifier {
     }
   }
 
+  /// Forgets what the last check found.
+  void forget() {
+    if (_progress != null || _status == CheckStatus.checking) return;
+    _newVersion = null;
+    _failed = false;
+    _status = CheckStatus.none;
+    notifyListeners();
+  }
+
   /// Downloads and installs the new version. When it works, this app is closed
   /// and the new one opened. When it does not, the old one stays in place.
   Future<void> install() async {

@@ -152,7 +152,8 @@ class LobbyScreen extends StatelessWidget {
                     Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                            builder: (_) => TableScreen(game: game)));
+                            builder: (_) =>
+                                TableScreen(game: game, updater: updater)));
                   },
             child: Text(
               game.stack == 0

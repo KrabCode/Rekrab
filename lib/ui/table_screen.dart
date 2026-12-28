@@ -7,6 +7,7 @@ import '../bots/coach.dart';
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
 import '../game/game.dart';
+import '../game/updater.dart';
 import 'action_bar.dart';
 import 'canvas.dart';
 import 'chips.dart';
@@ -37,9 +38,10 @@ const _betSpots = [
 ];
 
 class TableScreen extends StatelessWidget {
-  const TableScreen({super.key, required this.game});
+  const TableScreen({super.key, required this.game, this.updater});
 
   final Game game;
+  final Updater? updater;
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -210,7 +212,7 @@ class TableScreen extends StatelessWidget {
             Text('Bankroll ${game.stack}', style: const TextStyle(color: mist)),
             const Spacer(),
             TextButton(
-              onPressed: () => openSettings(context, game),
+              onPressed: () => openSettings(context, game, updater),
               child: const Text('Settings'),
             ),
             const SizedBox(width: 8),
