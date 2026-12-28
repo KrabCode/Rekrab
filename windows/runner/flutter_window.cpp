@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <fstream>
 #include <optional>
 #include <string>
@@ -100,6 +102,22 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  window_channel_ = std::make_unique<flutter::MethodChannel<>>(
+      flutter_controller_->engine()->messenger(), "rekrab/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<>& call,
+             std::unique_ptr<flutter::MethodResult<>> result) {
+        const bool* on_top = std::get_if<bool>(call.arguments());
+        if (call.method_name() != "setAlwaysOnTop" || !on_top) {
+          result->NotImplemented();
+          return;
+        }
+        SetWindowPos(GetHandle(), *on_top ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0,
+                     0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        result->Success();
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([this, maximized]() {
     if (maximized) {
       ShowWindow(GetHandle(), SW_SHOWMAXIMIZED);
@@ -149,6 +167,7 @@ void FlutterWindow::ToggleFullscreen() {
 }
 
 void FlutterWindow::OnDestroy() {
+  window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

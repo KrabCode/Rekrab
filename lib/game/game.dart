@@ -71,6 +71,7 @@ class Game extends ChangeNotifier {
   bool autoDeal = false;
   double volume = .5;
   double zoom = 1;
+  bool alwaysOnTop = false;
 
   /// How many times faster than normal the table plays.
   double speed = 1;
@@ -148,6 +149,11 @@ class Game extends ChangeNotifier {
 
   void setZoom(double value) {
     zoom = value;
+    _changed();
+  }
+
+  void setAlwaysOnTop(bool value) {
+    alwaysOnTop = value;
     _changed();
   }
 
@@ -430,6 +436,7 @@ class Game extends ChangeNotifier {
         'autoDeal': autoDeal,
         'volume': volume,
         'zoom': zoom,
+        'alwaysOnTop': alwaysOnTop,
         'speed': speed,
         'handNumber': _handNumber,
         'results': {
@@ -451,6 +458,7 @@ class Game extends ChangeNotifier {
     autoDeal = j['autoDeal'] as bool;
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     zoom = (j['zoom'] as num? ?? 1).toDouble();
+    alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;
     speed = (j['speed'] as num? ?? 1).toDouble();
     _handNumber = j['handNumber'] as int;
     (j['results'] as Map<String, dynamic>).forEach((k, v) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'game/game.dart';
 import 'game/save_file.dart';
 import 'game/sounds.dart';
+import 'game/window.dart';
 import 'ui/lobby_screen.dart';
 import 'ui/theme.dart';
 import 'ui/zoom.dart';
@@ -15,9 +16,13 @@ void main() {
     onAction: sounds.play,
     onWin: sounds.playWin,
   );
-  void setVolume() => sounds.volume = game.volume;
-  setVolume();
-  game.addListener(setVolume);
+  void apply() {
+    sounds.volume = game.volume;
+    setAlwaysOnTop(game.alwaysOnTop);
+  }
+
+  apply();
+  game.addListener(apply);
   runApp(RekrabApp(game: game));
 }
 

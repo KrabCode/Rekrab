@@ -39,14 +39,14 @@ class SettingsScreen extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: Container(
                   width: 560,
-                  padding: const EdgeInsets.only(top: 48),
+                  padding: const EdgeInsets.only(top: 28),
                   child: ListenableBuilder(
                     listenable: game,
                     builder: (context, _) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Audio', style: text.headlineSmall),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 4),
                         _slider(
                           'Master volume',
                           game.volume,
@@ -55,9 +55,9 @@ class SettingsScreen extends StatelessWidget {
                           game.setVolume,
                           onEnd: game.saveVolume,
                         ),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 28),
                         Text('Play', style: text.headlineSmall),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 4),
                         _slider(
                           'Game speed',
                           game.speed,
@@ -69,7 +69,12 @@ class SettingsScreen extends StatelessWidget {
                             game.setGradeLive),
                         _toggle('Deal next hand automatically', game.autoDeal,
                             game.setAutoDeal),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 28),
+                        Text('Window', style: text.headlineSmall),
+                        const SizedBox(height: 4),
+                        _toggle('Always on top', game.alwaysOnTop,
+                            game.setAlwaysOnTop),
+                        const SizedBox(height: 28),
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
                               foregroundColor: crabRed,
@@ -144,7 +149,7 @@ class SettingsScreen extends StatelessWidget {
       );
 
   Widget _row(String label, List<Widget> control) => Container(
-        height: 60,
+        height: 56,
         decoration:
             const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(
