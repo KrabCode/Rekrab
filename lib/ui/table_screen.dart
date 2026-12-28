@@ -14,6 +14,7 @@ import 'crab_button.dart';
 import 'playing_card.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
+import 'tag_chip.dart';
 import 'theme.dart';
 
 /// Pod centres by seat, clockwise from the hero.
@@ -152,13 +153,20 @@ class TableScreen extends StatelessWidget {
           child: ColoredBox(color: panel, child: _bottom(context, h)),
         ),
         if (h != null) ..._hero(h),
+        if (preflopRaiser(h?.events ?? const []) case final seat?)
+          Positioned(
+              left: _seatSpots[seat].dx - 78,
+              top: _seatSpots[seat].dy + 20,
+              child: const PfrChip()),
         if (h != null && h.finished)
           for (var i = 0; i < 6; i++)
             if (h.seats[i].won > 0)
               Positioned.fill(
                 key: ValueKey((h, i)),
                 child: IgnorePointer(child: _PotSlide(
-                    amount: h.seats[i].won, to: _seatSpots[i])),
+                    amount: h.seats[i].won,
+                    to: _seatSpots[i],
+                    speed: game.speed)),
               ),
       ],
     );
@@ -588,10 +596,12 @@ class _Pod extends StatelessWidget {
 /// Holds the pot in place for a moment, then slides it to a winner. The timing
 /// matches the win sound.
 class _PotSlide extends StatelessWidget {
-  const _PotSlide({required this.amount, required this.to});
+  const _PotSlide(
+      {required this.amount, required this.to, required this.speed});
 
   final int amount;
   final Offset to;
+  final double speed;
 
   static const _pot = Offset(640, 192);
   static const _size = 22.0;
@@ -603,7 +613,7 @@ class _PotSlide extends StatelessWidget {
     final chips = chipsFor(amount).take(_most).toList();
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: winHold + winSlide,
+      duration: (winHold + winSlide) * (1 / speed),
       curve: Interval(
           winHold.inMilliseconds / (winHold + winSlide).inMilliseconds, 1),
       builder: (_, t, __) => Stack(

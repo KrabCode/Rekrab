@@ -312,6 +312,12 @@ class HoldemHand {
   }
 }
 
+/// Who made the last raise before the flop.
+int? preflopRaiser(List<HandEvent> events) => events
+    .where((e) => e.street == Street.preflop && e.isAggressive)
+    .lastOrNull
+    ?.seat;
+
 String positionName(int position) =>
     const ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'][position];
 

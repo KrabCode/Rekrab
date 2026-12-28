@@ -265,6 +265,33 @@ void main() {
     expect(game.tableStack, 500);
   });
 
+  test('clearing data starts over but keeps settings', () async {
+    final path = '${dir.path}/save.json';
+    final game = Game(
+        save: SaveFile(path), random: Random(1), pace: 0, grader: quickGrader)
+      ..setSpeed(2)
+      ..setStakes(2)
+      ..stack = 700
+      ..rekrab()
+      ..sitDown();
+    while (game.handRunning) {
+      await until(() => game.heroToAct || !game.handRunning);
+      game.act(const PlayerAction.fold());
+    }
+    game
+      ..deal()
+      ..clearData();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    for (final g in [game, Game(save: SaveFile(path))]) {
+      expect(g.stack, 1000);
+      expect(g.hand, isNull);
+      expect([...g.history, ...g.nets, ...g.rekrabs], isEmpty);
+      expect(g.results, isEmpty);
+      expect(g.speed, 2);
+      expect(g.stakesIndex, 2);
+    }
+  });
+
   test('a broken save is set aside, not overwritten', () {
     final path = '${dir.path}/save.json';
     File(path).writeAsStringSync('{nope');

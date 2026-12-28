@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rekrab/bots/charts.dart';
 import 'package:rekrab/bots/coach.dart';
+import 'package:rekrab/bots/ranges.dart';
 import 'package:rekrab/bots/reads.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/cards.dart';
@@ -57,9 +59,47 @@ void main() {
         greaterThanOrEqualTo(Grade.mistake.index));
   });
 
-  test('hand strength reads the right way round', () {
-    expect(grade(deal('As Ad'), fold).reason, startsWith('Top 1% hand.'));
-    expect(grade(deal('7s 2d'), fold).reason, startsWith('Bottom 1% hand.'));
+  test('reasons name the hand and the spot', () {
+    expect(grade(deal('As Ad'), fold).reason, 'AA from UTG is a raise.');
+    expect(grade(deal('7s 2d'), fold).reason, '72o from UTG is a fold.');
+  });
+
+  test('the raiser\'s range decides the chart', () {
+    final h = deal('As Ad')..act(const PlayerAction.raise(25));
+    ChartKind kind(PlayerType type) =>
+        chartKind(TableView.of(h, 4), List.filled(6, type));
+    expect(kind(PlayerType.tag), ChartKind.vsTight);
+    final late = deal('As Ad');
+    for (var i = 0; i < 3; i++) {
+      late.act(fold);
+    }
+    late.act(const PlayerAction.raise(25));
+    ChartKind lateKind(PlayerType type) =>
+        chartKind(TableView.of(late, 1), List.filled(6, type));
+    expect(lateKind(PlayerType.lag), ChartKind.vsLoose);
+    expect(lateKind(PlayerType.station), ChartKind.vsTight);
+  });
+
+  test('charts expand and add up', () {
+    expect(expandHands('TT+'), {'TT', 'JJ', 'QQ', 'KK', 'AA'});
+    expect(expandHands('KTs+'), {'KTs', 'KJs', 'KQs'});
+    expect(expandHands('J9s++'), {'J9s', 'QTs', 'KJs', 'AQs'});
+    final all = {
+      for (var a = 0; a < 52; a++)
+        for (var b = 0; b < a; b++) handName([a, b])
+    };
+    expect(all.length, 169);
+    expect(shareOf(all), closeTo(1, 1e-9));
+    for (final kind in ChartKind.values) {
+      for (var p = 0; p < 6; p++) {
+        final chart = chartFor(kind, p);
+        expect(all.containsAll({...chart.raise, ...chart.call}), isTrue);
+        expect(chart.raise.intersection(chart.call), isEmpty);
+      }
+    }
+    expect(percentileOfName('AA'), percentileOf(parseCards('As Ad')));
+    expect(percentileOfName('T9s'), percentileOf(parseCards('Ts 9s')));
+    expect(percentileOfName('T9o'), percentileOf(parseCards('Ts 9d')));
   });
 
   test('river: folding the nuts and calling with nothing are blunders', () {

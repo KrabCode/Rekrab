@@ -6,6 +6,7 @@ import '../game/game.dart';
 import '../game/hand_record.dart';
 import 'chips.dart';
 import 'playing_card.dart';
+import 'tag_chip.dart';
 import 'theme.dart';
 
 /// Same seat order as the real table, clockwise from the hero.
@@ -70,6 +71,9 @@ class MiniTable extends StatelessWidget {
             ],
             Positioned(
                 left: 145, top: 128, child: CardRow(hand.hole, width: 24)),
+            if (table.pfr case final pfr?)
+              _centered(_seatSpots[pfr] + const Offset(-22, 16),
+                  const PfrChip(small: true)),
             _centered(
               _seatSpots[table.button] + const Offset(32, -21),
               Container(

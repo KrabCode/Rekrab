@@ -71,6 +71,9 @@ class Game extends ChangeNotifier {
   bool autoDeal = false;
   double volume = .5;
   double zoom = 1;
+
+  /// How many times faster than normal the table plays.
+  double speed = 1;
   final List<HandRecord> history = [];
   final Map<String, (int hands, int net)> results = {};
 
@@ -100,6 +103,7 @@ class Game extends ChangeNotifier {
   /// Bumped to make any running hand loop or auto-deal timer stop.
   int _run = 0;
 
+  double get _tempo => pace / speed;
   Stakes get stakes => allStakes[stakesIndex];
   bool get handRunning => hand != null && !hand!.finished;
   bool get grading => _ungraded > 0;
@@ -147,6 +151,11 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
+  void setSpeed(double value) {
+    speed = value;
+    _changed();
+  }
+
   void setVolume(double value) {
     volume = value;
     notifyListeners();
@@ -162,6 +171,22 @@ class Game extends ChangeNotifier {
     autoDeal = value;
     _changed();
     if (hand?.finished ?? false) _scheduleAutoDeal();
+  }
+
+  /// Starts over with a fresh bankroll and no history. Settings stay.
+  void clearData() {
+    _run++;
+    hand = null;
+    stack = bankroll;
+    tableStack = 0;
+    rekrabQueued = rebuyQueued = false;
+    decisions = [];
+    _handNumber = 0;
+    history.clear();
+    results.clear();
+    nets.clear();
+    rekrabs.clear();
+    _changed();
   }
 
   /// Puts the hero back to 1000, right away or once the hand is over.
@@ -284,7 +309,7 @@ class Game extends ChangeNotifier {
     _settle();
     _changed();
     _scheduleAutoDeal();
-    await Future<void>.delayed(winHold * pace);
+    await Future<void>.delayed(winHold * _tempo);
     if (run == _run && volume > 0 && !_skipping) onWin?.call();
   }
 
@@ -295,7 +320,7 @@ class Game extends ChangeNotifier {
   Future<void> _pause(int ms) {
     final factor = _skipping ? 0 : (heroFolded ? .35 : 1);
     return Future.delayed(
-        Duration(milliseconds: (ms * factor * pace).round()));
+        Duration(milliseconds: (ms * factor * _tempo).round()));
   }
 
   /// A mistake holds the table so there is time to read why.
@@ -306,7 +331,7 @@ class Game extends ChangeNotifier {
     if (run != _run) return;
     if (decisions.any((d) => d.grade.index >= Grade.mistake.index)) return;
     final look = Duration(milliseconds: heroFolded ? 1500 : 2500);
-    await Future<void>.delayed((winHold + winSlide + look) * pace);
+    await Future<void>.delayed((winHold + winSlide + look) * _tempo);
     if (run == _run && autoDeal && (hand?.finished ?? false)) deal();
   }
 
@@ -405,6 +430,7 @@ class Game extends ChangeNotifier {
         'autoDeal': autoDeal,
         'volume': volume,
         'zoom': zoom,
+        'speed': speed,
         'handNumber': _handNumber,
         'results': {
           for (final e in results.entries) e.key: [e.value.$1, e.value.$2]
@@ -425,6 +451,7 @@ class Game extends ChangeNotifier {
     autoDeal = j['autoDeal'] as bool;
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     zoom = (j['zoom'] as num? ?? 1).toDouble();
+    speed = (j['speed'] as num? ?? 1).toDouble();
     _handNumber = j['handNumber'] as int;
     (j['results'] as Map<String, dynamic>).forEach((k, v) {
       results[k] = ((v as List)[0] as int, v[1] as int);

@@ -12,7 +12,7 @@ const foam = Color(0xFFEBF0F0);
 const mist = Color(0xFF93A2A7);
 const ink = Color(0xFF0E1214);
 
-/// Reserved for the crab, so the refill is always easy to spot.
+/// For the crab, so the refill is always easy to spot, and for warnings.
 const crabRed = Color(0xFFF0573D);
 
 ThemeData buildTheme() => ThemeData(

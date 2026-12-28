@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../engine/holdem.dart';
 import 'bot.dart';
+import 'charts.dart';
 import 'ranges.dart';
 import 'reads.dart';
 import 'table_view.dart';
@@ -27,6 +28,7 @@ class TableSnapshot {
       : button = view.button,
         stacks = view.stacks,
         bets = view.bets,
+        pfr = preflopRaiser(view.events),
         live = [
           for (var i = 0; i < view.stacks.length; i++)
             i == view.seat || view.opponents.contains(i)
@@ -36,6 +38,7 @@ class TableSnapshot {
       : button = j['button'] as int,
         stacks = (j['stacks'] as List).cast<int>(),
         bets = (j['bets'] as List).cast<int>(),
+        pfr = j['pfr'] as int?,
         live = (j['live'] as List).cast<bool>();
 
   final int button;
@@ -43,8 +46,17 @@ class TableSnapshot {
   final List<int> bets;
   final List<bool> live;
 
+  /// Who made the last raise before the flop.
+  final int? pfr;
+
   Map<String, dynamic> toJson() =>
-      {'button': button, 'stacks': stacks, 'bets': bets, 'live': live};
+      {
+        'button': button,
+        'stacks': stacks,
+        'bets': bets,
+        'live': live,
+        'pfr': pfr,
+      };
 }
 
 class Decision {
@@ -61,6 +73,7 @@ class Decision {
     this.equity,
     this.options = const [],
     this.table,
+    this.chart,
   });
 
   final Street street;
@@ -78,6 +91,9 @@ class Decision {
   final List<OptionValue> options;
   final TableSnapshot? table;
 
+  /// The preflop chart behind the grade, if one was used.
+  final ChartSpot? chart;
+
   Map<String, dynamic> toJson() => {
         'street': street.name,
         'pot': pot,
@@ -91,6 +107,7 @@ class Decision {
         'equity': equity,
         'options': [for (final o in options) o.toJson()],
         'table': table?.toJson(),
+        if (chart case final c?) 'chart': [c.kind.name, c.position],
       };
 
   static Decision fromJson(Map<String, dynamic> j) => Decision(
@@ -111,16 +128,21 @@ class Decision {
         table: j['table'] == null
             ? null
             : TableSnapshot.fromJson(j['table'] as Map<String, dynamic>),
+        chart: j['chart'] == null
+            ? null
+            : ChartSpot(
+                ChartKind.values.byName((j['chart'] as List)[0] as String),
+                j['chart'][1] as int),
       );
 }
 
 /// Grades one choice using only what the player could see at the time.
 ///
-/// Preflop is compared to solid ranges. Postflop, and for big preflop calls,
+/// Preflop is compared to charts. Postflop, and for big preflop calls,
 /// every option is played out many times against the opponents' likely hands.
 Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
     Random random, {int rollouts = fullRollouts}) {
-  if (usesChart(view)) return reviewPreflop(view, action);
+  if (usesChart(view)) return reviewPreflop(view, action, types);
   final options = optionsFor(view, action);
   return judge(
       view,
@@ -147,79 +169,87 @@ String actionLabel(TableView view, PlayerAction action) =>
 
 // ---- Preflop ----
 
-Decision reviewPreflop(TableView view, PlayerAction action) {
+/// Which chart covers a pot with at most one raise.
+ChartKind chartKind(TableView view, List<PlayerType?> types) {
+  if (view.preflopRaises == 0) {
+    return view.limpers > 0 ? ChartKind.limped : ChartKind.open;
+  }
+  final raiser = readOpponent(view, view.lastAggressor!, types: types);
+  return raiser.to >= .25 ? ChartKind.vsLoose : ChartKind.vsTight;
+}
+
+Decision reviewPreflop(
+    TableView view, PlayerAction action, List<PlayerType?> types) {
   final hand = percentileOf(view.hole);
+  final name = handName(view.hole);
   final raises = view.preflopRaises;
   final position = view.position;
-  final where = positionName(position);
-
-  final double raiseTop;
-  final double callTop;
-  final String situation;
-  if (raises == 0) {
-    final open = solidRanges.open[position];
-    final limped = view.limpers > 0;
-    raiseTop = limped ? open * .7 : open;
-    callTop = limped ? open * 1.3 : 0;
-    situation = limped ? 'over limpers from $where' : 'opening from $where';
-  } else if (raises == 1) {
-    raiseTop = solidRanges.threeBet;
-    callTop = solidRanges.continueVsOpen(position);
-    situation = 'facing a raise from $where';
-  } else {
-    raiseTop = raises == 2 ? solidRanges.fourBet : .01;
-    callTop = raises == 2 ? solidRanges.callThreeBet : .035;
-    situation = 'facing a re-raise';
-  }
-
   final free = view.toCall == 0;
-  final playTop = max(raiseTop, callTop);
-  final bestMove = hand <= raiseTop && view.canRaise
+
+  // Beyond one raise there is no chart, only the share of hands to play.
+  final spot =
+      raises < 2 ? ChartSpot(chartKind(view, types), position) : null;
+  final raiseTop = raises == 2 ? solidRanges.fourBet : .01;
+  final callTop = raises == 2 ? solidRanges.callThreeBet : .035;
+  final raise = spot?.chart.raise.contains(name) ?? hand <= raiseTop;
+  final call = spot?.chart.call.contains(name) ?? hand <= callTop;
+  final played =
+      spot == null ? callTop : shareOf(spot.chart.raise) + shareOf(spot.chart.call);
+
+  final bestMove = raise && view.canRaise
       ? Move.raise
-      : hand <= playTop || free
+      : raise || call || free
           ? Move.call
           : Move.fold;
 
-  // Distance from the edge of the range where this choice would be right.
-  final double miss;
+  final Grade grade0;
   if (action.move == bestMove) {
-    miss = 0;
+    grade0 = Grade.good;
+  } else if (free && action.move == Move.fold) {
+    grade0 = Grade.mistake;
   } else if (action.move == Move.fold) {
-    miss = free ? .5 : (playTop - hand) / playTop * .3;
+    // Folding the bottom of the range costs little, folding the top a lot.
+    grade0 = hand <= .05
+        ? Grade.blunder
+        : hand <= played / 2
+            ? Grade.mistake
+            : Grade.close;
   } else if (bestMove == Move.fold) {
-    miss = hand - playTop;
+    final beyond = hand - played;
+    final cheap = action.move == Move.call
+        ? view.toCall <= view.bigBlind
+        : raises == 0;
+    grade0 = beyond <= .06
+        ? Grade.close
+        : beyond <= .25 || cheap
+            ? Grade.mistake
+            : Grade.blunder;
   } else if (action.move == Move.raise) {
-    // Raising a hand that is only good enough to call.
-    miss = (hand - raiseTop) * .4;
+    // Raising a hand that is only good enough to call or check.
+    grade0 = hand <= .15 || raises == 0 && hand <= .4
+        ? Grade.close
+        : Grade.mistake;
   } else {
     // Calling with a hand that wants a raise.
-    miss = raises == 0 ? .06 + (raiseTop - hand) * .2 : .05;
+    grade0 = raises == 0 || hand <= .02 ? Grade.mistake : Grade.close;
   }
-  var grade = miss == 0
-      ? Grade.good
-      : miss <= .05
-          ? Grade.close
-          : miss <= .25
-              ? Grade.mistake
-              : Grade.blunder;
-  // Playing a weak hand cheaply is a leak, not a disaster.
-  final cheap = action.move == Move.call
-      ? view.toCall <= view.bigBlind
-      : action.move == Move.raise && raises == 0;
-  if (cheap && grade == Grade.blunder) grade = Grade.mistake;
+  var grade = grade0;
 
-  final rank = hand <= .5
-      ? 'Top ${max(1, (hand * 100).round())}%'
-      : 'Bottom ${max(1, ((1 - hand) * 100).round())}%';
-  final range = '${(playTop * 100).round()}%';
-  var reason = '$rank hand. Range $situation: top $range.';
-  if (bestMove == Move.raise && action.move == Move.call) {
-    reason += ' Raise for value.';
-  } else if (free && bestMove == Move.call) {
-    reason = action.move == Move.fold
-        ? 'Checking is free.'
-        : '$rank hand. Take the free flop.';
-  }
+  final move = switch (bestMove) {
+    Move.raise => 'raise',
+    Move.call => free ? 'check' : 'call',
+    Move.fold => 'fold',
+  };
+  final situation = switch (spot?.kind) {
+    ChartKind.open => '',
+    ChartKind.limped => ' over limpers',
+    ChartKind.vsTight => ' facing a tight raise',
+    ChartKind.vsLoose => ' facing a loose raise',
+    null => ' facing a re-raise',
+  };
+  var reason = free && action.move == Move.fold
+      ? 'Checking is free.'
+      : '$name from ${positionName(position)} is a $move$situation.';
 
   if (action.move == Move.raise && grade.index < Grade.mistake.index) {
     final bb = view.bigBlind;
@@ -246,6 +276,7 @@ Decision reviewPreflop(TableView view, PlayerAction action) {
       Move.call => free ? 'Check' : 'Call ${view.toCall}',
       Move.raise => 'Raise',
     },
+    chart: spot,
     grade: grade,
     reason: reason,
   );

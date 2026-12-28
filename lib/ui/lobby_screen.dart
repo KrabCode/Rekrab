@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../bots/reads.dart';
 import '../game/game.dart';
 import 'canvas.dart';
+import 'chart_screen.dart';
 import 'crab_button.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
@@ -66,8 +67,12 @@ class LobbyScreen extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _button('Review hands',
+              child: _button('Review',
                   game.history.isEmpty ? null : () => openReview(context, game)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _button('Charts', () => openChart(context)),
             ),
             const SizedBox(width: 12),
             Expanded(

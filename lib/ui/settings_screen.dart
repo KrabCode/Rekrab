@@ -47,14 +47,39 @@ class SettingsScreen extends StatelessWidget {
                       children: [
                         Text('Audio', style: text.headlineSmall),
                         const SizedBox(height: 12),
-                        _volume(),
+                        _slider(
+                          'Master volume',
+                          game.volume,
+                          (max: 1, divisions: 20, min: 0),
+                          '${(game.volume * 100).round()}%',
+                          game.setVolume,
+                          onEnd: game.saveVolume,
+                        ),
                         const SizedBox(height: 40),
                         Text('Play', style: text.headlineSmall),
                         const SizedBox(height: 12),
+                        _slider(
+                          'Game speed',
+                          game.speed,
+                          (max: 3, divisions: 10, min: .5),
+                          '${game.speed}x',
+                          game.setSpeed,
+                        ),
                         _toggle('Grade as I play', game.gradeLive,
                             game.setGradeLive),
                         _toggle('Deal next hand automatically', game.autoDeal,
                             game.setAutoDeal),
+                        const SizedBox(height: 40),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                              foregroundColor: crabRed,
+                              side: const BorderSide(color: crabRed)),
+                          onPressed: () => _clear(context),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Text('Clear data'),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -67,24 +92,49 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _volume() => _row(
-        'Master volume',
+  Future<void> _clear(BuildContext context) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear data?'),
+        content: const Text('Bankroll, winnings and all hands. '
+            'This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: crabRed, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Clear data')),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    game.clearData();
+    Navigator.popUntil(context, (route) => route.isFirst);
+  }
+
+  Widget _slider(String label, double value,
+          ({double min, double max, int divisions}) range, String text,
+          ValueChanged<double> onChanged, {VoidCallback? onEnd}) =>
+      _row(
+        label,
         [
           SizedBox(
             width: 300,
             child: Slider(
-              value: game.volume,
-              divisions: 20,
-              semanticFormatterCallback: (v) => '${(v * 100).round()}%',
-              onChanged: game.setVolume,
-              onChangeEnd: (_) => game.saveVolume(),
+              value: value,
+              min: range.min,
+              max: range.max,
+              divisions: range.divisions,
+              semanticFormatterCallback: (_) => text,
+              onChanged: onChanged,
+              onChangeEnd: (_) => onEnd?.call(),
             ),
           ),
-          SizedBox(
-            width: 52,
-            child: Text('${(game.volume * 100).round()}%',
-                textAlign: TextAlign.end),
-          ),
+          SizedBox(width: 52, child: Text(text, textAlign: TextAlign.end)),
         ],
       );
 

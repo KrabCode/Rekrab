@@ -1,0 +1,145 @@
+import 'dart:math';
+
+import '../engine/cards.dart';
+import 'ranges.dart';
+
+/// Preflop charts that start from "The Course" by Ed Miller. The book is for
+/// full tables, so they are wider where tool/compare_charts.dart showed that
+/// six-handed play wants more. Hands are named like AKs, AKo and AA.
+
+const _ranks = '23456789TJQKA';
+
+String handName(List<int> hole) {
+  final a = rankOf(hole[0]), b = rankOf(hole[1]);
+  return nameOfRanks(max(a, b), min(a, b),
+      suited: suitOf(hole[0]) == suitOf(hole[1]));
+}
+
+/// Ranks count from 0 for a deuce to 12 for an ace.
+String nameOfRanks(int high, int low, {required bool suited}) =>
+    '${_ranks[high]}${_ranks[low]}'
+    '${high == low ? '' : suited ? 's' : 'o'}';
+
+/// How a hand ranks among all starting hands. See [percentileOf].
+double percentileOfName(String name) {
+  final high = _ranks.indexOf(name[0]), low = _ranks.indexOf(name[1]);
+  return percentileOf([high * 4, low * 4 + (name.endsWith('s') ? 0 : 1)]);
+}
+
+String rankText(double percentile) => percentile <= .5
+    ? 'Top ${max(1, (percentile * 100).round())}%'
+    : 'Bottom ${max(1, ((1 - percentile) * 100).round())}%';
+
+/// Expands notation. 77+ is every pair from sevens, KTs+ raises the kicker,
+/// and 76s++ moves both cards up together.
+Set<String> expandHands(String notation) => {
+      for (final part in notation.split(' '))
+        if (part.isNotEmpty) ..._expand(part),
+    };
+
+Iterable<String> _expand(String part) sync* {
+  final hand = part.replaceAll('+', '');
+  final high = _ranks.indexOf(hand[0]), low = _ranks.indexOf(hand[1]);
+  final suit = hand.substring(2);
+  if (part == hand) {
+    yield hand;
+  } else if (high == low) {
+    for (var r = low; r < 13; r++) {
+      yield _ranks[r] * 2;
+    }
+  } else if (part.endsWith('++')) {
+    for (var up = 0; high + up < 13; up++) {
+      yield '${_ranks[high + up]}${_ranks[low + up]}$suit';
+    }
+  } else {
+    for (var r = low; r < high; r++) {
+      yield '${_ranks[high]}${_ranks[r]}$suit';
+    }
+  }
+}
+
+/// What a chart covers. Tight and loose describe the range of the raiser.
+enum ChartKind { open, limped, vsTight, vsLoose }
+
+/// Points at one chart. [position] is an index into [positionName].
+class ChartSpot {
+  const ChartSpot(this.kind, this.position);
+
+  final ChartKind kind;
+  final int position;
+
+  PreflopChart get chart => chartFor(kind, position);
+}
+
+class PreflopChart {
+  PreflopChart(String raise, [String call = ''])
+      : raise = expandHands(raise),
+        call = expandHands(call).difference(expandHands(raise));
+
+  final Set<String> raise;
+  final Set<String> call;
+}
+
+const _utg = '22+ A2s+ KTs+ QTs+ 76s++ AJo+ KQo';
+const _hijack = '$_utg ATo KJo QJo K9s';
+const _cutoff = '22+ A2s+ K7s+ Q9s+ 43s++ 53s++ A9o+ KTo+ QTo+ JTo';
+const _button = '22+ A2s+ K2s+ Q5s+ J7s+ 43s++ 53s++ 96s++ '
+    'A2o+ K9o+ QTo+ JTo T9o';
+const _blindsOverLimpers = '77+ A8s+ KTs+ QTs+ ATo+ KJo+';
+const _tightCall = '22+ ATs+ KTs+ QTs+ 76s++ AQo+';
+const _looseRaise = 'QQ+ AKs A5s A4s A3s A2s T9s 87s AKo';
+
+final _open = [
+  PreflopChart(_button),
+  PreflopChart(_button),
+  PreflopChart(''),
+  PreflopChart(_utg),
+  PreflopChart(_hijack),
+  PreflopChart(_cutoff),
+];
+
+final _limped = [
+  _open[0],
+  PreflopChart(_blindsOverLimpers, _button),
+  PreflopChart(_blindsOverLimpers),
+  ..._open.skip(3),
+];
+
+final _tight = PreflopChart('KK+ A5s', _tightCall);
+final _vsTight = [
+  _tight,
+  _tight,
+  PreflopChart('KK+ A5s', '$_tightCall A2s+ K8s+ Q9s+ T8s++ 54s++ AJo KQo'),
+  _tight,
+  _tight,
+  _tight,
+];
+
+final _loose = PreflopChart(
+    _looseRaise, '22+ A6s+ KTs+ QTs+ JTs 98s 76s AQo');
+final _vsLoose = [
+  PreflopChart('99+ ATs+ A5s A4s A3s A2s KJs+ JTs++ 97s 75s AKo',
+      '22+ A6s+ K9s+ Q9s+ 43s++ T8s++ 64s 53s T7s++ ATo+ KJo+'),
+  PreflopChart(_looseRaise, '22+ A6s+ KTs+ QTs+ JTs 98s 76s AJo+ KQo'),
+  PreflopChart(_looseRaise,
+      '22+ A2s+ K5s+ Q8s+ J8s+ T8s 97s 86s 75s 43s++ ATo+ KTo+ QJo'),
+  _loose,
+  _loose,
+  PreflopChart('JJ+ AKs A7s A5s A4s A3s A2s T9s 87s 54s AKo',
+      '22+ A8s+ A6s K9s+ Q9s+ JTs 98s 76s 65s 86s++ AJo+ KQo'),
+];
+
+/// Charts are indexed by position: BTN, SB, BB, UTG, HJ, CO.
+PreflopChart chartFor(ChartKind kind, int position) => switch (kind) {
+      ChartKind.open => _open,
+      ChartKind.limped => _limped,
+      ChartKind.vsTight => _vsTight,
+      ChartKind.vsLoose => _vsLoose,
+    }[position];
+
+/// The share of all starting hands in [hands].
+double shareOf(Set<String> hands) =>
+    hands.fold(
+        0.0,
+        (sum, h) => sum + (h.length == 2 ? 6 : h.endsWith('s') ? 4 : 12)) /
+    1326;

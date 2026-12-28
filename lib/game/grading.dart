@@ -15,7 +15,7 @@ const _workers = 6;
 /// The full review, spread over background workers to keep the table smooth.
 Future<Decision> gradeInBackground(TableView view, PlayerAction action,
     List<PlayerType?> types, Random random) async {
-  if (usesChart(view)) return reviewPreflop(view, action);
+  if (usesChart(view)) return reviewPreflop(view, action, types);
   final options = optionsFor(view, action);
   final parts = await Future.wait([
     for (var i = 0; i < _workers; i++)

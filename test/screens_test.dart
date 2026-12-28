@@ -115,7 +115,7 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await _shot(tester, '9_settings');
-    await tester.drag(find.byType(Slider), const Offset(-400, 0));
+    await tester.drag(find.byType(Slider).first, const Offset(-400, 0));
     await tester.pump();
     expect(game.volume, 0);
     expect(find.text('0%'), findsOneWidget);
@@ -128,6 +128,11 @@ void main() {
     expect(find.byType(MiniTable),
         findsNWidgets(game.history.first.decisions.length));
     await _shot(tester, '6_review');
+    await tester.tap(find.text('Chart').first);
+    await tester.pumpAndSettle();
+    await _shot(tester, '16_review_chart');
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     await _shot(tester, '7_mistakes');
@@ -137,7 +142,7 @@ void main() {
     // Space must still deal after clicking around in the settings.
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Slider), const Offset(400, 0));
+    await tester.drag(find.byType(Slider).first, const Offset(400, 0));
     await tester.pump();
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
@@ -181,5 +186,36 @@ void main() {
     expect(game.stack, 1000);
     expect(find.byType(CrabButton), findsNothing);
     await tester.pump(const Duration(seconds: 2));
+
+    await tester.tap(find.text('Charts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Facing a loose raise'));
+    await tester.pump();
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: tester.getCenter(find.text('KTs')));
+    await tester.pump();
+    await pointer.moveTo(tester.getCenter(find.text('A9s')));
+    await tester.pump();
+    expect(find.text('A9s'), findsNWidgets(2));
+    expect(find.textContaining('Top '), findsOneWidget);
+    await _shot(tester, '14_chart');
+    await pointer.removePointer();
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear data'));
+    await tester.pumpAndSettle();
+    await _shot(tester, '15_clear');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(game.nets, isNotEmpty);
+    await tester.tap(find.text('Clear data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear data').last);
+    await tester.pumpAndSettle();
+    expect(game.nets, isEmpty);
+    expect(find.text('Stakes'), findsOneWidget);
   });
 }
