@@ -65,6 +65,8 @@ void main() {
     expect(again.types, game.types);
     expect(again.results, game.results);
     expect(again.nets, game.nets);
+    expect(again.rekrabs, game.rekrabs);
+    expect(again.rekrabs, isNotEmpty);
     expect(again.nets.fold(0, (a, b) => a + b), expected);
     expect(again.history.first.toJson(), game.history.first.toJson());
   });
@@ -82,6 +84,7 @@ void main() {
     }
     expect(game.stack, 1000);
     expect(game.rekrabQueued, isFalse);
+    expect(game.rekrabs, [1]);
   });
 
   test('sounds follow actions, exist, and can be muted', () async {
@@ -130,6 +133,7 @@ void main() {
       ..rekrab();
     expect(game.stack, 1000);
     expect(game.canRekrab, isFalse);
+    expect(game.rekrabs, [0]);
   });
 
   test('a queued rekrab leaves a winning stack alone', () async {
@@ -148,6 +152,7 @@ void main() {
       }
       final end = game.hand!.seats[hero].stack;
       expect(game.stack, max(end, 1000));
+      expect(game.rekrabs, end < 1000 ? [1] : isEmpty);
       if (end > 1000) return;
     }
     fail('the hero never won a big pot');

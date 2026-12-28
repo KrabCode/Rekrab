@@ -71,6 +71,9 @@ class Game extends ChangeNotifier {
 
   /// Chips won or lost in every hand ever played, oldest first.
   final List<int> nets = [];
+
+  /// How many hands had been played at each Rekrab.
+  final List<int> rekrabs = [];
   int _handNumber = 0;
 
   HoldemHand? hand;
@@ -149,9 +152,14 @@ class Game extends ChangeNotifier {
     if (handRunning) {
       rekrabQueued = !rekrabQueued;
     } else {
-      stack = buyIn;
+      _refill();
     }
     _changed();
+  }
+
+  void _refill() {
+    stack = buyIn;
+    rekrabs.add(nets.length);
   }
 
   // ---- Playing ----
@@ -274,13 +282,13 @@ class Game extends ChangeNotifier {
     final net = h.seats[hero].net;
     stack = h.seats[hero].stack;
     _botStacks = [for (final s in h.seats) s.stack];
-    // Winning the hand can make a queued refill unnecessary.
-    if (rekrabQueued) stack = max(stack, buyIn);
-    rekrabQueued = false;
 
     sessionHands++;
     sessionNet += net;
     nets.add(net);
+    // Winning the hand can make a queued refill unnecessary.
+    if (rekrabQueued && canRekrab) _refill();
+    rekrabQueued = false;
     final (hands, total) = results[stakes.name] ?? (0, 0);
     results[stakes.name] = (hands + 1, total + net);
     history.insert(
@@ -349,6 +357,7 @@ class Game extends ChangeNotifier {
       history.clear();
       results.clear();
       nets.clear();
+      rekrabs.clear();
       save!.setAside();
     }
   }
@@ -366,6 +375,7 @@ class Game extends ChangeNotifier {
           for (final e in results.entries) e.key: [e.value.$1, e.value.$2]
         },
         'nets': nets,
+        'rekrabs': rekrabs,
         'history': [for (final h in history) h.toJson()],
       };
 
@@ -388,6 +398,7 @@ class Game extends ChangeNotifier {
       for (final h in j['history'] as List)
         HandRecord.fromJson(h as Map<String, dynamic>)
     ]);
+    rekrabs.addAll((j['rekrabs'] as List? ?? const []).cast<int>());
     nets.addAll((j['nets'] as List?)?.cast<int>() ??
         [for (final h in history.reversed) h.net]);
   }

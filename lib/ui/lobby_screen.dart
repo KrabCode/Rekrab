@@ -47,7 +47,7 @@ class LobbyScreen extends StatelessWidget {
         Text('Rekrab', style: text.displayLarge),
         if (game.nets.isNotEmpty) ...[
           const SizedBox(height: 28),
-          WinningsChart(game.nets),
+          WinningsChart(game.nets, rekrabs: game.rekrabs),
         ],
         const Spacer(),
         const Text('Your stack'),

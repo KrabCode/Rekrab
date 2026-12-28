@@ -142,6 +142,7 @@ void main() {
       ..nets.addAll([
         for (var i = 0; i < 300; i++) (sin(i / 23) * 60 + i % 7 * 9 - 20).round()
       ])
+      ..rekrabs.addAll([60, 151])
       ..setStakes(1);
     await tester.pump();
     await _shot(tester, '8_lobby_short');
@@ -150,7 +151,10 @@ void main() {
     await mouse.moveTo(tester.getCenter(find.byType(WinningsChart)) +
         const Offset(0, 30));
     await tester.pump();
-    expect(find.textContaining('Hand '), findsOneWidget);
+    expect(find.text('Hand 151'), findsOneWidget);
+    expect(find.descendant(
+        of: find.byType(WinningsChart), matching: find.text('Rekrab')),
+        findsOneWidget);
     await _shot(tester, '12_chart_hover');
     await mouse.removePointer();
     await tester.pump();

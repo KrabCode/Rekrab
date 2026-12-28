@@ -6,10 +6,13 @@ import 'theme.dart';
 
 /// Running total of every hand played. Hover to read a single hand.
 class WinningsChart extends StatefulWidget {
-  const WinningsChart(this.nets, {super.key});
+  const WinningsChart(this.nets, {super.key, required this.rekrabs});
 
   /// Chips won or lost per hand, oldest first.
   final List<int> nets;
+
+  /// Hands played at each Rekrab, marked in red.
+  final List<int> rekrabs;
 
   @override
   State<WinningsChart> createState() => _WinningsChartState();
@@ -33,6 +36,12 @@ class _WinningsChartState extends State<WinningsChart> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             const Expanded(child: Text('Winnings')),
+            if (_hovered != null && widget.rekrabs.contains(at))
+              const Padding(
+                padding: EdgeInsets.only(right: 12),
+                child: Text('Rekrab',
+                    style: TextStyle(fontSize: 13, color: crabRed)),
+              ),
             Text(_hovered == null ? handCount(at) : 'Hand $at',
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(width: 12),
@@ -50,7 +59,8 @@ class _WinningsChartState extends State<WinningsChart> {
             onExit: (_) => setState(() => _hovered = null),
             child: CustomPaint(
               size: Size(box.maxWidth, 110),
-              painter: _WinningsPainter(totals, at, _hovered != null),
+              painter: _WinningsPainter(
+                  totals, List.of(widget.rekrabs), at, _hovered != null),
             ),
           ),
         ),
@@ -60,9 +70,11 @@ class _WinningsChartState extends State<WinningsChart> {
 }
 
 class _WinningsPainter extends CustomPainter {
-  const _WinningsPainter(this.totals, this.marked, this.hovering);
+  const _WinningsPainter(
+      this.totals, this.rekrabs, this.marked, this.hovering);
 
   final List<int> totals;
+  final List<int> rekrabs;
   final int marked;
   final bool hovering;
 
@@ -95,6 +107,15 @@ class _WinningsPainter extends CustomPainter {
       canvas.drawLine(
           Offset(mark.dx, 0), Offset(mark.dx, size.height), hairline);
     }
+    final refills = rekrabs.where((i) => i < totals.length).map(point);
+    for (final p in refills) {
+      canvas.drawLine(
+          Offset(p.dx, 0),
+          Offset(p.dx, size.height),
+          Paint()
+            ..color = crabRed.withValues(alpha: .55)
+            ..strokeWidth = 1.5);
+    }
     canvas.drawPath(
         path,
         Paint()
@@ -102,6 +123,10 @@ class _WinningsPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
           ..strokeJoin = StrokeJoin.round);
+    for (final p in refills) {
+      canvas.drawCircle(p, 6, Paint()..color = panel);
+      canvas.drawCircle(p, 4, Paint()..color = crabRed);
+    }
     canvas.drawCircle(mark, 6, Paint()..color = panel);
     canvas.drawCircle(mark, 4, Paint()..color = foam);
   }
@@ -110,6 +135,7 @@ class _WinningsPainter extends CustomPainter {
   bool shouldRepaint(_WinningsPainter old) =>
       old.marked != marked ||
       old.hovering != hovering ||
+      old.rekrabs.length != rekrabs.length ||
       old.totals.length != totals.length ||
       old.totals.last != totals.last;
 }
