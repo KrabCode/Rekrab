@@ -4,7 +4,21 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// Running total of every hand played. Hover to read a single hand.
+/// Splits the running total into runs that each start again from 0 at a
+/// Rekrab. A run holds its first hand number and the total after each hand.
+List<(int, List<int>)> winningRuns(List<int> nets, List<int> rekrabs) {
+  final runs = [
+    (0, [0])
+  ];
+  for (var i = 0; i <= nets.length; i++) {
+    if (i > 0) runs.last.$2.add(runs.last.$2.last + nets[i - 1]);
+    if (i > 0 && rekrabs.contains(i)) runs.add((i, [0]));
+  }
+  return runs;
+}
+
+/// Running total of every hand played, back to 0 at each Rekrab. Hover to read
+/// a single hand.
 class WinningsChart extends StatefulWidget {
   const WinningsChart(this.nets, {super.key, required this.rekrabs});
 
@@ -23,11 +37,15 @@ class _WinningsChartState extends State<WinningsChart> {
 
   @override
   Widget build(BuildContext context) {
-    final totals = [0];
-    for (final net in widget.nets) {
-      totals.add(totals.last + net);
-    }
-    final at = min(_hovered ?? totals.length - 1, totals.length - 1);
+    final runs = winningRuns(widget.nets, widget.rekrabs);
+    final last = widget.nets.length;
+    final hovered = _hovered == null ? null : min(_hovered!, last);
+    // On a Rekrab, hovering reads the total just before it.
+    final (start, totals) = hovered == null
+        ? runs.last
+        : runs.firstWhere((r) => hovered < r.$1 + r.$2.length);
+    final at = hovered ?? last;
+    final total = totals[at - start];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -36,16 +54,16 @@ class _WinningsChartState extends State<WinningsChart> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             const Expanded(child: Text('Winnings')),
-            if (_hovered != null && widget.rekrabs.contains(at))
+            if (hovered != null && widget.rekrabs.contains(at))
               const Padding(
                 padding: EdgeInsets.only(right: 12),
                 child: Text('Rekrab',
                     style: TextStyle(fontSize: 13, color: crabRed)),
               ),
-            Text(_hovered == null ? handCount(at) : 'Hand $at',
+            Text(hovered == null ? handCount(at - start) : 'Hand $at',
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(width: 12),
-            Text(signed(totals[at]),
+            Text(signed(total),
                 style: Theme.of(context).textTheme.titleMedium),
           ],
         ),
@@ -53,14 +71,13 @@ class _WinningsChartState extends State<WinningsChart> {
         LayoutBuilder(
           builder: (_, box) => MouseRegion(
             onHover: (e) => setState(() => _hovered =
-                (e.localPosition.dx / box.maxWidth * (totals.length - 1))
+                (e.localPosition.dx / box.maxWidth * last)
                     .round()
-                    .clamp(0, totals.length - 1)),
+                    .clamp(0, last)),
             onExit: (_) => setState(() => _hovered = null),
             child: CustomPaint(
               size: Size(box.maxWidth, 110),
-              painter: _WinningsPainter(
-                  totals, List.of(widget.rekrabs), at, _hovered != null),
+              painter: _WinningsPainter(runs, last, (at, total), hovered != null),
             ),
           ),
         ),
@@ -70,44 +87,48 @@ class _WinningsChartState extends State<WinningsChart> {
 }
 
 class _WinningsPainter extends CustomPainter {
-  const _WinningsPainter(
-      this.totals, this.rekrabs, this.marked, this.hovering);
+  const _WinningsPainter(this.runs, this.last, this.marked, this.hovering);
 
-  final List<int> totals;
-  final List<int> rekrabs;
-  final int marked;
+  final List<(int, List<int>)> runs;
+  final int last;
+  final (int, int) marked;
   final bool hovering;
 
   @override
   void paint(Canvas canvas, Size size) {
     const inset = 6.0;
-    final low = totals.reduce(min), high = totals.reduce(max);
+    final all = runs.expand((r) => r.$2);
+    final low = all.reduce(min), high = all.reduce(max);
     final range = max(1, high - low);
-    double y(num total) =>
-        inset + (high - total) / range * (size.height - inset * 2);
-    Offset point(int i) =>
-        Offset(i / max(1, totals.length - 1) * (size.width - inset), y(totals[i]));
+    Offset point(int hand, int total) => Offset(
+        hand / max(1, last) * (size.width - inset),
+        inset + (high - total) / range * (size.height - inset * 2));
 
-    final path = Path()..moveTo(point(0).dx, point(0).dy);
-    for (var i = 1; i < totals.length; i++) {
-      path.lineTo(point(i).dx, point(i).dy);
+    final path = Path();
+    final area = Path();
+    for (final (start, totals) in runs) {
+      final points = [
+        for (var i = 0; i < totals.length; i++) point(start + i, totals[i])
+      ];
+      path.addPolygon(points, false);
+      area.addPolygon([...points, point(start + totals.length - 1, 0)], true);
     }
-    final area = Path.from(path)
-      ..lineTo(point(totals.length - 1).dx, y(0))
-      ..lineTo(0, y(0))
-      ..close();
 
     final hairline = Paint()
       ..color = line
       ..strokeWidth = 1;
     canvas.drawPath(area, Paint()..color = foam.withValues(alpha: .08));
-    canvas.drawLine(Offset(0, y(0)), Offset(size.width, y(0)), hairline);
-    final mark = point(marked);
+    canvas.drawLine(
+        point(0, 0), Offset(size.width, point(0, 0).dy), hairline);
+    final mark = point(marked.$1, marked.$2);
     if (hovering) {
       canvas.drawLine(
           Offset(mark.dx, 0), Offset(mark.dx, size.height), hairline);
     }
-    final refills = rekrabs.where((i) => i < totals.length).map(point);
+    final refills = [
+      for (final (start, totals) in runs.take(runs.length - 1))
+        point(start + totals.length - 1, totals.last)
+    ];
     for (final p in refills) {
       canvas.drawLine(
           Offset(p.dx, 0),
@@ -135,7 +156,6 @@ class _WinningsPainter extends CustomPainter {
   bool shouldRepaint(_WinningsPainter old) =>
       old.marked != marked ||
       old.hovering != hovering ||
-      old.rekrabs.length != rekrabs.length ||
-      old.totals.length != totals.length ||
-      old.totals.last != totals.last;
+      old.last != last ||
+      old.runs.length != runs.length;
 }

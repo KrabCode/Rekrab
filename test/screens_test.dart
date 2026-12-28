@@ -158,7 +158,7 @@ void main() {
       ..nets.addAll([
         for (var i = 0; i < 300; i++) (sin(i / 23) * 60 + i % 7 * 9 - 20).round()
       ])
-      ..rekrabs.addAll([60, 151])
+      ..rekrabs.addAll([151, 240])
       ..setStakes(1);
     await tester.pump();
     await _shot(tester, '8_lobby_short');
