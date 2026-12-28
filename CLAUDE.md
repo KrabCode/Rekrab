@@ -18,7 +18,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - Dark, minimal UI. Labels only: no taglines, hints or disclaimers.
 - Player types use cool colours. Grades use green to red, and crab red is for
-  the crab and warnings. Keep the groups apart.
+  the crab and warnings. Keep the groups apart. The PFR chip is a darker red.
 - Fold, call and raise look the same, so nothing hints at an answer.
 - Folded cards are never shown. Pocket cards go high to low.
 - Buy-in is 100 big blinds, or the whole bankroll if that is less. The crab

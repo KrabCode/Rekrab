@@ -13,7 +13,7 @@ class PfrChip extends StatelessWidget {
         padding: EdgeInsets.symmetric(
             horizontal: small ? 4 : 6, vertical: small ? 1 : 2),
         decoration: BoxDecoration(
-          color: foam,
+          color: const Color(0xFFC62F3B),
           border: Border.all(color: ink, width: small ? .5 : 1),
           borderRadius: BorderRadius.circular(20),
         ),
@@ -21,7 +21,7 @@ class PfrChip extends StatelessWidget {
             style: TextStyle(
                 fontSize: small ? 7.5 : 10.5,
                 height: 1.1,
-                color: ink,
+                color: foam,
                 fontWeight: FontWeight.w700)),
       );
 }
