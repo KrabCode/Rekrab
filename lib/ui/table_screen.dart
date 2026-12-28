@@ -183,7 +183,14 @@ class TableScreen extends StatelessWidget {
     final names = winners.map((i) => playerNames[i]).join(' and ');
     final verb = winners.length > 1 || winners.first == hero ? 'win' : 'wins';
     if (winners.length > 1) return '$names $verb a share';
-    final how = h.showdown ? ' with ${describe(h.scoreOf(winners.first))}' : '';
+    final folder = h.lastFolder;
+    final how = h.showdown
+        ? ' with ${describe(h.scoreOf(winners.first))}'
+        : folder == null
+            ? ''
+            : folder == hero
+                ? ', you fold'
+                : ', ${playerNames[folder]} folds';
     return '$names $verb ${h.seats[winners.first].won}$how';
   }
 
@@ -575,7 +582,9 @@ class _Pod extends StatelessWidget {
   }
 
   String _status(SeatState s) {
-    if (hand.finished && s.net != 0) return signed(s.net);
+    if (hand.finished && s.net != 0) {
+      return s.folded ? 'Folded ${signed(s.net)}' : signed(s.net);
+    }
     if (s.folded) return 'Folded';
     for (final e in hand.events.reversed) {
       if (e.street != hand.street) break;

@@ -125,6 +125,11 @@ class HoldemHand {
   /// True when hands went to showdown rather than everyone folding.
   bool showdown = false;
 
+  /// Whose fold ended the hand, if one did.
+  int? get lastFolder => finished && !showdown
+      ? events.where((e) => e.kind == EventKind.fold).lastOrNull?.seat
+      : null;
+
   int get count => seats.length;
   int get pot => seats.fold(0, (sum, s) => sum + s.totalBet);
   Iterable<int> get liveSeats =>
