@@ -113,14 +113,14 @@ String describe(int score) {
   final a = score >> 16 & 15;
   final b = score >> 12 & 15;
   return switch (categoryOf(score)) {
-    straightFlush => a == 12 ? 'royal flush' : 'straight flush, ${_names[a]} high',
+    straightFlush => a == 12 ? 'a royal flush' : 'a straight flush, ${_names[a]} high',
     quads => 'four ${_plural(a)}',
-    fullHouse => 'full house, ${_plural(a)} over ${_plural(b)}',
-    flush => 'flush, ${_names[a]} high',
-    straight => 'straight, ${_names[a]} high',
+    fullHouse => 'a full house, ${_plural(a)} over ${_plural(b)}',
+    flush => 'a flush, ${_names[a]} high',
+    straight => 'a straight, ${_names[a]} high',
     trips => 'three ${_plural(a)}',
     twoPair => 'two pair, ${_plural(a)} and ${_plural(b)}',
-    pair => 'pair of ${_plural(a)}',
+    pair => 'a pair of ${_plural(a)}',
     _ => '${_names[a]} high',
   };
 }

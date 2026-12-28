@@ -36,16 +36,16 @@ void main() {
   test('hand categories rank and describe correctly', () {
     final ordered = {
       'As Kd 9h 7c 5s 3d 2h': 'ace high',
-      'As Ad 9h 7c 5s 3d 2h': 'pair of aces',
+      'As Ad 9h 7c 5s 3d 2h': 'a pair of aces',
       '6s 6d 5h 5c Ks 3d 2h': 'two pair, sixes and fives',
       '6s 6d 6h 5c Ks 3d 2h': 'three sixes',
-      'As 2d 3h 4c 5s Kd Kh': 'straight, five high',
-      'Ts Jd Qh Kc As 2d 3h': 'straight, ace high',
-      '2s 4s 6s 8s Ks Ad Ah': 'flush, king high',
-      '6s 6d 6h 5c 5s 5d 2h': 'full house, sixes over fives',
+      'As 2d 3h 4c 5s Kd Kh': 'a straight, five high',
+      'Ts Jd Qh Kc As 2d 3h': 'a straight, ace high',
+      '2s 4s 6s 8s Ks Ad Ah': 'a flush, king high',
+      '6s 6d 6h 5c 5s 5d 2h': 'a full house, sixes over fives',
       '6s 6d 6h 6c 5s 5d 5h': 'four sixes',
-      'Ah 2h 3h 4h 5h Kd Kc': 'straight flush, five high',
-      'Th Jh Qh Kh Ah Kd Kc': 'royal flush',
+      'Ah 2h 3h 4h 5h Kd Kc': 'a straight flush, five high',
+      'Th Jh Qh Kh Ah Kd Kc': 'a royal flush',
     };
     var last = -1;
     ordered.forEach((cards, text) {
