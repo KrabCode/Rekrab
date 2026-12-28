@@ -479,9 +479,8 @@ class _Pod extends StatelessWidget {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: won
-                                    ? ink
-                                    : typeColor(type).withValues(
-                                        alpha: s.folded ? .6 : 1))),
+                                    ? Color.lerp(typeColor(type), ink, .45)
+                                    : typeColor(type))),
                     ]),
                     maxLines: 1,
                   ),
