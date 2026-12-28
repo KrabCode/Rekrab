@@ -10,6 +10,33 @@ import 'theme.dart';
 
 const _openSizes = <num>[2.5, 3, 4, 5];
 
+class ActionButton extends StatelessWidget {
+  const ActionButton(this.label, {super.key, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: SizedBox(
+          height: 50,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: raised,
+              foregroundColor: foam,
+              side: const BorderSide(color: line),
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: onPressed,
+            child: Text(label, maxLines: 1),
+          ),
+        ),
+      );
+}
+
 class ActionBar extends StatefulWidget {
   const ActionBar({
     super.key,
@@ -133,26 +160,8 @@ class _ActionBarState extends State<ActionBar> {
     );
   }
 
-  Widget _button(String label, PlayerAction action) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: SizedBox(
-            height: 50,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: raised,
-                foregroundColor: foam,
-                side: const BorderSide(color: line),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              onPressed: () => _act(action),
-              child: Text(label, maxLines: 1),
-            ),
-          ),
-        ),
-      );
+  Widget _button(String label, PlayerAction action) =>
+      Expanded(child: ActionButton(label, onPressed: () => _act(action)));
 
   /// The amount rides above the thumb.
   Widget _slider(int range) {

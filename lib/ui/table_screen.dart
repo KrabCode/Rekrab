@@ -54,11 +54,8 @@ class TableScreen extends StatelessWidget {
           body: CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.space): _next,
-              const SingleActivator(LogicalKeyboardKey.keyF): () {
-                if (game.heroToAct && game.hand!.toCall(hero) > 0) {
-                  game.act(const PlayerAction.fold());
-                }
-              },
+              const SingleActivator(LogicalKeyboardKey.keyF,
+                  includeRepeats: false): game.fold,
               const SingleActivator(LogicalKeyboardKey.keyC): () =>
                   game.act(const PlayerAction.call()),
             },
@@ -451,10 +448,28 @@ class TableScreen extends StatelessWidget {
       );
     } else {
       final seat = h!.toAct;
-      child = Padding(
-        // The bottom evens out the taller space above, for the middle of the bar.
-        padding: const EdgeInsets.only(right: 36, bottom: 20),
-        child: Thinking(seat == null ? null : playerNames[seat]),
+      return Stack(
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              // The bottom evens out the taller space above, for the middle of the bar.
+              padding: const EdgeInsets.only(right: 36, bottom: 20),
+              child: Thinking(seat == null ? null : playerNames[seat]),
+            ),
+          ),
+          if (game.canQueueFold)
+            Align(
+              // Where the action bar has its fold button.
+              alignment: Alignment.bottomLeft,
+              child: FractionallySizedBox(
+                widthFactor: 1 / 3,
+                child: ActionButton(
+                    game.foldQueued ? 'Folding (undo)' : 'Fold (F)',
+                    onPressed: game.fold),
+              ),
+            ),
+        ],
       );
     }
     return Align(alignment: Alignment.centerRight, child: child);

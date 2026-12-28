@@ -101,6 +101,9 @@ class Game extends ChangeNotifier {
   int sessionNet = 0;
   bool rekrabQueued = false;
   bool rebuyQueued = false;
+
+  /// Folds as soon as the turn reaches the hero.
+  bool foldQueued = false;
   List<int> _botStacks = [];
   int _button = 0;
   bool _skipping = false;
@@ -118,6 +121,19 @@ class Game extends ChangeNotifier {
 
   bool get heroToAct => hand?.toAct == hero;
   bool get heroFolded => hand?.seats[hero].folded ?? false;
+
+  /// Before the flop, once there is something to call. That stays true until
+  /// the hero acts, so a queued fold never gives up a free check.
+  bool get canQueueFold {
+    final h = hand;
+    return h != null &&
+        h.street == Street.preflop &&
+        h.toAct != null &&
+        !heroToAct &&
+        !heroFolded &&
+        h.toCall(hero) > 0;
+  }
+
   int get heroStack => handRunning ? hand!.seats[hero].stack : tableStack;
 
   /// Uses the stack from before the hand, so posting a blind changes nothing.
@@ -278,6 +294,7 @@ class Game extends ChangeNotifier {
     _button = (_button + 1) % 6;
     _handNumber++;
     _skipping = false;
+    foldQueued = false;
     decisions = [];
     hand = HoldemHand(
       stacks: [
@@ -291,6 +308,16 @@ class Game extends ChangeNotifier {
     );
     notifyListeners();
     unawaited(_play(run));
+  }
+
+  /// Folds now, or once it is the hero's turn.
+  void fold() {
+    if (heroToAct) {
+      if (hand!.toCall(hero) > 0) act(const PlayerAction.fold());
+    } else if (canQueueFold) {
+      foldQueued = !foldQueued;
+      notifyListeners();
+    }
   }
 
   void act(PlayerAction action) {
@@ -325,7 +352,10 @@ class Game extends ChangeNotifier {
   Future<void> _play(int run) async {
     final h = hand!;
     while (!h.finished) {
-      if (h.toAct == hero) return;
+      if (h.toAct == hero) {
+        if (foldQueued) act(const PlayerAction.fold());
+        return;
+      }
       await _pause(h.toAct == null
           ? (h.runningOut ? 1950 : 1050)
           : 825 + _random.nextInt(675));
@@ -351,7 +381,7 @@ class Game extends ChangeNotifier {
   }
 
   Future<void> _pause(int ms) {
-    final factor = _skipping ? 0 : (heroFolded ? .35 : 1);
+    final factor = _skipping ? 0 : (heroFolded || foldQueued ? .35 : 1);
     return Future.delayed(
         Duration(milliseconds: (ms * factor * _tempo).round()));
   }
