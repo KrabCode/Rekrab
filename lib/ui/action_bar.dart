@@ -86,9 +86,9 @@ class _ActionBarState extends State<ActionBar> {
               Row(
                 children: [
                   if (_toCall > 0)
-                    _button('Fold (F)', const PlayerAction.fold(), panel),
+                    _button('Fold (F)', const PlayerAction.fold()),
                   _button(_toCall == 0 ? 'Check (C)' : 'Call $_toCall (C)',
-                      const PlayerAction.call(), raised),
+                      const PlayerAction.call()),
                   if (canRaise)
                     _button(
                         _to == _high
@@ -96,8 +96,7 @@ class _ActionBarState extends State<ActionBar> {
                             : _hand.currentBet == 0
                                 ? 'Bet $_to (R)'
                                 : 'Raise to $_to (R)',
-                        PlayerAction.raise(_to),
-                        foam),
+                        PlayerAction.raise(_to)),
                 ],
               ),
             ],
@@ -107,16 +106,16 @@ class _ActionBarState extends State<ActionBar> {
     );
   }
 
-  Widget _button(String label, PlayerAction action, Color color) => Expanded(
+  Widget _button(String label, PlayerAction action) => Expanded(
         child: Padding(
           padding: const EdgeInsets.only(left: 8),
           child: SizedBox(
             height: 50,
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: color,
-                foregroundColor: color == foam ? ink : foam,
-                side: color != foam ? const BorderSide(color: line) : null,
+                backgroundColor: raised,
+                foregroundColor: foam,
+                side: const BorderSide(color: line),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
