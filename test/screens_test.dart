@@ -11,6 +11,7 @@ import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/game/updater.dart';
+import 'package:rekrab/game/window.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/crab_button.dart';
 import 'package:rekrab/ui/mini_table.dart';
@@ -151,6 +152,22 @@ void main() {
         key: const ValueKey('shot'), child: RekrabApp(game: game)));
     expect(find.byType(CrabButton), findsNothing);
     await _shot(tester, '1_lobby');
+    expect(find.byTooltip('Exit'), findsNothing);
+    fullscreen.value = true;
+    addTearDown(() => fullscreen.value = false);
+    await tester.pump();
+    await _shot(tester, '1_lobby_fullscreen');
+    final calls = <String>[];
+    const channel = MethodChannel('rekrab/window');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel, (call) async => calls.add(call.method));
+    await tester.tap(find.byTooltip('Exit'));
+    expect(calls, ['close']);
+    fullscreen.value = false;
+    await tester.pump();
+    expect(find.byTooltip('Exit'), findsNothing);
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
 
     await tester.tap(find.textContaining('Sit down'));
     await tester.pumpAndSettle(const Duration(milliseconds: 20));

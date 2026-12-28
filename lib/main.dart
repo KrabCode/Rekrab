@@ -28,6 +28,7 @@ Future<void> main(List<String> args) async {
   }
 
   apply();
+  unawaited(watchFullscreen());
   game.addListener(apply);
   // Set by the updater when it had to bring this version back. Trying again
   // right away could go on forever.

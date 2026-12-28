@@ -108,6 +108,16 @@ bool FlutterWindow::OnCreate() {
   window_channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<>& call,
              std::unique_ptr<flutter::MethodResult<>> result) {
+        if (call.method_name() == "close") {
+          // The same way as the title bar, so the placement is saved.
+          PostMessage(GetHandle(), WM_CLOSE, 0, 0);
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "isFullscreen") {
+          result->Success(flutter::EncodableValue(fullscreen_));
+          return;
+        }
         const bool* on_top = std::get_if<bool>(call.arguments());
         if (call.method_name() != "setAlwaysOnTop" || !on_top) {
           result->NotImplemented();
@@ -155,6 +165,7 @@ void FlutterWindow::ToggleFullscreen() {
   if (!fullscreen_) {
     windowed_ = CurrentPlacement(window);
     EnterFullscreen();
+    ReportFullscreen();
     return;
   }
   fullscreen_ = false;
@@ -164,6 +175,12 @@ void FlutterWindow::ToggleFullscreen() {
   SetWindowPos(window, nullptr, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
                    SWP_FRAMECHANGED);
+  ReportFullscreen();
+}
+
+void FlutterWindow::ReportFullscreen() {
+  window_channel_->InvokeMethod(
+      "fullscreen", std::make_unique<flutter::EncodableValue>(fullscreen_));
 }
 
 void FlutterWindow::OnDestroy() {
