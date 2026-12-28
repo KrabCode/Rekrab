@@ -57,6 +57,11 @@ void main() {
         greaterThanOrEqualTo(Grade.mistake.index));
   });
 
+  test('hand strength reads the right way round', () {
+    expect(grade(deal('As Ad'), fold).reason, startsWith('Top 1% hand.'));
+    expect(grade(deal('7s 2d'), fold).reason, startsWith('Bottom 1% hand.'));
+  });
+
   test('river: folding the nuts and calling with nothing are blunders', () {
     final nuts = riverBet('As Ks', 'Qs Js Ts 4d 2c', 50);
     expect(grade(nuts, fold).grade, Grade.blunder);

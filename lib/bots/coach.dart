@@ -176,15 +176,17 @@ Decision reviewPreflop(TableView view, PlayerAction action) {
       : action.move == Move.raise && raises == 0;
   if (cheap && grade == Grade.blunder) grade = Grade.mistake;
 
-  final top = '${max(1, (hand * 100).round())}%';
+  final rank = hand <= .5
+      ? 'Top ${max(1, (hand * 100).round())}%'
+      : 'Bottom ${max(1, ((1 - hand) * 100).round())}%';
   final range = '${(playTop * 100).round()}%';
-  var reason = 'Top $top hand. Range $situation: top $range.';
+  var reason = '$rank hand. Range $situation: top $range.';
   if (bestMove == Move.raise && action.move == Move.call) {
     reason += ' Raise for value.';
   } else if (free && bestMove == Move.call) {
     reason = action.move == Move.fold
         ? 'Checking is free.'
-        : 'Top $top hand. Take the free flop.';
+        : '$rank hand. Take the free flop.';
   }
 
   if (action.move == Move.raise && grade.index < Grade.mistake.index) {
