@@ -46,11 +46,12 @@ void main() {
         }
       }
       expected += game.stack - before;
-      if (game.stack == 0) {
+      if (game.tableStack == 0) {
         game.deal();
         expect(game.handRunning, isFalse);
       }
       if (game.stack < 500) game.rekrab();
+      if (game.tableStack == 0) game.rebuy();
       if (n < 39) game.deal();
     }
     await game.graded;
@@ -154,7 +155,7 @@ void main() {
             ? PlayerAction.raise(h.maxRaiseTo(hero))
             : const PlayerAction.call());
       }
-      final end = game.hand!.seats[hero].stack;
+      final end = 400 + game.hand!.seats[hero].stack;
       expect(game.stack, max(end, 1000));
       expect(game.rekrabs, end < 1000 ? [1] : isEmpty);
       if (end > 1000) return;
@@ -187,10 +188,81 @@ void main() {
       final left = game.hand!.seats[hero].stack;
       if (game.handRunning) {
         game.leave();
-        expect(game.stack, left);
+        expect(game.stack, 500 + left);
         expect(game.history.length, 1);
       }
     }
+  });
+
+  test('sits down with 100 big blinds, or everything', () {
+    for (final (stakes, stack, chips) in [
+      (0, 1000, 200),
+      (1, 1000, 500),
+      (2, 1700, 1000),
+      (3, 1000, 1000),
+      (3, 5000, 2000),
+    ]) {
+      final game = Game(random: Random(1), pace: 0, grader: quickGrader)
+        ..setStakes(stakes)
+        ..stack = stack
+        ..sitDown();
+      expect(game.tableStack, chips);
+      final seats = game.hand!.seats;
+      expect(seats[hero].stack + seats[hero].totalBet, chips);
+      expect(seats[1].stack + seats[1].totalBet, allStakes[stakes].buyIn);
+      expect(game.stack, stack);
+      expect(game.canRebuy, isFalse);
+      game.leave();
+    }
+  });
+
+  test('a re-buy moves chips to the table, now or after the hand', () async {
+    Future<Game> play({required bool queued}) async {
+      final game = Game(random: Random(1), pace: 0, grader: quickGrader)
+        ..stack = 3000
+        ..sitDown()
+        ..tableStack = 300;
+      expect(game.canRebuy, isTrue);
+      if (queued) {
+        game.rebuy();
+        expect(game.rebuyQueued, isTrue);
+        expect(game.tableStack, 300);
+      }
+      while (game.handRunning) {
+        await until(() => game.heroToAct || !game.handRunning);
+        game.act(const PlayerAction.fold());
+      }
+      return game;
+    }
+
+    final after = await play(queued: true);
+    expect(after.rebuyQueued, isFalse);
+    expect(after.tableStack, greaterThanOrEqualTo(500));
+
+    final now = await play(queued: false);
+    now.tableStack = 120;
+    final total = now.stack;
+    now.rebuy();
+    expect(now.tableStack, 500);
+    expect(now.stack, total);
+    expect(now.canRebuy, isFalse);
+    expect(now.rekrabs, isEmpty);
+  });
+
+  test('a rekrab at the table buys back in too', () async {
+    final game = Game(random: Random(1), pace: 0, grader: quickGrader)
+      ..sitDown();
+    while (game.handRunning) {
+      await until(() => game.heroToAct || !game.handRunning);
+      game.act(const PlayerAction.fold());
+    }
+    game
+      ..stack = 700
+      ..tableStack = 0;
+    expect(game.canRebuy, isFalse);
+    game.rekrab();
+    expect(game.stack, 1000);
+    expect(game.tableStack, 500);
   });
 
   test('a broken save is set aside, not overwritten', () {

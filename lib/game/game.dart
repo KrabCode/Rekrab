@@ -19,10 +19,11 @@ class Stakes {
   final int small;
   final int big;
   String get name => '$small/$big';
+  int get buyIn => big * 100;
 }
 
 const allStakes = [Stakes(1, 2), Stakes(2, 5), Stakes(5, 10), Stakes(10, 20)];
-const buyIn = 1000;
+const bankroll = 1000;
 const hero = 0;
 const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
 /// How long the result stands before the pot moves, and how long it moves.
@@ -54,7 +55,11 @@ class Game extends ChangeNotifier {
 
   final Grader grader;
 
-  int stack = buyIn;
+  /// Everything the hero owns, at the table or not, as of the last hand.
+  int stack = bankroll;
+
+  /// The part of [stack] brought to the table.
+  int tableStack = 0;
   int stakesIndex = 1;
 
   /// Bot type by seat. The hero's seat is null.
@@ -87,6 +92,7 @@ class Game extends ChangeNotifier {
   int sessionHands = 0;
   int sessionNet = 0;
   bool rekrabQueued = false;
+  bool rebuyQueued = false;
   List<int> _botStacks = [];
   int _button = 0;
   bool _skipping = false;
@@ -103,10 +109,16 @@ class Game extends ChangeNotifier {
 
   bool get heroToAct => hand?.toAct == hero;
   bool get heroFolded => hand?.seats[hero].folded ?? false;
-  int get heroStack => handRunning ? hand!.seats[hero].stack : stack;
+  int get heroStack => handRunning ? hand!.seats[hero].stack : tableStack;
 
   /// Uses the stack from before the hand, so posting a blind changes nothing.
-  bool get canRekrab => stack < buyIn;
+  bool get canRekrab => stack < bankroll;
+
+  /// Tops the table up to a full buy-in from the rest of the bankroll.
+  bool get canRebuy => hand != null && !canRekrab && tableStack < fullBuyIn;
+
+  /// 100 big blinds, or whatever is left.
+  int get fullBuyIn => min(stack, stakes.buyIn);
 
   // ---- Table settings ----
 
@@ -163,20 +175,35 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
+  /// Tops up to a full buy-in, right away or once the hand is over.
+  void rebuy() {
+    if (!canRebuy) return;
+    if (handRunning) {
+      rebuyQueued = !rebuyQueued;
+    } else {
+      _topUp();
+    }
+    _changed();
+  }
+
+  void _topUp() => tableStack = max(tableStack, fullBuyIn);
+
   void _refill() {
-    stack = buyIn;
+    stack = bankroll;
+    if (hand != null) _topUp();
     rekrabs.add(nets.length);
   }
 
   // ---- Playing ----
 
   void sitDown() {
-    _botStacks = List.filled(6, buyIn);
+    _botStacks = List.filled(6, stakes.buyIn);
+    tableStack = fullBuyIn;
     _button = _random.nextInt(6);
     sessionHands = 0;
     sessionNet = 0;
     hand = null;
-    if (stack > 0) deal();
+    deal();
   }
 
   /// Leaving mid-hand gives up whatever is already in the pot.
@@ -188,7 +215,7 @@ class Game extends ChangeNotifier {
   }
 
   void deal() {
-    if (handRunning || stack == 0) return;
+    if (handRunning || tableStack == 0) return;
     final run = ++_run;
     _button = (_button + 1) % 6;
     _handNumber++;
@@ -196,8 +223,8 @@ class Game extends ChangeNotifier {
     decisions = [];
     hand = HoldemHand(
       stacks: [
-        stack,
-        for (var i = 1; i < 6; i++) max(_botStacks[i], buyIn),
+        tableStack,
+        for (var i = 1; i < 6; i++) max(_botStacks[i], stakes.buyIn),
       ],
       button: _button,
       smallBlind: stakes.small,
@@ -273,7 +300,7 @@ class Game extends ChangeNotifier {
 
   /// A mistake holds the table so there is time to read why.
   Future<void> _scheduleAutoDeal() async {
-    if (!autoDeal || stack == 0) return;
+    if (!autoDeal || tableStack == 0) return;
     final run = _run;
     await _grading;
     if (run != _run) return;
@@ -286,7 +313,8 @@ class Game extends ChangeNotifier {
   void _settle() {
     final h = hand!;
     final net = h.seats[hero].net;
-    stack = h.seats[hero].stack;
+    stack += net;
+    tableStack = h.seats[hero].stack;
     _botStacks = [for (final s in h.seats) s.stack];
 
     sessionHands++;
@@ -294,7 +322,8 @@ class Game extends ChangeNotifier {
     nets.add(net);
     // Winning the hand can make a queued refill unnecessary.
     if (rekrabQueued && canRekrab) _refill();
-    rekrabQueued = false;
+    if (rebuyQueued) _topUp();
+    rekrabQueued = rebuyQueued = false;
     final (hands, total) = results[stakes.name] ?? (0, 0);
     results[stakes.name] = (hands + 1, total + net);
     history.insert(

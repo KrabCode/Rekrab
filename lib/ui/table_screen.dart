@@ -191,6 +191,8 @@ class TableScreen extends StatelessWidget {
             const SizedBox(width: 24),
             Text('${signed(game.sessionNet)} in ${handCount(game.sessionHands)}',
                 style: TextStyle(color: netColor(game.sessionNet))),
+            const SizedBox(width: 24),
+            Text('Bankroll ${game.stack}', style: const TextStyle(color: mist)),
             const Spacer(),
             TextButton(
               onPressed: () => openSettings(context, game),
@@ -290,13 +292,13 @@ class TableScreen extends StatelessWidget {
 
   Widget _bottom(BuildContext context, HoldemHand? h) =>
       TweenAnimationBuilder<double>(
-        tween: Tween(end: game.canRekrab ? 1 : 0),
+        tween: Tween(end: game.canRekrab || game.canRebuy ? 1 : 0),
         duration: Duration(
             milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 900),
         builder: (context, shown, _) => _bottomRow(context, h, shown),
       );
 
-  /// Room is made for the crab first, then it fades in.
+  /// Room is made for the refill button first, then it fades in.
   Widget _bottomRow(BuildContext context, HoldemHand? h, double shown) {
     final room = const Interval(0, .5, curve: Curves.easeInOut).transform(shown);
     final still = MediaQuery.disableAnimationsOf(context);
@@ -308,20 +310,12 @@ class TableScreen extends StatelessWidget {
             child: shown == 0
                 ? null
                 : IgnorePointer(
-                    ignoring: !game.canRekrab,
+                    ignoring: !game.canRekrab && !game.canRebuy,
                     child: Opacity(
                       opacity: fade,
                       child: OverflowBox(
                         maxWidth: 226,
-                        child: CrabButton(
-                          caption: game.rekrabQueued
-                              ? 'After this hand (undo)'
-                              : game.handRunning
-                                  ? 'Back to 1000 after this hand'
-                                  : 'Back to 1000',
-                          urgent: game.rekrabQueued || game.heroStack == 0,
-                          onPressed: game.rekrab,
-                        ),
+                        child: _Refill(game),
                       ),
                     ),
                   ),
@@ -416,7 +410,7 @@ class TableScreen extends StatelessWidget {
     }
     final Widget child;
     if (!game.handRunning) {
-      child = game.stack == 0
+      child = game.tableStack == 0
           ? const Text('Out of chips')
           : FilledButton(
               onPressed: game.deal,
@@ -440,6 +434,58 @@ class TableScreen extends StatelessWidget {
           style: const TextStyle(color: mist));
     }
     return Align(alignment: Alignment.centerRight, child: child);
+  }
+}
+
+/// Rekrab below 1000, or a re-buy while there are chips left to bring.
+class _Refill extends StatefulWidget {
+  const _Refill(this.game);
+
+  final Game game;
+
+  @override
+  State<_Refill> createState() => _RefillState();
+}
+
+class _RefillState extends State<_Refill> {
+  /// Kept when neither applies, so the last button is the one that fades out.
+  bool _crab = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final game = widget.game;
+    if (game.canRekrab) _crab = true;
+    if (game.canRebuy) _crab = false;
+    String caption(String text, bool queued) => queued
+        ? 'After this hand (undo)'
+        : game.handRunning
+            ? '$text after this hand'
+            : text;
+    return AnimatedSwitcher(
+      duration: Duration(
+          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 400),
+      child: _crab
+          ? CrabButton(
+              caption: caption('Back to $bankroll', game.rekrabQueued),
+              urgent: game.rekrabQueued || game.heroStack == 0,
+              onPressed: game.rekrab,
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton(
+                  onPressed: game.rebuy,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Text('Re-buy'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(caption('Up to ${game.fullBuyIn}', game.rebuyQueued),
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+    );
   }
 }
 

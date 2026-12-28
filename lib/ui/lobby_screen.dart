@@ -51,7 +51,7 @@ class LobbyScreen extends StatelessWidget {
           WinningsChart(game.nets, rekrabs: game.rekrabs),
         ],
         const Spacer(),
-        const Text('Your stack'),
+        const Text('Bankroll'),
         Text('${game.stack}',
             style: text.displayLarge!.copyWith(fontWeight: FontWeight.w300)),
         if (game.canRekrab) ...[
@@ -140,7 +140,7 @@ class LobbyScreen extends StatelessWidget {
             child: Text(
               game.stack == 0
                   ? 'Out of chips'
-                  : 'Sit down at ${game.stakes.name}',
+                  : 'Sit down at ${game.stakes.name} with ${game.fullBuyIn}',
               style: const TextStyle(fontSize: 20),
             ),
           ),
@@ -173,7 +173,7 @@ class LobbyScreen extends StatelessWidget {
                         fontSize: 30,
                         fontWeight: FontWeight.w700,
                         color: color)),
-                Text('${buyIn ~/ stakes.big} BB deep',
+                Text('Buy-in ${stakes.buyIn}',
                     style: TextStyle(fontSize: 13, color: selected ? ink : mist)),
                 const SizedBox(height: 10),
                 Text(

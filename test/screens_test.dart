@@ -102,6 +102,7 @@ void main() {
         break;
       }
       if (game.stack < 1000) game.rekrab();
+      if (game.canRebuy) game.rebuy();
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump();
     }
