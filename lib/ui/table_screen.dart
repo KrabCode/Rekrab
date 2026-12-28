@@ -288,28 +288,48 @@ class TableScreen extends StatelessWidget {
         child: Center(child: child),
       );
 
-  Widget _bottom(BuildContext context, HoldemHand? h) => Row(
+  Widget _bottom(BuildContext context, HoldemHand? h) =>
+      TweenAnimationBuilder<double>(
+        tween: Tween(end: game.canRekrab ? 1 : 0),
+        duration: Duration(
+            milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 900),
+        builder: (context, shown, _) => _bottomRow(context, h, shown),
+      );
+
+  /// Room is made for the crab first, then it fades in.
+  Widget _bottomRow(BuildContext context, HoldemHand? h, double shown) {
+    final room = const Interval(0, .5, curve: Curves.easeInOut).transform(shown);
+    final fade = const Interval(.4, 1, curve: Curves.easeInOut).transform(shown);
+    return Row(
         children: [
-          if (game.canRekrab)
-            SizedBox(
-              width: 226,
-              child: Center(
-                child: CrabButton(
-                  caption: game.rekrabQueued
-                      ? 'After this hand (undo)'
-                      : game.handRunning
-                          ? 'Back to 1000 after this hand'
-                          : 'Back to 1000',
-                  urgent: game.rekrabQueued || game.heroStack == 0,
-                  onPressed: game.rekrab,
-                ),
-              ),
-            ),
           SizedBox(
-            width: game.canRekrab ? 400 : 626,
+            width: 226 * room,
+            child: shown == 0
+                ? null
+                : IgnorePointer(
+                    ignoring: !game.canRekrab,
+                    child: Opacity(
+                      opacity: fade,
+                      child: OverflowBox(
+                        maxWidth: 226,
+                        child: CrabButton(
+                          caption: game.rekrabQueued
+                              ? 'After this hand (undo)'
+                              : game.handRunning
+                                  ? 'Back to 1000 after this hand'
+                                  : 'Back to 1000',
+                          urgent: game.rekrabQueued || game.heroStack == 0,
+                          onPressed: game.rekrab,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+          SizedBox(
+            width: 626 - 226 * room,
             child: Padding(
               padding:
-                  EdgeInsets.fromLTRB(game.canRekrab ? 0 : 28, 34, 16, 10),
+                  EdgeInsets.fromLTRB(28 * (1 - room), 34, 16, 10),
               child: _feedback(context, h),
             ),
           ),
@@ -321,6 +341,7 @@ class TableScreen extends StatelessWidget {
           ),
         ],
       );
+  }
 
   Widget _feedback(BuildContext context, HoldemHand? h) {
     if (h == null) return const SizedBox();
