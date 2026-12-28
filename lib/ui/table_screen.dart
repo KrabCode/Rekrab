@@ -299,6 +299,7 @@ class TableScreen extends StatelessWidget {
   /// Room is made for the crab first, then it fades in.
   Widget _bottomRow(BuildContext context, HoldemHand? h, double shown) {
     final room = const Interval(0, .5, curve: Curves.easeInOut).transform(shown);
+    final still = MediaQuery.disableAnimationsOf(context);
     final fade = const Interval(.4, 1, curve: Curves.easeInOut).transform(shown);
     return Row(
         children: [
@@ -330,7 +331,25 @@ class TableScreen extends StatelessWidget {
             child: Padding(
               padding:
                   EdgeInsets.fromLTRB(28 * (1 - room), 34, 16, 10),
-              child: _feedback(context, h),
+              child: AnimatedSwitcher(
+                duration: Duration(milliseconds: still ? 0 : 450),
+                reverseDuration: Duration(milliseconds: still ? 0 : 150),
+                // The old text is gone before the new one shows.
+                switchInCurve: const Interval(.3, 1, curve: Curves.easeOut),
+                layoutBuilder: (current, previous) => Stack(
+                    fit: StackFit.expand, children: [...previous, if (current != null) current]),
+                transitionBuilder: (child, shown) => FadeTransition(
+                  opacity: shown,
+                  child: AnimatedBuilder(
+                    animation: shown,
+                    builder: (_, child) => Transform.translate(
+                        offset: Offset(0, 5 * (1 - shown.value)),
+                        child: child),
+                    child: child,
+                  ),
+                ),
+                child: _feedback(context, h),
+              ),
             ),
           ),
           Expanded(
@@ -344,21 +363,24 @@ class TableScreen extends StatelessWidget {
   }
 
   Widget _feedback(BuildContext context, HoldemHand? h) {
-    if (h == null) return const SizedBox();
+    const nothing = SizedBox(key: ValueKey('nothing'));
+    if (h == null) return nothing;
     if (game.grading && (h.finished || game.gradeLive)) {
       return const Text('Grading',
-          style: TextStyle(color: mist));
+          key: ValueKey('grading'), style: TextStyle(color: mist));
     }
-    if (game.decisions.isEmpty) return const SizedBox();
+    if (game.decisions.isEmpty) return nothing;
     if (h.finished) {
       return _HandGrades(
+        key: ObjectKey(h),
         decisions: game.decisions,
         onOpen: (i) => openReview(context, game, decision: i),
       );
     }
-    if (!game.gradeLive) return const SizedBox();
+    if (!game.gradeLive) return nothing;
     final d = game.decisions.last;
     return Column(
+      key: ObjectKey(d),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -567,7 +589,7 @@ class _PotSlide extends StatelessWidget {
 
 /// Every decision of the finished hand, each opening its full review.
 class _HandGrades extends StatelessWidget {
-  const _HandGrades({required this.decisions, required this.onOpen});
+  const _HandGrades({super.key, required this.decisions, required this.onOpen});
 
   final List<Decision> decisions;
   final ValueChanged<int> onOpen;
