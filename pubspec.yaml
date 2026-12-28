@@ -2,7 +2,7 @@ name: rekrab
 description: "Offline 6-max no-limit hold'em cash game trainer."
 publish_to: 'none'
 
-version: 1.0.15+16
+version: 1.0.16+17
 
 environment:
   sdk: ^3.6.1
