@@ -451,7 +451,11 @@ class TableScreen extends StatelessWidget {
       );
     } else {
       final seat = h!.toAct;
-      child = Thinking(seat == null ? null : playerNames[seat]);
+      child = Padding(
+        // The bottom evens out the taller space above, for the middle of the bar.
+        padding: const EdgeInsets.only(right: 36, bottom: 20),
+        child: Thinking(seat == null ? null : playerNames[seat]),
+      );
     }
     return Align(alignment: Alignment.centerRight, child: child);
   }
