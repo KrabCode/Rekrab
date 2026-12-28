@@ -84,6 +84,31 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Stations put you on any two cards, except against bets of 60% pot or more on
   the turn and river, or about pot on the flop.
 
+- The Reg (`reg.dart`) is there to teach theory, so it never adjusts to the
+  player. It plays the coach's charts, then value bets, bluffs and defends at
+  balanced rates. New players start against five of them.
+- `tool/exploit.dart` learns the best answers to a type and scores them on other
+  deals, after the flop only. At effort .3 it wins 14 bb/100 from the Reg, 36
+  from TAG, 58 from LAG, 69 from Nit and 578 from Station. Compare versions with
+  the same seed and seconds, since more hands teach it more.
+- Betting strong hands 65% of the time instead of 85% took the Reg from 21 to 14.
+  Bigger turn and river bets, defending less before the river and bluffing fewer
+  medium hands did not help.
+- `thinker.dart` plays options out like the coach. It wins by exploiting, not by
+  theory, so only `tool/tournament.dart` uses it.
+
+## Stats
+
+- The quadrant borders, 30% of hands played and 62% raises among raises and
+  calls, put each bot in its own corner. Nit and TAG are close, 60% and 64%.
+- `leakOf` in `lib/game/stats.dart` reads the English labels of a decision.
+
+## Languages
+
+- `lib/l10n.dart` has Czech and Ukrainian: colloquial, with poker terms in
+  English. Coach notes and hand logs are saved in English and translated when
+  shown, so keep translations of old wording for saved hands.
+
 ## Gotchas
 
 - `WidgetsFlutterBinding.ensureInitialized()` must run before the sounds load,
