@@ -15,7 +15,7 @@ import 'package:rekrab/game/window.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/crab_button.dart';
 import 'package:rekrab/ui/mini_table.dart';
-import 'package:rekrab/ui/playing_card.dart';
+import 'package:rekrab/ui/reveal_card.dart';
 import 'package:rekrab/ui/winnings_chart.dart';
 
 /// Set REKRAB_SHOTS to a folder to also save a picture of every screen.
@@ -179,7 +179,7 @@ void main() {
       if (board.isEmpty) return;
       final at = tester
           .getTopLeft(find.byWidgetPredicate((w) =>
-              w is PlayingCard && w.width == 62 && w.card == board.first))
+              w is RevealCard && w.width == 62 && w.card == board.first))
           .dx;
       expect(at, flopAt ??= at);
     }

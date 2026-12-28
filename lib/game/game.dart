@@ -69,6 +69,9 @@ class Game extends ChangeNotifier {
   ];
   bool gradeLive = true;
   bool autoDeal = false;
+
+  /// Rushes through every hand the hero folds before the flop.
+  bool skipFolded = false;
   double volume = .5;
   double zoom = 1;
   bool alwaysOnTop = false;
@@ -102,8 +105,9 @@ class Game extends ChangeNotifier {
   bool rekrabQueued = false;
   bool rebuyQueued = false;
 
-  /// Folds as soon as the turn reaches the hero.
-  bool foldQueued = false;
+  /// Done as soon as the turn reaches the hero. Anything but a fold is dropped
+  /// when someone bets or raises first.
+  PlayerAction? queued;
   List<int> _botStacks = [];
   int _button = 0;
   bool _skipping = false;
@@ -122,17 +126,9 @@ class Game extends ChangeNotifier {
   bool get heroToAct => hand?.toAct == hero;
   bool get heroFolded => hand?.seats[hero].folded ?? false;
 
-  /// Before the flop, once there is something to call. That stays true until
-  /// the hero acts, so a queued fold never gives up a free check.
-  bool get canQueueFold {
-    final h = hand;
-    return h != null &&
-        h.street == Street.preflop &&
-        h.toAct != null &&
-        !heroToAct &&
-        !heroFolded &&
-        h.toCall(hero) > 0;
-  }
+  /// Waiting for a turn that will come, so an action can be chosen early.
+  bool get canQueue =>
+      hand?.toAct != null && !heroToAct && hand!.needsAction(hero);
 
   int get heroStack => handRunning ? hand!.seats[hero].stack : tableStack;
 
@@ -201,6 +197,11 @@ class Game extends ChangeNotifier {
   void saveVolume() {
     _changed();
     if (volume > 0) onWin?.call();
+  }
+
+  void setSkipFolded(bool value) {
+    skipFolded = value;
+    _changed();
   }
 
   void setAutoDeal(bool value) {
@@ -294,7 +295,7 @@ class Game extends ChangeNotifier {
     _button = (_button + 1) % 6;
     _handNumber++;
     _skipping = false;
-    foldQueued = false;
+    queued = null;
     decisions = [];
     hand = HoldemHand(
       stacks: [
@@ -310,22 +311,31 @@ class Game extends ChangeNotifier {
     unawaited(_play(run));
   }
 
-  /// Folds now, or once it is the hero's turn.
-  void fold() {
+  /// Acts now, or once it is the hero's turn. Choosing the same again undoes it.
+  void choose(PlayerAction action) {
+    if (action.move == Move.fold && hand?.toCall(hero) == 0) return;
     if (heroToAct) {
-      if (hand!.toCall(hero) > 0) act(const PlayerAction.fold());
-    } else if (canQueueFold) {
-      foldQueued = !foldQueued;
+      act(action);
+    } else if (canQueue) {
+      queued = queued?.move == action.move ? null : action;
       notifyListeners();
     }
   }
 
+  void unqueue() {
+    if (queued == null) return;
+    queued = null;
+    notifyListeners();
+  }
+
   void act(PlayerAction action) {
     if (!heroToAct) return;
+    queued = null;
     final view = TableView.of(hand!, hero);
     _grading = _grade(_grading, view, action, decisions);
     hand!.act(action);
     _announce();
+    if (_autoSkipped) _skipping = true;
     notifyListeners();
     unawaited(_play(_run));
   }
@@ -342,6 +352,13 @@ class Game extends ChangeNotifier {
     recorded ? _changed() : notifyListeners();
   }
 
+  bool get _autoSkipped =>
+      skipFolded &&
+      hand!.events.any((e) =>
+          e.seat == hero &&
+          e.kind == EventKind.fold &&
+          e.street == Street.preflop);
+
   /// Rushes through the rest of a hand the hero is no longer in.
   void skipToEnd() {
     if (!heroFolded || !handRunning) return;
@@ -353,7 +370,12 @@ class Game extends ChangeNotifier {
     final h = hand!;
     while (!h.finished) {
       if (h.toAct == hero) {
-        if (foldQueued) act(const PlayerAction.fold());
+        final action = queued;
+        queued = null;
+        if (action != null &&
+            (action.move != Move.raise || h.canRaise(hero))) {
+          act(action);
+        }
         return;
       }
       await _pause(h.toAct == null
@@ -364,7 +386,9 @@ class Game extends ChangeNotifier {
       if (seat == null) {
         h.advance();
       } else {
+        final price = h.currentBet;
         h.act(decide(TableView.of(h, seat), types[seat]!, _random));
+        if (h.currentBet != price && queued?.move != Move.fold) queued = null;
         _announce();
       }
       notifyListeners();
@@ -381,7 +405,7 @@ class Game extends ChangeNotifier {
   }
 
   Future<void> _pause(int ms) {
-    final factor = _skipping ? 0 : (heroFolded || foldQueued ? .35 : 1);
+    final factor = _skipping ? 0 : (heroFolded || queued?.move == Move.fold ? .35 : 1);
     return Future.delayed(
         Duration(milliseconds: (ms * factor * _tempo).round()));
   }
@@ -394,7 +418,8 @@ class Game extends ChangeNotifier {
     if (run != _run) return;
     if (decisions.any((d) => d.grade.index >= Grade.mistake.index)) return;
     final look = Duration(milliseconds: heroFolded ? 1500 : 2500);
-    await Future<void>.delayed((winHold + winSlide + look) * _tempo);
+    await Future<void>.delayed(
+        (_autoSkipped ? winHold : winHold + winSlide + look) * _tempo);
     if (run == _run && autoDeal && (hand?.finished ?? false)) deal();
   }
 
@@ -491,6 +516,7 @@ class Game extends ChangeNotifier {
         'levels': [for (final l in types.skip(1)) l!.name],
         'gradeLive': gradeLive,
         'autoDeal': autoDeal,
+        'skipFolded': skipFolded,
         'volume': volume,
         'zoom': zoom,
         'alwaysOnTop': alwaysOnTop,
@@ -515,6 +541,7 @@ class Game extends ChangeNotifier {
     ];
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;
+    skipFolded = j['skipFolded'] as bool? ?? false;
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     zoom = (j['zoom'] as num? ?? 1).toDouble();
     alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;

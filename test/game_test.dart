@@ -88,6 +88,28 @@ void main() {
     expect(game.rekrabs, [1]);
   });
 
+  test('hands folded before the flop can be skipped', () async {
+    final path = '${dir.path}/save.json';
+    expect(Game().skipFolded, isFalse);
+    final game = Game(save: SaveFile(path), random: Random(1), grader: quickGrader)
+      ..setSkipFolded(true)
+      ..setSpeed(50)
+      ..sitDown();
+    expect(Game(save: SaveFile(path)).skipFolded, isTrue);
+    while (!game.heroToAct) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(game.hand!.toCall(hero), greaterThan(0));
+    // Slow enough that only skipping can finish the hand in time.
+    game
+      ..setSpeed(.01)
+      ..choose(const PlayerAction.fold());
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(game.heroFolded, isTrue);
+    expect(game.handRunning, isFalse);
+    game.leave();
+  });
+
   test('sounds follow actions, exist, and can be muted', () async {
     for (final muted in [false, true]) {
       final heard = <HandEvent>[];

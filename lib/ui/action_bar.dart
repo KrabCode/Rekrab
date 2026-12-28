@@ -11,9 +11,11 @@ import 'theme.dart';
 const _openSizes = <num>[2.5, 3, 4, 5];
 
 class ActionButton extends StatelessWidget {
-  const ActionButton(this.label, {super.key, required this.onPressed});
+  const ActionButton(this.label,
+      {super.key, required this.onPressed, this.chosen = false});
 
   final String label;
+  final bool chosen;
   final VoidCallback onPressed;
 
   @override
@@ -25,7 +27,7 @@ class ActionButton extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: raised,
               foregroundColor: foam,
-              side: const BorderSide(color: line),
+              side: BorderSide(color: chosen ? foam : line),
               padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
@@ -44,6 +46,9 @@ class ActionBar extends StatefulWidget {
     required this.onAction,
     required this.openSize,
     required this.onOpenSize,
+    this.waiting = false,
+    this.queued,
+    this.onCancel,
   });
 
   final HoldemHand hand;
@@ -52,6 +57,11 @@ class ActionBar extends StatefulWidget {
   /// The raise to start from when first in, in big blinds.
   final double openSize;
   final ValueChanged<double> onOpenSize;
+
+  /// Someone else is still to act. Actions are queued until it is our turn.
+  final bool waiting;
+  final PlayerAction? queued;
+  final VoidCallback? onCancel;
 
   @override
   State<ActionBar> createState() => _ActionBarState();
@@ -64,17 +74,21 @@ class _ActionBarState extends State<ActionBar> {
   late final int _toCall = _hand.toCall(hero);
   late final bool _unraised =
       _hand.street == Street.preflop && _hand.currentBet == _hand.bigBlind;
-  late final bool _firstIn =
+
+  /// Null until a size is picked. The start size, limpers and the pot can
+  /// change while waiting.
+  int? _picked;
+
+  bool get _firstIn =>
       _unraised && !_hand.events.any((e) => e.kind == EventKind.call);
-  late int _to = _firstIn
+  int get _to => _picked ?? _startSize;
+  int get _startSize => _firstIn
       ? (_hand.bigBlind * widget.openSize).round().clamp(_low, _high)
       : _presets.length > 1
           ? _presets[1].$2
           : _low;
 
-  late final List<(String, int)> _presets = _buildPresets();
-
-  List<(String, int)> _buildPresets() {
+  List<(String, int)> get _presets {
     final bb = _hand.bigBlind;
     int pot(double f) =>
         _hand.currentBet + ((_hand.pot + _toCall) * f).round();
@@ -96,7 +110,11 @@ class _ActionBarState extends State<ActionBar> {
     ];
   }
 
-  void _set(int to) => setState(() => _to = to.clamp(_low, _high));
+  /// A queued raise was for the old size, so it is dropped.
+  void _set(int to) {
+    setState(() => _picked = to.clamp(_low, _high));
+    if (widget.queued?.move == Move.raise) widget.onCancel?.call();
+  }
 
   /// One big blind per notch, up for more.
   void _onScroll(PointerSignalEvent event) {
@@ -106,6 +124,7 @@ class _ActionBarState extends State<ActionBar> {
   }
 
   void _act(PlayerAction action) {
+    if (action.move == Move.raise) _picked = action.to;
     if (action.move == Move.raise && _firstIn && action.to < _high) {
       // Chips are rounded, so a button's own size is more exact.
       final bb = _hand.bigBlind;
@@ -119,49 +138,76 @@ class _ActionBarState extends State<ActionBar> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  /// The table has the focus, and only the bar knows the size.
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.keyR ||
+        !(ModalRoute.of(context)?.isCurrent ?? true) ||
+        !_hand.canRaise(hero)) {
+      return false;
+    }
+    _act(PlayerAction.raise(_to));
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final canRaise = _hand.canRaise(hero);
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyR): () {
-          if (canRaise) _act(PlayerAction.raise(_to));
-        },
-      },
-      child: Focus(
-        autofocus: true,
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerSignal: canRaise ? _onScroll : null,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerSignal: canRaise ? _onScroll : null,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (canRaise) _dim(_sizing(), widget.waiting),
+          const SizedBox(height: 8),
+          Row(
             children: [
-              if (canRaise) _sizing(),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (_toCall > 0)
-                    _button('Fold (F)', const PlayerAction.fold()),
-                  _button(_toCall == 0 ? 'Check (C)' : 'Call $_toCall (C)',
-                      const PlayerAction.call()),
-                  if (canRaise)
-                    _button(
-                        _to == _high
-                            ? 'All in $_to (R)'
-                            : _hand.currentBet == 0
-                                ? 'Bet $_to (R)'
-                                : 'Raise to $_to (R)',
-                        PlayerAction.raise(_to)),
-                ],
-              ),
+              if (_toCall > 0) _button('Fold', 'F', const PlayerAction.fold()),
+              _button(_toCall == 0 ? 'Check' : 'Call $_toCall', 'C',
+                  const PlayerAction.call()),
+              if (canRaise)
+                _button(
+                    _to == _high
+                        ? 'All in $_to'
+                        : _hand.currentBet == 0
+                            ? 'Bet $_to'
+                            : 'Raise to $_to',
+                    'R',
+                    PlayerAction.raise(_to)),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _button(String label, PlayerAction action) =>
-      Expanded(child: ActionButton(label, onPressed: () => _act(action)));
+  Widget _dim(Widget child, bool dim) => AnimatedOpacity(
+        opacity: dim ? .6 : 1,
+        duration: const Duration(milliseconds: 150),
+        child: child,
+      );
+
+  Widget _button(String label, String key, PlayerAction action) {
+    final chosen = widget.queued?.move == action.move;
+    return Expanded(
+      child: _dim(
+          ActionButton('$label (${chosen ? 'undo' : key})',
+              chosen: chosen, onPressed: () => _act(action)),
+          widget.waiting && !chosen),
+    );
+  }
 
   /// The amount rides above the thumb.
   Widget _slider(int range) {

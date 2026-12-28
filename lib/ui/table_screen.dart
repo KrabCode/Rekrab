@@ -12,7 +12,9 @@ import 'action_bar.dart';
 import 'canvas.dart';
 import 'chips.dart';
 import 'crab_button.dart';
+import 'grade_glow.dart';
 import 'playing_card.dart';
+import 'reveal_card.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
 import 'tag_chip.dart';
@@ -38,6 +40,9 @@ const _betSpots = [
   Offset(904, 350),
 ];
 
+const _table = Rect.fromLTWH(180, 104, 920, 392);
+const _panel = Rect.fromLTWH(0, 552, 1280, 168);
+
 class TableScreen extends StatelessWidget {
   const TableScreen({super.key, required this.game, this.updater});
 
@@ -55,15 +60,17 @@ class TableScreen extends StatelessWidget {
             bindings: {
               const SingleActivator(LogicalKeyboardKey.space): _next,
               const SingleActivator(LogicalKeyboardKey.keyF,
-                  includeRepeats: false): game.fold,
-              const SingleActivator(LogicalKeyboardKey.keyC): () =>
-                  game.act(const PlayerAction.call()),
+                  includeRepeats: false): () =>
+                  game.choose(const PlayerAction.fold()),
+              const SingleActivator(LogicalKeyboardKey.keyC,
+                  includeRepeats: false): () =>
+                  game.choose(const PlayerAction.call()),
             },
             child: Focus(
               autofocus: true,
               child: ListenableBuilder(
                 listenable: game,
-                builder: (context, _) => ScaledCanvas(child: _table(context)),
+                builder: (context, _) => ScaledCanvas(child: _canvas(context)),
               ),
             ),
           ),
@@ -97,15 +104,22 @@ class TableScreen extends StatelessWidget {
     game.leave();
   }
 
-  Widget _table(BuildContext context) {
+  /// What the light is about: each decision as it is graded, or the worst one
+  /// once the hand is over.
+  Decision? get _lit {
+    if (game.decisions.isEmpty) return null;
+    if (game.gradeLive) return game.decisions.last;
+    if (game.handRunning || game.grading) return null;
+    return game.decisions
+        .reduce((a, b) => b.grade.index > a.grade.index ? b : a);
+  }
+
+  Widget _canvas(BuildContext context) {
     final h = game.hand;
     return Stack(
       children: [
-        Positioned(
-          left: 180,
-          top: 104,
-          width: 920,
-          height: 392,
+        Positioned.fromRect(
+          rect: _table,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: felt,
@@ -113,6 +127,17 @@ class TableScreen extends StatelessWidget {
               border: Border.all(color: line, width: 2),
             ),
           ),
+        ),
+        Positioned.fromRect(
+            rect: _panel, child: const ColoredBox(color: panel)),
+        Positioned.fill(
+          child: GradeGlow(_lit,
+              held: game.gradeLive &&
+                  game.handRunning &&
+                  !game.grading &&
+                  game.decisions.isNotEmpty,
+              table: _table,
+              panel: _panel),
         ),
         Positioned(top: 0, left: 0, right: 0, height: 56, child: _top(context)),
         if (h != null) ...[
@@ -130,29 +155,28 @@ class TableScreen extends StatelessWidget {
             ),
           ),
           Positioned(
+            key: ValueKey((h, 'board')),
             // Where a full board is centred, so dealt cards never move.
             left: 465,
             top: 244,
             child: Row(
               children: [
-                for (final card in h.board)
+                for (final (i, card) in h.board.indexed)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: PlayingCard(card, width: 62),
+                    child: RevealCard(card,
+                        width: 62, order: i < 3 ? i : 0, speed: game.speed),
                   ),
               ],
             ),
           ),
           for (var i = 0; i < 6; i++) ..._seat(h, i),
         ],
-        Positioned(
+        Positioned.fromRect(
           // Cards and chips come and go before it, and it has animations to keep.
           key: const ValueKey('bottom'),
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 168,
-          child: ColoredBox(color: panel, child: _bottom(context, h)),
+          rect: _panel,
+          child: _bottom(context, h),
         ),
         if (h != null) ..._hero(h),
         if (preflopRaiser(h?.events ?? const []) case final seat?)
@@ -394,16 +418,20 @@ class TableScreen extends StatelessWidget {
       key: ObjectKey(d),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          d.grade == Grade.good
-              ? 'Good: ${d.chosen}'
-              : '${gradeName(d.grade)}: ${d.chosen}. Better: ${d.best}',
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(
+                text: gradeName(d.grade),
+                style: TextStyle(fontSize: 24, color: gradeColor(d.grade))),
+            TextSpan(
+                text: d.grade == Grade.good
+                    ? '   ${d.chosen}'
+                    : '   ${d.chosen}. Better: ${d.best}'),
+          ]),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: gradeColor(d.grade)),
+          style: const TextStyle(
+              fontSize: 16, height: 1.2, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
         Expanded(
@@ -417,16 +445,6 @@ class TableScreen extends StatelessWidget {
   }
 
   Widget _controls(HoldemHand? h) {
-    if (h != null && h.toAct == hero) {
-      return ActionBar(
-        // A fresh bar per decision resets the raise slider.
-        key: ValueKey((h, h.events.length)),
-        hand: h,
-        onAction: game.act,
-        openSize: game.openSize,
-        onOpenSize: game.setOpenSize,
-      );
-    }
     final Widget child;
     if (!game.handRunning) {
       child = game.tableStack == 0
@@ -448,27 +466,36 @@ class TableScreen extends StatelessWidget {
       );
     } else {
       final seat = h!.toAct;
+      final choosing = game.heroToAct || game.canQueue;
       return Stack(
+        clipBehavior: Clip.none,
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              // The bottom evens out the taller space above, for the middle of the bar.
-              padding: const EdgeInsets.only(right: 36, bottom: 20),
-              child: Thinking(seat == null ? null : playerNames[seat]),
+          if (choosing)
+            ActionBar(
+              // A fresh bar per price resets the raise slider. Calls and folds
+              // while waiting leave it alone.
+              key: ValueKey((h, h.street, h.currentBet)),
+              hand: h,
+              onAction: game.choose,
+              openSize: game.openSize,
+              onOpenSize: game.setOpenSize,
+              waiting: !game.heroToAct,
+              queued: game.queued,
+              onCancel: game.unqueue,
+            ),
+          // Above the options, or in the middle of the bar without them.
+          Positioned(
+            key: ValueKey(('thinking', choosing)),
+            right: choosing ? 4 : 36,
+            top: choosing ? -24 : 0,
+            bottom: choosing ? null : 20,
+            child: Align(
+              alignment: Alignment.centerRight,
+              heightFactor: choosing ? 1 : null,
+              child: Thinking(
+                  seat == null || seat == hero ? null : playerNames[seat]),
             ),
           ),
-          if (game.canQueueFold)
-            Align(
-              // Where the action bar has its fold button.
-              alignment: Alignment.bottomLeft,
-              child: FractionallySizedBox(
-                widthFactor: 1 / 3,
-                child: ActionButton(
-                    game.foldQueued ? 'Folding (undo)' : 'Fold (F)',
-                    onPressed: game.fold),
-              ),
-            ),
         ],
       );
     }

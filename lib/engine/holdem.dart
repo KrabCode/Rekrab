@@ -264,7 +264,8 @@ class HoldemHand {
   bool _othersCanAct(int seat) =>
       liveSeats.any((i) => i != seat && seats[i].stack > 0);
 
-  bool _needsAction(int seat) {
+  /// Whether the turn still comes to this seat, even if nobody else bets.
+  bool needsAction(int seat) {
     final s = seats[seat];
     if (s.folded || s.stack == 0) return false;
     return s.streetBet < currentBet ||
@@ -275,7 +276,7 @@ class HoldemHand {
     toAct = null;
     for (var i = 1; i <= count; i++) {
       final seat = (from + i) % count;
-      if (_needsAction(seat)) {
+      if (needsAction(seat)) {
         toAct = seat;
         return;
       }
