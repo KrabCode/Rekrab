@@ -80,7 +80,7 @@ class HoldemHand {
       seats[(button + 1 + i) % count].hole = [
         _deck[_dealt++],
         _deck[_dealt++],
-      ];
+      ]..sort((a, b) => b - a); // higher card first
     }
     _post((button + 1) % count, smallBlind);
     _post((button + 2) % count, bigBlind);

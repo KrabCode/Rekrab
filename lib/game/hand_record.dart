@@ -52,7 +52,8 @@ class HandRecord {
         date: DateTime.parse(j['date'] as String),
         stakes: j['stakes'] as String,
         position: j['position'] as String,
-        hole: (j['hole'] as List).cast<int>(),
+        hole: (j['hole'] as List).cast<int>().toList()
+          ..sort((a, b) => b - a),
         board: (j['board'] as List).cast<int>(),
         net: j['net'] as int,
         log: (j['log'] as List).cast<String>(),

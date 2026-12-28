@@ -79,6 +79,15 @@ void main() {
     expect(s('As 3d Ah Kc Qs Jd 2h'), s('Ac 4d Ah Kc Qs Jd 2h'));
   });
 
+  test('hole cards are held higher card first', () {
+    final h = deal(List.filled(6, 1000),
+        deck: rig(['2d 7s', 'Kc Ad', '3c 8d', 'As Ah', 'Td 9d', '4c 9h'],
+            'Jh Tc 5s 6d 2h'));
+    expect(cardsText(h.seats[0].hole), '7♠ 2♦');
+    expect(cardsText(h.seats[1].hole), 'A♦ K♣');
+    expect(cardsText(h.seats[4].hole), 'T♦ 9♦');
+  });
+
   test('big blind gets the option', () {
     final h = deal(List.filled(6, 1000));
     expect(h.toAct, 3);
