@@ -35,9 +35,15 @@ class ActionSounds {
 
   double volume = 1;
 
+  /// One at a time. Loading together leaves some players silent, because two
+  /// of them unpack the same file at once.
   void load() {
+    Future<void> last = Future.value();
     for (final clip in _clips) {
-      _players[clip] = [for (var i = 0; i < 2; i++) _open(clip, i)];
+      final first = last.then((_) => _open(clip, 0));
+      final second = first.then((_) => _open(clip, 1));
+      _players[clip] = [first, second];
+      last = second;
     }
   }
 

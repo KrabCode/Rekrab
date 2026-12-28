@@ -74,7 +74,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - `WidgetsFlutterBinding.ensureInitialized()` must run before the sounds load,
   or everything is silent without an error.
-- Keep sound clips loaded. Reopening them for each action crackles.
+- Keep sound clips loaded. Reopening them for each action crackles. Load them one
+  at a time, or some players stay silent without an error.
 - `tool/hand_values.dart` deals until the raiser fits the chart. A chart that no
   player type fits would never end.
 - Fullscreen, window placement and always on top live in `windows/runner`.
