@@ -229,4 +229,52 @@ void main() {
     await tester.tap(find.text('+4'));
     expect(opened, history[2]);
   });
+
+  testWidgets('the result sits in the middle of its brick', (tester) async {
+    final font = File(r'C:\Windows\Fonts\bahnschrift.ttf').readAsBytesSync();
+    await tester.runAsync(() => (FontLoader('Bahnschrift')
+          ..addFont(Future.value(ByteData.sublistView(font))))
+        .load());
+    for (final net in [18, -5, 0, -1234]) {
+      final hand = HandRecord(
+        number: 1,
+        date: DateTime(2026),
+        stakes: '2/5',
+        position: 'BB',
+        hole: const [1, 0],
+        board: const [],
+        net: net,
+        log: const [],
+        decisions: const [],
+      );
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(),
+          home: Center(
+              child: RepaintBoundary(
+                  key: const ValueKey('shot'),
+                  child: Material(
+                      child: HandBricks([hand],
+                          playing: false, onOpen: (_) {}))))));
+      await tester.pumpAndSettle();
+      const scale = 8;
+      final view = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('shot')));
+      final (ink, size) = (await tester.runAsync(() async {
+        final image = await view.toImage(pixelRatio: scale.toDouble());
+        final data = (await image.toByteData())!;
+        var box = Rect.zero;
+        for (var y = 0; y < image.height; y++) {
+          for (var x = 0; x < image.width; x++) {
+            // The text is by far the brightest thing there.
+            if (data.getUint8((y * image.width + x) * 4) < 150) continue;
+            final dot = Rect.fromLTWH(x / scale, y / scale, 1 / scale, 1 / scale);
+            box = box.isEmpty ? dot : box.expandToInclude(dot);
+          }
+        }
+        return (box, view.size);
+      }))!;
+      final off = ink.center - size.center(Offset.zero);
+      expect(off.distance, lessThan(.6), reason: '$net is off by $off');
+    }
+  });
 }

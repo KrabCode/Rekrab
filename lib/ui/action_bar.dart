@@ -12,11 +12,11 @@ const _openSizes = <num>[2.5, 3, 4, 5];
 
 class ActionButton extends StatelessWidget {
   const ActionButton(this.label,
-      {super.key, required this.onPressed, this.chosen = false});
+      {super.key, this.onPressed, this.chosen = false});
 
   final String label;
   final bool chosen;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -27,6 +27,8 @@ class ActionButton extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: raised,
               foregroundColor: foam,
+              disabledBackgroundColor: raised,
+              disabledForegroundColor: foam,
               side: BorderSide(color: chosen ? foam : line),
               padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
@@ -46,6 +48,7 @@ class ActionBar extends StatefulWidget {
     required this.onAction,
     required this.openSize,
     required this.onOpenSize,
+    this.enabled = true,
     this.waiting = false,
     this.queued,
     this.onCancel,
@@ -58,6 +61,9 @@ class ActionBar extends StatefulWidget {
   final double openSize;
   final ValueChanged<double> onOpenSize;
 
+  /// Otherwise the last options stay up, faded, until there is a new choice.
+  final bool enabled;
+
   /// Someone else is still to act. Actions are queued until it is our turn.
   final bool waiting;
   final PlayerAction? queued;
@@ -67,35 +73,25 @@ class ActionBar extends StatefulWidget {
   State<ActionBar> createState() => _ActionBarState();
 }
 
-class _ActionBarState extends State<ActionBar> {
-  late final HoldemHand _hand = widget.hand;
-  late final int _low = _hand.minRaiseTo(hero);
-  late final int _high = _hand.maxRaiseTo(hero);
-  late final int _toCall = _hand.toCall(hero);
-  late final bool _unraised =
-      _hand.street == Street.preflop && _hand.currentBet == _hand.bigBlind;
-
-  /// Null until a size is picked. The start size, limpers and the pot can
-  /// change while waiting.
-  int? _picked;
-
-  bool get _firstIn =>
-      _unraised && !_hand.events.any((e) => e.kind == EventKind.call);
-  int get _to => _picked ?? _startSize;
-  int get _startSize => _firstIn
-      ? (_hand.bigBlind * widget.openSize).round().clamp(_low, _high)
-      : _presets.length > 1
-          ? _presets[1].$2
-          : _low;
-
-  List<(String, int)> get _presets {
-    final bb = _hand.bigBlind;
+/// What the hero can do right now.
+class _Options {
+  _Options(HoldemHand hand, double openSize)
+      : spot = (hand, hand.street, hand.currentBet),
+        low = hand.minRaiseTo(hero),
+        high = hand.maxRaiseTo(hero),
+        toCall = hand.toCall(hero),
+        canRaise = hand.canRaise(hero),
+        bigBlind = hand.bigBlind,
+        opening = hand.currentBet == 0 {
+    final unraised = hand.street == Street.preflop &&
+        hand.currentBet == hand.bigBlind;
+    firstIn = unraised && !hand.events.any((e) => e.kind == EventKind.call);
     int pot(double f) =>
-        _hand.currentBet + ((_hand.pot + _toCall) * f).round();
-    final options = _unraised
+        hand.currentBet + ((hand.pot + toCall) * f).round();
+    presets = unraised
         ? [
             for (final size in _openSizes)
-              ('$size BB', (bb * size).round()),
+              ('$size BB', (bigBlind * size).round()),
           ]
         : [
             ('⅓ pot', pot(1 / 3)),
@@ -103,16 +99,50 @@ class _ActionBarState extends State<ActionBar> {
             ('¾ pot', pot(.75)),
             ('Pot', pot(1)),
           ];
-    return [
-      for (final (label, to) in options)
-        if (to >= _low && to < _high) (label, to),
-      ('All in', _high),
-    ];
+    final legal = presets.where((p) => fits(p.$2)).toList();
+    start = firstIn
+        ? (bigBlind * openSize).round().clamp(low, high)
+        : legal.length > 1
+            ? legal[1].$2
+            : legal.isEmpty
+                ? low
+                : high;
+  }
+
+  bool fits(int to) => to >= low && to < high;
+
+  /// A picked size lasts until this changes. Calls and folds leave it alone.
+  final (HoldemHand, Street, int) spot;
+  final int low;
+  final int high;
+  final int toCall;
+  final bool canRaise;
+  final int bigBlind;
+  final bool opening;
+  late final bool firstIn;
+  late final List<(String, int)> presets;
+
+  /// The size to begin with.
+  late final int start;
+}
+
+class _ActionBarState extends State<ActionBar> {
+  late _Options _now = _Options(widget.hand, widget.openSize);
+  int? _picked;
+  int get _to => _picked ?? _now.start;
+
+  @override
+  void didUpdateWidget(ActionBar old) {
+    super.didUpdateWidget(old);
+    if (!widget.enabled) return;
+    final spot = _now.spot;
+    _now = _Options(widget.hand, widget.openSize);
+    if (_now.spot != spot) _picked = null;
   }
 
   /// A queued raise was for the old size, so it is dropped.
   void _set(int to) {
-    setState(() => _picked = to.clamp(_low, _high));
+    setState(() => _picked = to.clamp(_now.low, _now.high));
     if (widget.queued?.move == Move.raise) widget.onCancel?.call();
   }
 
@@ -120,14 +150,14 @@ class _ActionBarState extends State<ActionBar> {
   void _onScroll(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
     GestureBinding.instance.pointerSignalResolver.register(event,
-        (_) => _set(_to - event.scrollDelta.dy.sign.toInt() * _hand.bigBlind));
+        (_) => _set(_to - event.scrollDelta.dy.sign.toInt() * _now.bigBlind));
   }
 
   void _act(PlayerAction action) {
     if (action.move == Move.raise) _picked = action.to;
-    if (action.move == Move.raise && _firstIn && action.to < _high) {
+    if (action.move == Move.raise && _now.firstIn && action.to < _now.high) {
       // Chips are rounded, so a button's own size is more exact.
-      final bb = _hand.bigBlind;
+      final bb = _now.bigBlind;
       widget.onOpenSize(_openSizes
               .where((size) => (bb * size).round() == action.to)
               .firstOrNull
@@ -154,7 +184,8 @@ class _ActionBarState extends State<ActionBar> {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.keyR ||
         !(ModalRoute.of(context)?.isCurrent ?? true) ||
-        !_hand.canRaise(hero)) {
+        !widget.enabled ||
+        !_now.canRaise) {
       return false;
     }
     _act(PlayerAction.raise(_to));
@@ -163,56 +194,70 @@ class _ActionBarState extends State<ActionBar> {
 
   @override
   Widget build(BuildContext context) {
-    final canRaise = _hand.canRaise(hero);
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerSignal: canRaise ? _onScroll : null,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (canRaise) _dim(_sizing(), widget.waiting),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (_toCall > 0) _button('Fold', 'F', const PlayerAction.fold()),
-              _button(_toCall == 0 ? 'Check' : 'Call $_toCall', 'C',
-                  const PlayerAction.call()),
-              if (canRaise)
+    final toCall = _now.toCall;
+    return IgnorePointer(
+      ignoring: !widget.enabled,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerSignal: _now.canRaise ? _onScroll : null,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            _dim(
+                IgnorePointer(ignoring: !_now.canRaise, child: _sizing()),
+                usable: _now.canRaise),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _button('Fold', 'F', const PlayerAction.fold(),
+                    usable: toCall > 0),
+                _button(toCall == 0 ? 'Check' : 'Call $toCall', 'C',
+                    const PlayerAction.call()),
                 _button(
-                    _to == _high
+                    _to == _now.high
                         ? 'All in $_to'
-                        : _hand.currentBet == 0
+                        : _now.opening
                             ? 'Bet $_to'
                             : 'Raise to $_to',
                     'R',
-                    PlayerAction.raise(_to)),
-            ],
-          ),
-        ],
+                    PlayerAction.raise(_to),
+                    usable: _now.canRaise),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _dim(Widget child, bool dim) => AnimatedOpacity(
-        opacity: dim ? .6 : 1,
-        duration: const Duration(milliseconds: 150),
+  /// Everything keeps its place, and only fades when it cannot be used.
+  Widget _dim(Widget child, {bool usable = true, bool chosen = false}) =>
+      AnimatedOpacity(
+        opacity: !widget.enabled || !usable
+            ? .3
+            : widget.waiting && !chosen
+                ? .6
+                : 1,
+        duration: const Duration(milliseconds: 250),
         child: child,
       );
 
-  Widget _button(String label, String key, PlayerAction action) {
-    final chosen = widget.queued?.move == action.move;
+  Widget _button(String label, String key, PlayerAction action,
+      {bool usable = true}) {
+    final chosen = widget.enabled && widget.queued?.move == action.move;
     return Expanded(
       child: _dim(
           ActionButton('$label (${chosen ? 'undo' : key})',
-              chosen: chosen, onPressed: () => _act(action)),
-          widget.waiting && !chosen),
+              chosen: chosen, onPressed: usable ? () => _act(action) : null),
+          usable: usable,
+          chosen: chosen),
     );
   }
 
   /// The amount rides above the thumb.
   Widget _slider(int range) {
     // Squared, so small raises get most of the slider's travel.
-    final value = sqrt((_to - _low) / range).clamp(0.0, 1.0);
+    final value = sqrt((_to - _now.low) / range).clamp(0.0, 1.0);
     const inset = 24.0, width = 80.0;
     return LayoutBuilder(
       builder: (_, box) => Stack(
@@ -220,7 +265,7 @@ class _ActionBarState extends State<ActionBar> {
         children: [
           Slider(
             value: value,
-            onChanged: (v) => _set(_low + (v * v * range).round()),
+            onChanged: (v) => _set(_now.low + (v * v * range).round()),
           ),
           Positioned(
             top: -8,
@@ -240,21 +285,36 @@ class _ActionBarState extends State<ActionBar> {
     );
   }
 
+  Widget _preset(String label, int to, bool fits) => TextButton(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          foregroundColor: _to == to ? foam : mist,
+        ),
+        onPressed: fits ? () => _set(to) : null,
+        child: Text(label),
+      );
+
   Widget _sizing() {
-    final bb = _hand.bigBlind;
-    final range = max(1, _high - _low);
+    final bb = _now.bigBlind;
+    final range = max(1, _now.high - _now.low);
     return Row(
       children: [
-        for (final (label, to) in _presets)
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              foregroundColor: _to == to ? foam : mist,
+        SizedBox(
+          // Fits both sets of labels, so the slider stays where it is.
+          width: 256,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              children: [
+                for (final (label, to) in _now.presets)
+                  _preset(label, to, _now.fits(to)),
+                _preset('All in', _now.high, true),
+              ],
             ),
-            onPressed: () => _set(to),
-            child: Text(label),
           ),
+        ),
         Expanded(child: _slider(range)),
         IconButton(
             tooltip: 'One big blind less',

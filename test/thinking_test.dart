@@ -65,7 +65,10 @@ void main() {
       turns++;
       await tester.pump(const Duration(milliseconds: 120));
       final names = find.descendant(
-          of: find.byType(AnimatedSwitcher).last, matching: find.byType(Text));
+          of: find.descendant(
+              of: find.byType(Thinking),
+              matching: find.byType(AnimatedSwitcher)),
+          matching: find.byType(Text));
       if (names.evaluate().length == 2) slides++;
       expect(tester.getRect(find.text('is thinking')), still);
     }

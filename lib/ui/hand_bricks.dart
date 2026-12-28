@@ -54,7 +54,8 @@ class HandBricks extends StatelessWidget {
           duration: const Duration(milliseconds: 300),
           height: 24,
           constraints: const BoxConstraints(minWidth: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 7),
+          // The font sits high, since digits have nothing below the line.
+          padding: const EdgeInsets.fromLTRB(7, 2, 7, 0),
           decoration: BoxDecoration(
               color: color, borderRadius: BorderRadius.circular(8)),
           child: child == null ? null : Center(widthFactor: 1, child: child),

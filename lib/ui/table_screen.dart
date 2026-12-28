@@ -147,13 +147,6 @@ class TableScreen extends StatelessWidget {
                   (game.grading || game.decisions.isNotEmpty)),
         ),
         Positioned(top: 0, left: 0, right: 0, height: 56, child: _top(context)),
-        Positioned(
-          left: 25,
-          top: 508,
-          child: HandBricks(game.history,
-              playing: game.handRunning,
-              onOpen: (hand) => openReview(context, game, hand: hand)),
-        ),
         if (h != null) ...[
           Positioned(
             left: 390,
@@ -192,6 +185,15 @@ class TableScreen extends StatelessWidget {
           rect: _panel,
           child: _bottom(context, h),
         ),
+        if (h != null)
+          Positioned(
+            key: const ValueKey('onward'),
+            right: 24,
+            top: 500,
+            width: 220,
+            height: 40,
+            child: Center(child: _onward()),
+          ),
         if (h != null) ..._hero(h),
         if (preflopRaiser(h?.events ?? const []) case final seat?)
           Positioned(
@@ -249,6 +251,10 @@ class TableScreen extends StatelessWidget {
             const SizedBox(width: 24),
             Text('Bankroll ${game.stack}', style: const TextStyle(color: mist)),
             const Spacer(),
+            HandBricks(game.history,
+                playing: game.handRunning,
+                onOpen: (hand) => openReview(context, game, hand: hand)),
+            const SizedBox(width: 16),
             TextButton(
               onPressed: () => openSettings(context, game, updater),
               child: const Text('Settings'),
@@ -458,62 +464,58 @@ class TableScreen extends StatelessWidget {
     );
   }
 
+  /// Always there, so nothing jumps around. It fades when there is no choice.
   Widget _controls(HoldemHand? h) {
-    final Widget child;
-    if (!game.handRunning) {
-      child = game.tableStack == 0
-          ? const Text('Out of chips')
-          : FilledButton(
-              onPressed: game.deal,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                child: Text('Deal next hand (Space)'),
-              ),
-            );
-    } else if (game.heroFolded) {
-      child = OutlinedButton(
-        onPressed: game.skipToEnd,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          child: Text('Skip to the end (Space)'),
+    if (h == null) return const SizedBox();
+    final seat = game.heroFolded || h.toAct == hero ? null : h.toAct;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ActionBar(
+          hand: h,
+          onAction: game.choose,
+          openSize: game.openSize,
+          onOpenSize: game.setOpenSize,
+          enabled: game.heroToAct || game.canQueue,
+          waiting: !game.heroToAct,
+          queued: game.queued,
+          onCancel: game.unqueue,
         ),
-      );
-    } else {
-      final seat = h!.toAct;
-      final choosing = game.heroToAct || game.canQueue;
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (choosing)
-            ActionBar(
-              // A fresh bar per price resets the raise slider. Calls and folds
-              // while waiting leave it alone.
-              key: ValueKey((h, h.street, h.currentBet)),
-              hand: h,
-              onAction: game.choose,
-              openSize: game.openSize,
-              onOpenSize: game.setOpenSize,
-              waiting: !game.heroToAct,
-              queued: game.queued,
-              onCancel: game.unqueue,
-            ),
-          // Above the options, or in the middle of the bar without them.
-          Positioned(
-            key: ValueKey(('thinking', choosing)),
-            right: choosing ? 4 : 36,
-            top: choosing ? -24 : 0,
-            bottom: choosing ? null : 20,
-            child: Align(
-              alignment: Alignment.centerRight,
-              heightFactor: choosing ? 1 : null,
-              child: Thinking(
-                  seat == null || seat == hero ? null : playerNames[seat]),
-            ),
-          ),
-        ],
-      );
-    }
-    return Align(alignment: Alignment.centerRight, child: child);
+        Positioned(
+          right: 4,
+          top: -24,
+          child: Thinking(seat == null ? null : playerNames[seat]),
+        ),
+      ],
+    );
+  }
+
+  /// Skipping the rest of a hand, then dealing the next.
+  Widget _onward() {
+    final (label, onPressed) = !game.handRunning
+        ? game.tableStack == 0
+            ? ('Out of chips', null)
+            : ('Deal next hand (Space)', game.deal)
+        : game.heroFolded
+            ? ('Skip to the end (Space)', game.skipToEnd)
+            : (null, null);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      child: label == null
+          ? const SizedBox()
+          : onPressed == null
+              ? Text(label)
+              : SizedBox(
+                  key: ValueKey(label),
+                  width: 220,
+                  height: 40,
+                  child: game.handRunning
+                      ? OutlinedButton(
+                          onPressed: onPressed, child: Text(label))
+                      : FilledButton(
+                          onPressed: onPressed, child: Text(label)),
+                ),
+    );
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
+import 'package:rekrab/ui/action_bar.dart';
 import 'package:rekrab/ui/table_screen.dart';
 import 'package:rekrab/ui/theme.dart';
 
@@ -187,5 +188,63 @@ void main() {
       game.leave();
     }
     expect(min(calls, dropped), greaterThan(0));
+  });
+
+  testWidgets('the options never leave or move', (tester) async {
+    final font = File(r'C:\Windows\Fonts\bahnschrift.ttf').readAsBytesSync();
+    await tester.runAsync(() => (FontLoader('Bahnschrift')
+          ..addFont(Future.value(ByteData.sublistView(font))))
+        .load());
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = Game(random: Random(2))
+      ..setGradeLive(false)
+      ..setSpeed(3);
+    await tester.pumpWidget(
+        MaterialApp(theme: buildTheme(), home: TableScreen(game: game)));
+    game.sitDown();
+    await tester.pump();
+    final buttons = find.byType(ActionButton);
+    List<Rect> places() => [
+          for (var i = 0; i < 3; i++) tester.getRect(buttons.at(i)),
+          tester.getRect(find.byType(Slider)),
+        ];
+    final still = places();
+    final bar = tester.state(find.byType(ActionBar));
+    var folded = 0, over = 0;
+    for (var n = 0; n < 12; n++) {
+      while (game.handRunning) {
+        if (game.heroToAct) {
+          final h = game.hand!;
+          game.act(n.isOdd && h.toCall(hero) > 0
+              ? const PlayerAction.fold()
+              : const PlayerAction.call());
+        }
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(places(), still);
+        expect(tester.state(find.byType(ActionBar)), same(bar));
+        if (game.handRunning && game.heroFolded) {
+          folded++;
+          // Nothing to press once out of the hand.
+          await tester.tap(buttons.at(1), warnIfMissed: false);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+          expect(game.queued, isNull);
+          expect(find.text('Skip to the end (Space)'), findsOneWidget);
+        }
+      }
+      over++;
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(places(), still);
+      if (game.canRekrab) game.rekrab();
+      if (game.canRebuy) game.rebuy();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(find.text('Deal next hand (Space)'));
+      await tester.pump();
+    }
+    expect(min(folded, over), greaterThan(0));
+    game.leave();
+    await tester.pump(const Duration(seconds: 6));
   });
 }
