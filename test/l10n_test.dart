@@ -19,6 +19,7 @@ import 'package:rekrab/l10n.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/review_screen.dart';
 import 'package:rekrab/ui/stats_screen.dart';
+import 'package:rekrab/ui/types_dialog.dart';
 
 /// English words that are not poker terms, so none may be left over.
 final _english = RegExp(
@@ -192,6 +193,14 @@ void main() {
         ..stack = 640
         ..setVolume(0);
       await shot('lobby');
+      await tester.tap(find.byIcon(Icons.help_outline));
+      await tester.pumpAndSettle();
+      await shot('types');
+      for (final type in PlayerType.values) {
+        expect(find.text(typeText(type)), findsOneWidget);
+      }
+      await tester.tap(find.text(t('Done')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(FilledButton).last);
       await tester.pumpAndSettle(const Duration(milliseconds: 20));
       if (game.canQueue && game.hand!.canRaise(hero)) {

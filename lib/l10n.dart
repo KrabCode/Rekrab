@@ -52,6 +52,27 @@ const words = <String, (String, String)>{
   'Missed raise preflop': ('Prošvihnutý raise preflop', 'Пропущений raise preflop'),
   'Too tight preflop': ('Moc tight preflop', 'Занадто tight preflop'),
   'Opponents': ('Soupeři', 'Суперники'),
+  'Player types': ('Typy hráčů', 'Типи гравців'),
+  'Calls too much and rarely raises. Bet your good hands and skip the bluffs.': (
+    'Moc callí a skoro neraisuje. Dobrý ruce betuj a na bluff zapomeň.',
+    'Забагато колить і майже не рейзить. Став із гарними руками й забудь про bluff.'
+  ),
+  'Waits for strong hands. Steal the blinds, but believe the raises.': (
+    'Čeká na silný ruce. Krást blindy můžeš, ale raisům věř.',
+    'Чекає на сильні руки. Блайнди кради, але його raise вір.'
+  ),
+  'Tight and aggressive. Solid, but folds a lot to big river bets.': (
+    'Tight a agresivní. Hraje dobře, ale na velký bety na riveru často dá fold.',
+    'Tight і агресивний. Грає добре, але на великі bet на river часто дає fold.'
+  ),
+  'Loose and aggressive. Plays and bluffs a lot, so call down lighter.': (
+    'Loose a agresivní. Hodně hraje a blufuje, tak ho callni i se slabší rukou.',
+    'Loose і агресивний. Багато грає й блефує, тож роби call і зі слабшою рукою.'
+  ),
+  'Plays close to theory: balanced, hard to bluff and never adjusts to you.': (
+    'Hraje skoro podle teorie: vyváženě, blufovat ho je těžký a nikdy se ti nepřizpůsobí.',
+    'Грає майже за теорією: збалансовано, його важко блефувати, і він ніколи не підлаштовується під тебе.'
+  ),
   'Set all to': ('Všem dát', 'Усім дати'),
   'Out of chips': ('Došly žetony', 'Фішки скінчились'),
   'Sit down at {} with {}': ('Sednout na {} s {}', 'Сісти на {} з {}'),

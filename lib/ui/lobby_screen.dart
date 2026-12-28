@@ -13,6 +13,7 @@ import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'table_screen.dart';
 import 'theme.dart';
+import 'types_dialog.dart';
 import 'update_button.dart';
 import 'winnings_chart.dart';
 
@@ -161,7 +162,22 @@ class LobbyScreen extends StatelessWidget {
         const SizedBox(height: 28),
         Row(
           children: [
-            Expanded(child: Text(t('Opponents'), style: text.headlineSmall)),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(t('Opponents'),
+                        maxLines: 1, style: text.headlineSmall),
+                  ),
+                  IconButton(
+                    color: mist,
+                    onPressed: () => openTypes(context),
+                    icon: Icon(Icons.help_outline,
+                        semanticLabel: t('Player types')),
+                  ),
+                ],
+              ),
+            ),
             Text(t('Set all to')),
             for (final type in PlayerType.values)
               TextButton(
