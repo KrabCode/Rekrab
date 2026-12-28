@@ -24,7 +24,7 @@ class Stakes {
 const allStakes = [Stakes(1, 2), Stakes(2, 5), Stakes(5, 10), Stakes(10, 20)];
 const buyIn = 1000;
 const hero = 0;
-const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Gil'];
+const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
 /// How long the result stands before the pot moves, and how long it moves.
 const winHold = Duration(milliseconds: 1000);
 const winSlide = Duration(milliseconds: 1000);
