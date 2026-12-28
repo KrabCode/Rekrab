@@ -64,7 +64,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   PokerStrategy defends 8% against UTG and 25% against CO, the solver about 36%
   and 40 to 52%. The charts sit between, closer to the solver.
 - `tool/hand_values.dart` backs up the calls: they earn chips in every chart.
-  Do not use it for 3-bets, it likes too many of them against the bots. Running
+  Do not use it for 3-bets, it likes too many of them against the bots. Its
+  4-bets are fair since the bots stopped folding too much to them. Running
   `again` takes about 5 minutes for one pass.
 - Facing a re-raise starts from PokerStrategy, which lists every pair of
   positions. KQo and most AJo came out, they lose chips against the bots.
@@ -77,6 +78,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - How much they defend depends on the raiser's position and the raise size, in
   `ranges.dart`. `tool/fold_rates.dart` counts folds by spot. TAGs in the BB
   should fold about 40% to BTN, 48% to CO and 64% to UTG, like the solver.
+- After a 3-bet, TAGs and LAGs fold about 45% to a 4-bet. Against an unknown
+  4-bettor they allow for bluffs, or they give up on the flop too often. Junk
+  4-bets then break even against a TAG and still win a little from a LAG.
 - Stations put you on any two cards, except against bets of 60% pot or more on
   the turn and river, or about pot on the flop.
 

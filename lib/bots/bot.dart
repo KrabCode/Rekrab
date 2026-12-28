@@ -91,7 +91,9 @@ PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
       if (hand <= canReraise) return _raiseTo(view, view.currentBet * 2.3);
       final limit = view.preflopRaises == 2
           ? ranges.continueVsThreeBet(view.position, opened: view.hasRaised)
-          : .035;
+          : view.preflopRaises == 3 && view.hasRaised
+              ? ranges.keepThreeBet
+              : .035;
       return hand <= limit
           ? const PlayerAction.call()
           : const PlayerAction.fold();

@@ -90,7 +90,12 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
               PlayerType.lag => .11,
               _ => .07,
             },
-          3 => .03,
+          // Without a known type, leave room for bluffs.
+          3 => switch (type) {
+              null => .06,
+              PlayerType.lag => .04,
+              _ => .03,
+            },
           _ => .015,
         };
         if (e.to > view.bigBlind * 25) to = min(to, .08);
@@ -109,7 +114,7 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
                   ? .25
                   : ranges.continueVsThreeBet(position, opened: opened) + .015
             ),
-          _ => (0, .05),
+          _ => (0, max(.05, ranges.keepThreeBet + .01)),
         };
       } else if (e.kind == EventKind.check) {
         (from, to) = (.08, 1);

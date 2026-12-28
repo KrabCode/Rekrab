@@ -24,6 +24,39 @@ void main() {
     expect(eq, closeTo(.852, .015));
   });
 
+  /// How often a player who re-raised in the big blind folds to a 4-bet.
+  double foldsToFourBet(PlayerType type) {
+    final random = Random(1);
+    var folds = 0, chances = 0;
+    while (chances < 1500) {
+      final h = HoldemHand(
+          stacks: List.filled(6, 1000),
+          button: 0,
+          smallBlind: 5,
+          bigBlind: 10,
+          random: random);
+      for (var i = 0; i < 3; i++) {
+        h.act(const PlayerAction.fold());
+      }
+      h
+        ..act(const PlayerAction.raise(25))
+        ..act(const PlayerAction.fold());
+      final reply = decide(TableView.of(h, 2), type, random);
+      if (reply.move != Move.raise) continue;
+      h
+        ..act(reply)
+        ..act(PlayerAction.raise(h.currentBet * 12 ~/ 5));
+      chances++;
+      if (decide(TableView.of(h, 2), type, random).move == Move.fold) folds++;
+    }
+    return folds / chances;
+  }
+
+  test('re-raisers do not give up too much to a 4-bet', () {
+    expect(foldsToFourBet(PlayerType.tag), inInclusiveRange(.35, .55));
+    expect(foldsToFourBet(PlayerType.lag), inInclusiveRange(.35, .55));
+  });
+
   /// How often a station in the big blind calls a river bet, in 100 tries.
   int stationCalls(String hole, int bet) {
     final mine = parseCards(hole), board = parseCards('3h 3c 7h Jc 6h');

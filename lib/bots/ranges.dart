@@ -61,6 +61,7 @@ class PreflopRanges {
     required this.fourBet,
     required this.callThreeBet,
     required this.keepOpen,
+    required this.keepThreeBet,
   });
 
   final List<double> open;
@@ -74,6 +75,9 @@ class PreflopRanges {
 
   /// The share of the opening range that carries on against a re-raise.
   final double keepOpen;
+
+  /// The hands that carry on against a 4-bet after re-raising.
+  final double keepThreeBet;
 
   /// [size] is the raise in big blinds. Big ones get called less.
   double continueVsOpen(int position, int raiser, double size) =>
@@ -91,6 +95,7 @@ const solidRanges = PreflopRanges(
   fourBet: .025,
   callThreeBet: .085,
   keepOpen: .5,
+  keepThreeBet: .038,
 );
 
 const looseRanges = PreflopRanges(
@@ -101,6 +106,7 @@ const looseRanges = PreflopRanges(
   fourBet: .035,
   callThreeBet: .11,
   keepOpen: .5,
+  keepThreeBet: .068,
 );
 
 const tightRanges = PreflopRanges(
@@ -111,4 +117,5 @@ const tightRanges = PreflopRanges(
   fourBet: .012,
   callThreeBet: .05,
   keepOpen: .4,
+  keepThreeBet: .035,
 );

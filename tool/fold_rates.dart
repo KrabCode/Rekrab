@@ -56,6 +56,11 @@ String? _spot(TableView view) {
         view.preflop.any((e) => e.seat == view.seat && e.isAggressive)) {
       return '3bet-${positionName(view.position)}';
     }
+    if (view.preflopRaises == 3 &&
+        view.preflop.where((e) => e.isAggressive).elementAt(1).seat ==
+            view.seat) {
+      return '4bet';
+    }
     return null;
   }
   // Heads-up against a single bet.
