@@ -58,6 +58,7 @@ class Game extends ChangeNotifier {
   bool gradeLive = true;
   bool autoDeal = false;
   bool sound = true;
+  double zoom = 1;
   final List<HandRecord> history = [];
   final Map<String, (int hands, int net)> results = {};
   int _handNumber = 0;
@@ -113,6 +114,11 @@ class Game extends ChangeNotifier {
 
   void setGradeLive(bool value) {
     gradeLive = value;
+    _changed();
+  }
+
+  void setZoom(double value) {
+    zoom = value;
     _changed();
   }
 
@@ -339,6 +345,7 @@ class Game extends ChangeNotifier {
         'gradeLive': gradeLive,
         'autoDeal': autoDeal,
         'sound': sound,
+        'zoom': zoom,
         'handNumber': _handNumber,
         'results': {
           for (final e in results.entries) e.key: [e.value.$1, e.value.$2]
@@ -356,6 +363,7 @@ class Game extends ChangeNotifier {
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;
     sound = j['sound'] as bool? ?? true;
+    zoom = (j['zoom'] as num? ?? 1).toDouble();
     _handNumber = j['handNumber'] as int;
     (j['results'] as Map<String, dynamic>).forEach((k, v) {
       results[k] = ((v as List)[0] as int, v[1] as int);

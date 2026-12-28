@@ -5,6 +5,7 @@ import 'game/save_file.dart';
 import 'game/sounds.dart';
 import 'ui/lobby_screen.dart';
 import 'ui/theme.dart';
+import 'ui/zoom.dart';
 
 void main() => runApp(RekrabApp(
     game: Game(save: SaveFile.standard(), onAction: ActionSounds().play)));
@@ -19,6 +20,7 @@ class RekrabApp extends StatelessWidget {
         title: 'Rekrab',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        builder: (_, child) => Zoom(game: game, child: child!),
         home: LobbyScreen(game: game),
       );
 }
