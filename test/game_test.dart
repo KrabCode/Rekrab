@@ -271,6 +271,8 @@ void main() {
         save: SaveFile(path), random: Random(1), pace: 0, grader: quickGrader)
       ..setSpeed(2)
       ..setAlwaysOnTop(true)
+      ..setAutoUpdate(true)
+      ..setOpenSize(2.5)
       ..setStakes(2)
       ..stack = 700
       ..rekrab()
@@ -290,6 +292,8 @@ void main() {
       expect(g.results, isEmpty);
       expect(g.speed, 2);
       expect(g.alwaysOnTop, isTrue);
+      expect(g.autoUpdate, isTrue);
+      expect(g.openSize, 2.5);
       expect(g.stakesIndex, 2);
     }
   });

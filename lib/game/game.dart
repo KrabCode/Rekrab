@@ -72,6 +72,10 @@ class Game extends ChangeNotifier {
   double volume = .5;
   double zoom = 1;
   bool alwaysOnTop = false;
+  bool autoUpdate = false;
+
+  /// The last raise used to open the pot, in big blinds.
+  double openSize = 3;
 
   /// How many times faster than normal the table plays.
   double speed = 1;
@@ -154,6 +158,16 @@ class Game extends ChangeNotifier {
 
   void setAlwaysOnTop(bool value) {
     alwaysOnTop = value;
+    _changed();
+  }
+
+  void setOpenSize(double value) {
+    openSize = value;
+    _changed();
+  }
+
+  void setAutoUpdate(bool value) {
+    autoUpdate = value;
     _changed();
   }
 
@@ -243,6 +257,19 @@ class Game extends ChangeNotifier {
     if (handRunning) _settle();
     hand = null;
     _changed();
+  }
+
+  /// Waits until nobody is sitting at the table.
+  Future<void> untilLeft() async {
+    if (hand == null) return;
+    final left = Completer<void>();
+    void look() {
+      if (hand == null && !left.isCompleted) left.complete();
+    }
+
+    addListener(look);
+    await left.future;
+    removeListener(look);
   }
 
   void deal() {
@@ -437,6 +464,8 @@ class Game extends ChangeNotifier {
         'volume': volume,
         'zoom': zoom,
         'alwaysOnTop': alwaysOnTop,
+        'autoUpdate': autoUpdate,
+        'openSize': openSize,
         'speed': speed,
         'handNumber': _handNumber,
         'results': {
@@ -459,6 +488,8 @@ class Game extends ChangeNotifier {
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     zoom = (j['zoom'] as num? ?? 1).toDouble();
     alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;
+    autoUpdate = j['autoUpdate'] as bool? ?? false;
+    openSize = (j['openSize'] as num? ?? 3).toDouble();
     speed = (j['speed'] as num? ?? 1).toDouble();
     _handNumber = j['handNumber'] as int;
     (j['results'] as Map<String, dynamic>).forEach((k, v) {

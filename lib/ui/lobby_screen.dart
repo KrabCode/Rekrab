@@ -10,6 +10,7 @@ import 'review_screen.dart';
 import 'settings_screen.dart';
 import 'table_screen.dart';
 import 'theme.dart';
+import 'update_button.dart';
 import 'winnings_chart.dart';
 
 class LobbyScreen extends StatelessWidget {
@@ -78,7 +79,7 @@ class LobbyScreen extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _button('Settings', () => openSettings(context, game)),
+              child: _button('Settings', () => openSettings(context, game, updater)),
             ),
           ],
         ),
@@ -106,7 +107,8 @@ class LobbyScreen extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: Text('Stakes', style: text.headlineSmall)),
-              if (updater case Updater(:final newVersion?)) _update(newVersion),
+              if (updater case final updater? when updater.newVersion != null)
+                UpdateButton(updater),
             ],
           ),
         ),
@@ -143,7 +145,7 @@ class LobbyScreen extends StatelessWidget {
           width: double.infinity,
           height: 60,
           child: FilledButton(
-            onPressed: game.stack == 0
+            onPressed: game.stack == 0 || (updater?.closing ?? false)
                 ? null
                 : () {
                     game.sitDown();
@@ -161,18 +163,6 @@ class LobbyScreen extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _update(String version) {
-    final progress = updater!.progress;
-    return OutlinedButton(
-      onPressed: progress == null ? updater!.install : null,
-      child: Text(progress != null
-          ? 'Updating ${(progress * 100).round()}%'
-          : updater!.failed
-              ? 'Update failed, retry'
-              : 'Update to $version'),
     );
   }
 

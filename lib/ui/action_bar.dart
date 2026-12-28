@@ -8,11 +8,23 @@ import '../engine/holdem.dart';
 import '../game/game.dart';
 import 'theme.dart';
 
+const _openSizes = <num>[2.5, 3, 4, 5];
+
 class ActionBar extends StatefulWidget {
-  const ActionBar({super.key, required this.hand, required this.onAction});
+  const ActionBar({
+    super.key,
+    required this.hand,
+    required this.onAction,
+    required this.openSize,
+    required this.onOpenSize,
+  });
 
   final HoldemHand hand;
   final ValueChanged<PlayerAction> onAction;
+
+  /// The raise to start from when first in, in big blinds.
+  final double openSize;
+  final ValueChanged<double> onOpenSize;
 
   @override
   State<ActionBar> createState() => _ActionBarState();
@@ -23,7 +35,15 @@ class _ActionBarState extends State<ActionBar> {
   late final int _low = _hand.minRaiseTo(hero);
   late final int _high = _hand.maxRaiseTo(hero);
   late final int _toCall = _hand.toCall(hero);
-  late int _to = _presets.length > 1 ? _presets[1].$2 : _low;
+  late final bool _unraised =
+      _hand.street == Street.preflop && _hand.currentBet == _hand.bigBlind;
+  late final bool _firstIn =
+      _unraised && !_hand.events.any((e) => e.kind == EventKind.call);
+  late int _to = _firstIn
+      ? (_hand.bigBlind * widget.openSize).round().clamp(_low, _high)
+      : _presets.length > 1
+          ? _presets[1].$2
+          : _low;
 
   late final List<(String, int)> _presets = _buildPresets();
 
@@ -31,14 +51,10 @@ class _ActionBarState extends State<ActionBar> {
     final bb = _hand.bigBlind;
     int pot(double f) =>
         _hand.currentBet + ((_hand.pot + _toCall) * f).round();
-    final unraised =
-        _hand.street == Street.preflop && _hand.currentBet == bb;
-    final options = unraised
+    final options = _unraised
         ? [
-            ('2.5 BB', (bb * 2.5).round()),
-            ('3 BB', bb * 3),
-            ('4 BB', bb * 4),
-            ('5 BB', bb * 5),
+            for (final size in _openSizes)
+              ('$size BB', (bb * size).round()),
           ]
         : [
             ('⅓ pot', pot(1 / 3)),
@@ -62,7 +78,18 @@ class _ActionBarState extends State<ActionBar> {
         (_) => _set(_to - event.scrollDelta.dy.sign.toInt() * _hand.bigBlind));
   }
 
-  void _raise() => widget.onAction(PlayerAction.raise(_to));
+  void _act(PlayerAction action) {
+    if (action.move == Move.raise && _firstIn && action.to < _high) {
+      // Chips are rounded, so a button's own size is more exact.
+      final bb = _hand.bigBlind;
+      widget.onOpenSize(_openSizes
+              .where((size) => (bb * size).round() == action.to)
+              .firstOrNull
+              ?.toDouble() ??
+          action.to / bb);
+    }
+    widget.onAction(action);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +97,7 @@ class _ActionBarState extends State<ActionBar> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyR): () {
-          if (canRaise) _raise();
+          if (canRaise) _act(PlayerAction.raise(_to));
         },
       },
       child: Focus(
@@ -120,7 +147,7 @@ class _ActionBarState extends State<ActionBar> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              onPressed: () => widget.onAction(action),
+              onPressed: () => _act(action),
               child: Text(label, maxLines: 1),
             ),
           ),

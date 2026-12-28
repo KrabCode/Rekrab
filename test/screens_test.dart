@@ -51,6 +51,8 @@ class _FakeUpdater extends Updater {
   @override
   bool failed = false;
   @override
+  bool closing = false;
+  @override
   Future<void> install() async => set(progress: .45);
 
   void set({String? newVersion, double? progress, bool failed = false}) {
@@ -70,9 +72,10 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final updater = _FakeUpdater();
+    final game = Game(random: Random(5));
     await tester.pumpWidget(RepaintBoundary(
         key: const ValueKey('shot'),
-        child: RekrabApp(game: Game(random: Random(5)), updater: updater)));
+        child: RekrabApp(game: game, updater: updater)));
     expect(find.textContaining('Update'), findsNothing);
     final stakes = tester.getTopLeft(find.text('Stakes'));
     updater.set(newVersion: '1.0.10');
@@ -81,10 +84,30 @@ void main() {
     await _shot(tester, '17_update');
     await tester.tap(find.text('Update to 1.0.10'));
     await tester.pump();
-    expect(find.text('Updating 45%'), findsOneWidget);
-    updater.set(failed: true);
+    expect(find.text('45%'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await _shot(tester, '18_updating');
+    FilledButton sitDown() => tester.widget(find.byType(FilledButton));
+    expect(sitDown().onPressed, isNotNull);
+    updater
+      ..closing = true
+      ..set(progress: 1);
+    await tester.pump();
+    expect(sitDown().onPressed, isNull);
+    updater
+      ..closing = false
+      ..set(failed: true);
     await tester.pump();
     expect(find.text('Update failed, retry'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(game.autoUpdate, isFalse);
+    await tester.tap(find.byType(Switch).last);
+    await tester.pumpAndSettle();
+    expect(game.autoUpdate, isTrue);
+    updater.set(progress: .45);
+    await _shot(tester, '19_settings_update');
   });
 
   testWidgets('lobby, a session at the table, and the review', (tester) async {

@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../game/game.dart';
+import '../game/updater.dart';
 import 'canvas.dart';
 import 'theme.dart';
+import 'update_button.dart';
 
-void openSettings(BuildContext context, Game game) => Navigator.push(
-    context,
-    MaterialPageRoute<void>(builder: (_) => SettingsScreen(game: game)));
+void openSettings(BuildContext context, Game game, [Updater? updater]) =>
+    Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => SettingsScreen(game: game, updater: updater)));
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.game});
+  const SettingsScreen({super.key, required this.game, this.updater});
 
   final Game game;
+
+  /// Only passed from the lobby, since updating closes the app.
+  final Updater? updater;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +29,7 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Container(
               color: panel,
-              height: 92,
+              height: 72,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
@@ -39,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: Container(
                   width: 560,
-                  padding: const EdgeInsets.only(top: 28),
+                  padding: const EdgeInsets.only(top: 16),
                   child: ListenableBuilder(
                     listenable: game,
                     builder: (context, _) => Column(
@@ -55,7 +62,7 @@ class SettingsScreen extends StatelessWidget {
                           game.setVolume,
                           onEnd: game.saveVolume,
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 18),
                         Text('Play', style: text.headlineSmall),
                         const SizedBox(height: 4),
                         _slider(
@@ -69,12 +76,21 @@ class SettingsScreen extends StatelessWidget {
                             game.setGradeLive),
                         _toggle('Deal next hand automatically', game.autoDeal,
                             game.setAutoDeal),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 18),
                         Text('Window', style: text.headlineSmall),
                         const SizedBox(height: 4),
                         _toggle('Always on top', game.alwaysOnTop,
                             game.setAlwaysOnTop),
-                        const SizedBox(height: 28),
+                        if (updater case final updater?) ...[
+                          const SizedBox(height: 18),
+                          Text('Updates', style: text.headlineSmall),
+                          const SizedBox(height: 4),
+                          _toggle('Update automatically', game.autoUpdate,
+                              game.setAutoUpdate),
+                          _row('Version ${updater.version}',
+                              [UpdateButton(updater)]),
+                        ],
+                        const SizedBox(height: 18),
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
                               foregroundColor: crabRed,
@@ -149,7 +165,7 @@ class SettingsScreen extends StatelessWidget {
       );
 
   Widget _row(String label, List<Widget> control) => Container(
-        height: 56,
+        height: 48,
         decoration:
             const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(

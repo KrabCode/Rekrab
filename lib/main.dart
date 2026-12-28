@@ -14,7 +14,7 @@ import 'ui/lobby_screen.dart';
 import 'ui/theme.dart';
 import 'ui/zoom.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final sounds = ActionSounds()..load();
   final game = Game(
@@ -29,19 +29,26 @@ Future<void> main() async {
 
   apply();
   game.addListener(apply);
-  final updater = await _updater();
-  unawaited(updater?.check());
+  // Set by the updater when it had to bring this version back. Trying again
+  // right away could go on forever.
+  final failed = args.contains('--update-failed');
+  final updater = await _updater(game, failed);
+  if (updater != null && (game.autoUpdate || failed)) {
+    unawaited(updater.check().then((_) => failed ? null : updater.install()));
+  }
   runApp(RekrabApp(game: game, updater: updater));
 }
 
 /// Only release builds on Windows can replace themselves.
-Future<Updater?> _updater() async {
+Future<Updater?> _updater(Game game, bool failed) async {
   if (!kReleaseMode || !Platform.isWindows) return null;
   final pubspec = await rootBundle.loadString('pubspec.yaml');
   return Updater(
     version: RegExp(r'^version: ([\d.]+)', multiLine: true)
         .firstMatch(pubspec)![1]!,
     folder: File(Platform.resolvedExecutable).parent.path,
+    readyToClose: game.untilLeft,
+    failed: failed,
   );
 }
 

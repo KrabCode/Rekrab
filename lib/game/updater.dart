@@ -4,30 +4,40 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+enum CheckStatus { none, checking, current, failed }
+
 /// Finds newer releases on GitHub and installs them over this copy.
 class Updater extends ChangeNotifier {
   Updater({
     required this.version,
     required this.folder,
+    this.readyToClose,
+    bool failed = false,
     Uri? feed,
     int? appPid,
   })  : _feed = feed ??
             Uri.parse(
                 'https://api.github.com/repos/KrabCode/Rekrab/releases/latest'),
-        _pid = appPid ?? pid;
+        _pid = appPid ?? pid,
+        _failed = failed;
 
   final String version;
 
   /// Where the running copy is installed.
   final String folder;
+
+  /// Waited for before the app is closed.
+  final Future<void> Function()? readyToClose;
   final Uri _feed;
   final int _pid;
 
   String? _newVersion;
   late Uri _zip;
   late String _sha256;
+  CheckStatus _status = CheckStatus.none;
   double? _progress;
-  bool _failed = false;
+  bool _failed;
+  bool _closing = false;
 
   /// The version waiting to be installed, if there is one.
   String? get newVersion => _newVersion;
@@ -36,8 +46,14 @@ class Updater extends ChangeNotifier {
   double? get progress => _progress;
   bool get failed => _failed;
 
-  /// Stays quiet when offline.
+  /// The app is about to close, so nothing new should start.
+  bool get closing => _closing;
+  CheckStatus get status => _status;
+
   Future<void> check() async {
+    if (_status == CheckStatus.checking) return;
+    _status = CheckStatus.checking;
+    notifyListeners();
     final client = _client();
     try {
       final response = await _get(client, _feed);
@@ -46,7 +62,10 @@ class Updater extends ChangeNotifier {
           .join()
           .timeout(const Duration(seconds: 20))) as Map<String, dynamic>;
       final latest = (json['tag_name'] as String).replaceFirst('v', '');
-      if (!isNewer(latest, version)) return;
+      if (!isNewer(latest, version)) {
+        _status = CheckStatus.current;
+        return;
+      }
       for (final asset in json['assets'] as List) {
         final digest = asset['digest'] as String? ?? '';
         if ((asset['name'] as String).endsWith('-windows-x64.zip') &&
@@ -54,14 +73,17 @@ class Updater extends ChangeNotifier {
           _zip = Uri.parse(asset['browser_download_url'] as String);
           _sha256 = digest.substring(7);
           _newVersion = latest;
-          notifyListeners();
+          _status = CheckStatus.none;
           return;
         }
       }
+      _status = CheckStatus.failed;
     } catch (e) {
       debugPrint('Update check failed: $e');
+      _status = CheckStatus.failed;
     } finally {
       client.close(force: true);
+      notifyListeners();
     }
   }
 
@@ -73,18 +95,15 @@ class Updater extends ChangeNotifier {
     _setProgress(0);
     Directory? work;
     try {
-      work = await Directory.systemTemp.createTemp('rekrab-update-');
-      final zip = File('${work.path}\\update.zip');
-      await _download(zip);
-      final script = File('${work.path}\\install.ps1');
-      await script.writeAsString(_installScript);
-      final result = await Process.run('powershell.exe', [
-        '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', //
-        '-ExecutionPolicy', 'Bypass', '-File', script.path,
-        '-Work', work.path, '-Sha256', _sha256,
-        '-Folder', folder, '-AppPid', '$_pid',
-      ]);
-      if (result.exitCode != 0) throw Exception(result.stderr);
+      // Next to the app, since folders cannot be moved between drives.
+      work = await Directory(folder).createTemp('update-');
+      await _download(File('${work.path}\\update.zip'));
+      await File('${work.path}\\install.ps1').writeAsString(_script);
+      await _run('unpack', work);
+      await readyToClose?.call();
+      _closing = true;
+      notifyListeners();
+      await _run('swap', work);
     } catch (e) {
       debugPrint('Update failed: $e');
       _failed = true;
@@ -92,9 +111,20 @@ class Updater extends ChangeNotifier {
     try {
       await work?.delete(recursive: true);
     } on FileSystemException {
-      // Only temporary files are left behind.
+      // The script already removed it.
     }
+    _closing = false;
     _setProgress(null);
+  }
+
+  Future<void> _run(String step, Directory work) async {
+    final result = await Process.run('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', //
+      '-ExecutionPolicy', 'Bypass', '-File', '${work.path}\\install.ps1',
+      '-Step', step, '-Work', work.path, '-Folder', folder,
+      '-Sha256', _sha256, '-Version', _newVersion!, '-AppPid', '$_pid',
+    ]);
+    if (result.exitCode != 0) throw Exception(result.stderr);
   }
 
   Future<void> _download(File to) async {
@@ -147,27 +177,33 @@ bool isNewer(String a, String b) {
   return false;
 }
 
-/// Everything that can go wrong early is done before the app is closed. The old
-/// files are moved aside, and moved back if the new ones do not fit.
-const _installScript = r'''
-param([string]$Work, [string]$Sha256, [string]$Folder, [int]$AppPid)
+/// Unpacking is a separate step, so the app is only closed once the new version
+/// is known to be good. The swap moves the old files aside, and moves them back
+/// if the new ones do not fit.
+const _script = r'''
+param([string]$Step, [string]$Work, [string]$Folder, [string]$Sha256, [string]$Version, [int]$AppPid)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$zip = Join-Path $Work 'update.zip'
-if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $Sha256) { throw 'Wrong checksum' }
-Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $Work 'new')
 $new = Join-Path $Work 'new\Rekrab'
-if (-not (Test-Path -LiteralPath (Join-Path $new 'rekrab.exe'))) { throw 'No app in the zip' }
-$old = Join-Path $Folder ('old-' + [guid]::NewGuid().ToString('N'))
-[void][IO.Directory]::CreateDirectory($old)
 
+if ($Step -eq 'unpack') {
+    $zip = Join-Path $Work 'update.zip'
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $Sha256) { throw 'Wrong checksum' }
+    Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $Work 'new')
+    $exe = Join-Path $new 'rekrab.exe'
+    if (-not (Test-Path -LiteralPath $exe)) { throw 'No app in the zip' }
+    # A release with the wrong version inside would be installed again and again.
+    $inside = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion.Split('+')[0]
+    if ($inside -ne $Version) { throw "The zip has $inside inside" }
+    exit 0
+}
+
+$old = Join-Path $Work 'old'
+[void][IO.Directory]::CreateDirectory($old)
 $app = Get-Process -Id $AppPid -ErrorAction SilentlyContinue
 if ($app) {
     [void]$app.CloseMainWindow()
-    if (-not $app.WaitForExit(15000)) {
-        [IO.Directory]::Delete($old)
-        throw 'The app did not close'
-    }
+    if (-not $app.WaitForExit(15000)) { throw 'The app did not close' }
 }
 
 function Move-Entry($from, $to) {
@@ -177,6 +213,9 @@ function Move-Entry($from, $to) {
     }
 }
 $names = @(Get-ChildItem -LiteralPath $new -Force | ForEach-Object Name)
+$start = New-Object Diagnostics.ProcessStartInfo (Join-Path $Folder 'rekrab.exe')
+$start.WorkingDirectory = $Folder
+$start.UseShellExecute = $true
 $code = 0
 try {
     foreach ($name in $names) {
@@ -186,6 +225,7 @@ try {
     foreach ($name in $names) { Move-Entry (Join-Path $new $name) (Join-Path $Folder $name) }
 } catch {
     $code = 1
+    $start.Arguments = '--update-failed'
     foreach ($name in $names) {
         $saved = Join-Path $old $name
         if (Test-Path -LiteralPath $saved) {
@@ -195,11 +235,6 @@ try {
         }
     }
 }
-if ($code -eq 0) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
-elseif (-not (Get-ChildItem -LiteralPath $old -Force)) { [IO.Directory]::Delete($old) }
-$start = New-Object Diagnostics.ProcessStartInfo (Join-Path $Folder 'rekrab.exe')
-$start.WorkingDirectory = $Folder
-$start.UseShellExecute = $true
 [void][Diagnostics.Process]::Start($start)
 Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
 exit $code

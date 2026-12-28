@@ -15,7 +15,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Pushing and releasing need the owner's go-ahead.
 - The app updates itself from the latest GitHub release (`lib/game/updater.dart`).
   It needs the tag `vX.Y.Z`, a zip ending in `-windows-x64.zip` and a `Rekrab`
-  folder inside, so keep those names.
+  folder inside, so keep those names. The version inside has to match the tag.
+  It stays offline unless asked, or automatic updates are on (off by default).
 
 ## Decisions
 

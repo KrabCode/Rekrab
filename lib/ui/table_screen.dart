@@ -421,6 +421,8 @@ class TableScreen extends StatelessWidget {
         key: ValueKey((h, h.events.length)),
         hand: h,
         onAction: game.act,
+        openSize: game.openSize,
+        onOpenSize: game.setOpenSize,
       );
     }
     final Widget child;
