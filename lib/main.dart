@@ -8,7 +8,7 @@ import 'ui/theme.dart';
 import 'ui/zoom.dart';
 
 void main() {
-  final sounds = ActionSounds();
+  final sounds = ActionSounds()..load();
   runApp(RekrabApp(
       game: Game(
     save: SaveFile.standard(),

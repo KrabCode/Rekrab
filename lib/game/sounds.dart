@@ -17,9 +17,29 @@ List<String> soundsFor(HandEvent e) => switch (e.kind) {
       _ => const ['raise1', 'raise2'],
     };
 
+const _clips = [
+  'fold1',
+  'fold2',
+  'check',
+  'call1',
+  'call2',
+  'raise1',
+  'raise2',
+  'allin',
+  'win',
+];
+
 class ActionSounds {
-  final Map<String, AudioPlayer> _players = {};
+  /// Clips stay loaded, because reopening or cutting one off crackles. Each has
+  /// two players so a quick repeat can overlap the first.
+  final Map<String, List<Future<AudioPlayer>>> _players = {};
   int _count = 0;
+
+  void load() {
+    for (final clip in _clips) {
+      _players[clip] = [for (var i = 0; i < 2; i++) _open(clip, i)];
+    }
+  }
 
   void play(HandEvent event) {
     final takes = soundsFor(event);
@@ -29,14 +49,28 @@ class ActionSounds {
 
   void playWin() => unawaited(_play('win'));
 
-  Future<void> _play(String name) async {
+  Future<AudioPlayer> _open(String clip, int i) async {
+    final player = AudioPlayer(playerId: '$clip-$i');
     try {
-      final player = _players[name] ??= AudioPlayer(playerId: name);
-      await player.stop();
-      await player.play(AssetSource('sounds/$name.wav'), volume: _volume);
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setVolume(_volume);
+      await player.setSource(AssetSource('sounds/$clip.wav'));
+    } on Object catch (e) {
+      debugPrint('Could not load $clip: $e');
+    }
+    return player;
+  }
+
+  Future<void> _play(String clip) async {
+    final players = _players[clip];
+    if (players == null) return;
+    final next = players.removeAt(0);
+    players.add(next);
+    try {
+      await (await next).resume();
     } on Object catch (e) {
       // A missing audio device should never interrupt a hand.
-      debugPrint('Could not play $name: $e');
+      debugPrint('Could not play $clip: $e');
     }
   }
 }
