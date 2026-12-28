@@ -27,7 +27,7 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Container(
               color: panel,
-              height: 72,
+              height: 56,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
@@ -44,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: Container(
                   width: 560,
-                  padding: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.only(top: 8),
                   child: ListenableBuilder(
                     listenable: game,
                     builder: (context, _) => Column(
@@ -88,6 +88,13 @@ class SettingsScreen extends StatelessWidget {
                         const SizedBox(height: 4),
                         _toggle('Always on top', game.alwaysOnTop,
                             game.setAlwaysOnTop),
+                        _slider(
+                          'Opacity',
+                          game.opacity,
+                          (max: 1, divisions: 14, min: minOpacity),
+                          '${(game.opacity * 100).round()}%',
+                          game.setOpacity,
+                        ),
                         if (updater case final updater?) ...[
                           const SizedBox(height: 10),
                           Text('Updates', style: text.headlineSmall),
@@ -173,7 +180,7 @@ class SettingsScreen extends StatelessWidget {
       );
 
   Widget _row(String label, List<Widget> control) => Container(
-        height: 42,
+        height: 40,
         decoration:
             const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(

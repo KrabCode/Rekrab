@@ -346,6 +346,7 @@ void main() {
         save: SaveFile(path), random: Random(1), pace: 0, grader: quickGrader)
       ..setSpeed(2)
       ..setAlwaysOnTop(true)
+      ..setOpacity(0)
       ..setAutoUpdate(true)
       ..setOpenSize(2.5)
       ..setStakes(2)
@@ -367,6 +368,7 @@ void main() {
       expect(g.results, isEmpty);
       expect(g.speed, 2);
       expect(g.alwaysOnTop, isTrue);
+      expect(g.opacity, minOpacity);
       expect(g.autoUpdate, isTrue);
       expect(g.openSize, 2.5);
       expect(g.stakesIndex, 2);

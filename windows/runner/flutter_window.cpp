@@ -118,6 +118,12 @@ bool FlutterWindow::OnCreate() {
           result->Success(flutter::EncodableValue(fullscreen_));
           return;
         }
+        const double* opacity = std::get_if<double>(call.arguments());
+        if (call.method_name() == "setOpacity" && opacity) {
+          SetOpacity(*opacity);
+          result->Success();
+          return;
+        }
         const bool* on_top = std::get_if<bool>(call.arguments());
         if (call.method_name() != "setAlwaysOnTop" || !on_top) {
           result->NotImplemented();
@@ -142,6 +148,18 @@ bool FlutterWindow::OnCreate() {
   flutter_controller_->ForceRedraw();
 
   return true;
+}
+
+void FlutterWindow::SetOpacity(double opacity) {
+  HWND window = GetHandle();
+  LONG_PTR style = GetWindowLongPtr(window, GWL_EXSTYLE);
+  if (opacity >= 1) {
+    SetWindowLongPtr(window, GWL_EXSTYLE, style & ~WS_EX_LAYERED);
+    return;
+  }
+  SetWindowLongPtr(window, GWL_EXSTYLE, style | WS_EX_LAYERED);
+  SetLayeredWindowAttributes(window, 0, static_cast<BYTE>(opacity * 255),
+                             LWA_ALPHA);
 }
 
 void FlutterWindow::EnterFullscreen() {

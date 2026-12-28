@@ -25,6 +25,7 @@ Future<void> main(List<String> args) async {
   void apply() {
     sounds.volume = game.volume;
     setAlwaysOnTop(game.alwaysOnTop);
+    setWindowOpacity(game.opacity);
   }
 
   apply();

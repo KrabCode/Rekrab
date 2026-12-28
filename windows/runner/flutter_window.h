@@ -27,6 +27,7 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void SetOpacity(double opacity);
   void EnterFullscreen();
   void ReportFullscreen();
 

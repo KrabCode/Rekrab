@@ -33,6 +33,8 @@ const winSlide = Duration(milliseconds: 1000);
 /// What saves from the first version called the player types.
 const _oldNames = {'shrimp': 'station', 'lobster': 'nit', 'shark': 'tag'};
 
+const minOpacity = .3;
+
 const _historyLimit = 500;
 
 class Game extends ChangeNotifier {
@@ -75,6 +77,9 @@ class Game extends ChangeNotifier {
   double volume = .5;
   double zoom = 1;
   bool alwaysOnTop = false;
+
+  /// Of the whole window. Never so low that it cannot be found again.
+  double opacity = 1;
   bool autoUpdate = false;
 
   /// The last raise used to open the pot, in big blinds.
@@ -174,6 +179,11 @@ class Game extends ChangeNotifier {
 
   void setZoom(double value) {
     zoom = value;
+    _changed();
+  }
+
+  void setOpacity(double value) {
+    opacity = value.clamp(minOpacity, 1);
     _changed();
   }
 
@@ -544,6 +554,7 @@ class Game extends ChangeNotifier {
         'volume': volume,
         'zoom': zoom,
         'alwaysOnTop': alwaysOnTop,
+        'opacity': opacity,
         'autoUpdate': autoUpdate,
         'openSize': openSize,
         'speed': speed,
@@ -570,6 +581,7 @@ class Game extends ChangeNotifier {
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     zoom = (j['zoom'] as num? ?? 1).toDouble();
     alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;
+    opacity = (j['opacity'] as num? ?? 1).toDouble().clamp(minOpacity, 1);
     autoUpdate = j['autoUpdate'] as bool? ?? false;
     openSize = (j['openSize'] as num? ?? 3).toDouble();
     speed = (j['speed'] as num? ?? 1).toDouble();
