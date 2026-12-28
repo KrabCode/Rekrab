@@ -118,7 +118,12 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
       strength += switch (e.kind) {
         EventKind.bet => loose ? 2 : (type == PlayerType.lag ? .7 : 1),
         EventKind.raise => 2,
-        EventKind.call => loose ? .25 : .5,
+        // Stations only need a real hand to call a big bet after the flop.
+        EventKind.call => !loose
+            ? .5
+            : e.street != Street.flop && e.added >= (e.potBefore - e.added) * .6
+                ? 1
+                : .25,
         _ => 0,
       };
       if (e.isAggressive && e.added > e.potBefore) strength += 1;

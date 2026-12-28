@@ -137,7 +137,7 @@ class _Style {
 final _styles = {
   PlayerType.station: _Style(
     iterations: 60,
-    reads: (_, __) => const Read(0, 1, 0),
+    reads: (view, _) => Read(0, 1, _stationRespect(view)),
     valueBet: .5,
     valueRaise: .85,
     continuationBet: .06,
@@ -177,6 +177,17 @@ final _styles = {
     callMargin: 0,
   ),
 };
+
+/// Stations put opponents on any two cards, and only big bets worry them.
+int _stationRespect(TableView view) {
+  final size = view.toCall / (view.pot - view.toCall);
+  if (view.street == Street.flop) return size >= .95 ? 1 : 0;
+  return size >= .95
+      ? 2
+      : size >= .6
+          ? 1
+          : 0;
+}
 
 int _iterations(int full, double effort) => max(30, (full * effort).round());
 

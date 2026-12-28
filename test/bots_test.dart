@@ -1,9 +1,12 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rekrab/bots/bot.dart';
 import 'package:rekrab/bots/ranges.dart';
 import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/cards.dart';
+import 'package:rekrab/engine/holdem.dart';
 
 void main() {
   test('starting hands are ordered sensibly', () {
@@ -19,5 +22,44 @@ void main() {
     final eq = equity(parseCards('As Ad'), const [], const [Read(0, 1, 0)],
         Random(1), 20000);
     expect(eq, closeTo(.852, .015));
+  });
+
+  /// How often a station in the big blind calls a river bet, in 100 tries.
+  int stationCalls(String hole, int bet) {
+    final mine = parseCards(hole), board = parseCards('3h 3c 7h Jc 6h');
+    final rest = [
+      for (var c = 0; c < 52; c++)
+        if (!mine.contains(c) && !board.contains(c)) c
+    ];
+    final h = HoldemHand(
+        stacks: List.filled(6, 2000),
+        button: 0,
+        smallBlind: 5,
+        bigBlind: 10,
+        deck: [...rest.take(12), ...board, ...rest.skip(12)])
+      ..act(const PlayerAction.raise(100));
+    for (var i = 0; i < 4; i++) {
+      h.act(const PlayerAction.fold());
+    }
+    while (h.street != Street.river) {
+      h.toAct == null ? h.advance() : h.act(const PlayerAction.call());
+    }
+    h
+      ..act(const PlayerAction.call())
+      ..act(PlayerAction.raise(bet))
+      ..seats[2].hole = mine;
+    final view = TableView.of(h, 2);
+    final random = Random(1);
+    return [
+      for (var i = 0; i < 100; i++) decide(view, PlayerType.station, random)
+    ].where((a) => a.move != Move.fold).length;
+  }
+
+  test('stations call too much, but not all in with king high', () {
+    expect(stationCalls('Kd 8s', 1900), lessThan(5));
+    expect(stationCalls('Kd 8s', 60), greaterThan(80));
+    expect(stationCalls('Kd 8s', 200), lessThan(20));
+    expect(stationCalls('7d 5s', 200), greaterThan(80));
+    expect(stationCalls('6d 5s', 120), greaterThan(80));
   });
 }

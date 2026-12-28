@@ -63,6 +63,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - How much they defend depends on the raiser's position and the raise size, in
   `ranges.dart`. `tool/fold_rates.dart` counts folds by spot. TAGs in the BB
   should fold about 40% to BTN, 48% to CO and 64% to UTG, like the solver.
+- Stations put you on any two cards, except against bets of 60% pot or more on
+  the turn and river, or about pot on the flop.
 
 ## Gotchas
 
