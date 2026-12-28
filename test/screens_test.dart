@@ -313,6 +313,17 @@ void main() {
     expect(find.textContaining('Top '), findsOneWidget);
     await _shot(tester, '14_chart');
     await pointer.removePointer();
+    await tester.tap(find.text('Facing a re-raise'));
+    await tester.pump();
+    await tester.tap(find.text('CO').first);
+    await tester.pump();
+    await _shot(tester, '20_chart_reraise');
+    await tester.tap(find.text('Tight'));
+    await tester.pump();
+    await tester.tap(find.text('Facing two raises'));
+    await tester.pump();
+    expect(find.text('Tight'), findsNothing);
+    await _shot(tester, '21_chart_two_raises');
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
 

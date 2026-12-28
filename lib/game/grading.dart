@@ -24,8 +24,15 @@ Future<Decision> gradeInBackground(TableView view, PlayerAction action,
   final all = [
     for (var o = 0; o < options.length; o++) [for (final p in parts) ...p[o]]
   ];
-  return judge(view, action, options, all, types, random);
+  return compute(
+      _judge, (view, action, options, all, types, random.nextInt(1 << 31)));
 }
+
+Decision _judge(
+        (TableView, PlayerAction, List<PlayerAction>, Rollouts,
+                List<PlayerType?>, int)
+            job) =>
+    judge(job.$1, job.$2, job.$3, job.$4, job.$5, Random(job.$6));
 
 Rollouts _work((TableView, List<PlayerAction>, List<PlayerType?>, int) job) =>
     playOut(job.$1, job.$2, job.$3, job.$4, fullRollouts ~/ _workers);

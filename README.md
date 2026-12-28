@@ -20,6 +20,41 @@ Versions before 1.0.10 have to be replaced by hand with a new download.
 
 Your bankroll and history are kept in `%APPDATA%\Rekrab`, so updating or moving the app does not lose them.
 
+## How decisions are graded
+
+Every decision is Good, Close, a Mistake or a Blunder. The coach only uses what you could see at the time, plus the
+opponents' types. It never looks at their cards or at how the hand ended.
+
+**Before the flop** your play is compared to a chart for your position and what happened before you: first in, over
+limpers, facing a raise, facing a re-raise, or facing both. Against a raiser who plays much tighter or looser than usual,
+a chart that fits their range is used instead. The further a hand is from the chart, the worse the grade. Spots without
+a chart, such as limping and then facing a raise, use a ranking of all starting hands.
+
+**After the flop**, and before it when a call costs a large part of your stack, every option is played out:
+
+1. The options are folding, checking or calling, betting 33%, 67% or 100% of the pot, all in when that is not far above
+   the pot, and the size you chose.
+2. Opponents are dealt hands that fit their type and what they have done so far.
+3. The rest of the hand is played 2400 times for each option, with the same cards for every option. Opponents play like
+   the bots, and you carry on as a solid tight-aggressive player.
+4. The grade is how many chips your choice loses on average against the best option, as a share of the pot: up to 5% is
+   Good, up to 15% Close, up to 40% a Mistake, and more is a Blunder. A gap that could be chance does not count.
+
+A bet with a weak hand is called a good bluff when it earns at least as much as not betting, and opponents fold
+often enough to pay for it.
+
+Clear mistakes are reliable, close spots are not. This is not a solver: it finds what works against these opponents,
+not balanced play that nobody could exploit.
+
+## Preflop chart sources
+
+- *The Course* by Ed Miller: the starting point for opening and facing a raise
+- [Quintace solver articles](https://quintace-external.github.io/articles/ad-hoc/books/book-1/): opening sizes and defending the big blind
+- [PokerStrategy 6-max ranges](https://www.pokerstrategy.com/strategy/bss/no-limit-6-max-preflop-ranges/): opening, facing a raise and facing a re-raise
+- [BetterPoker on cold 4-bets](https://betterpoker.vercel.app/learn/preflop-mastery/facing-3bets-and-4-betting/cold-4bets-and-cold-calls): facing a raise and a re-raise
+
+The charts are for stacks of 100 big blinds, blended from these and tested against the bots. They are not copied from a solver.
+
 ## Development
 
 - `lib/engine`: hand evaluator and betting rules, pure Dart

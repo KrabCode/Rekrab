@@ -102,6 +102,67 @@ void main() {
     expect(d.reason, 'AA from UTG is a raise facing a BTN raise.');
   });
 
+  test('re-raised pots have charts, with a tighter one against a nit', () {
+    // Seat 3 opens and the button raises again.
+    HoldemHand reraised(String hole) {
+      final h = deal(hole)..act(const PlayerAction.raise(25));
+      h
+        ..act(fold)
+        ..act(fold)
+        ..act(const PlayerAction.raise(75));
+      return h;
+    }
+
+    Decision against(PlayerType type, String hole, PlayerAction action) {
+      final h = reraised(hole)
+        ..act(fold)
+        ..act(fold);
+      return reviewPreflop(TableView.of(h, 3), action, List.filled(6, type));
+    }
+
+    final tag = against(PlayerType.tag, 'As Qs', call);
+    expect(tag.grade, Grade.good);
+    expect(tag.reason, 'AQs from UTG is a call facing a BTN re-raise.');
+    expect((tag.chart!.kind, tag.chart!.position, tag.chart!.raiser),
+        (ChartKind.vsReraise, 3, 0));
+    final nit = against(PlayerType.nit, 'As Qs', fold);
+    expect(nit.grade, Grade.good);
+    expect(nit.reason, 'AQs from UTG is a fold facing a tight BTN re-raise.');
+    expect(Decision.fromJson(nit.toJson()).chart!.raiser, tightRaiser);
+    expect(against(PlayerType.tag, 'As Ad', fold).grade, Grade.blunder);
+    expect(against(PlayerType.tag, 'Ks Qd', call).grade, isNot(Grade.good));
+
+    final blind = reraised('As Ad');
+    final cold = reviewPreflop(
+        TableView.of(blind, 1), fold, List.filled(6, PlayerType.tag));
+    expect(cold.chart!.kind, ChartKind.cold);
+    expect(Decision.fromJson(cold.toJson()).chart!.kind, ChartKind.cold);
+  });
+
+  test('a bet with nothing that gets enough folds is a good bluff', () {
+    // The big blind checks the river after calling once before the flop.
+    HoldemHand checkedTo(String hole, String board) {
+      final h = deal(hole, board)..act(const PlayerAction.raise(25));
+      for (var i = 0; i < 4; i++) {
+        h.act(fold);
+      }
+      h.act(call);
+      while (h.street != Street.river || h.toAct != 3) {
+        h.toAct == null ? h.advance() : h.act(call);
+      }
+      return h;
+    }
+
+    final air = checkedTo('6s 5s', 'Ah Kd Qc 9h 2c');
+    final bluff = grade(air, const PlayerAction.raise(18));
+    expect(bluff.grade, Grade.good);
+    expect(bluff.reason, matches(r'Good bluff: \d+% folds, \d+% needed\.$'));
+    expect(grade(air, call).reason, isNot(contains('Good bluff')));
+    final value = checkedTo('As Ad', 'Ah Kd Qc 9h 2c');
+    expect(grade(value, const PlayerAction.raise(18)).reason,
+        isNot(contains('bluff')));
+  });
+
   test('saved decisions keep their chart, older raise charts are dropped', () {
     final h = deal('As Ad')..act(const PlayerAction.raise(25));
     final json = grade(h, call).toJson();
@@ -129,9 +190,12 @@ void main() {
         ChartSpot(ChartKind.open, p),
         ChartSpot(ChartKind.limped, p),
         for (final raiser in raisersBefore(p)) ChartSpot.vsRaise(p, raiser),
-      ]
+        for (final raiser in reraisersAfter(p))
+          ChartSpot.vsReraise(p, raiser),
+      ],
+      const ChartSpot(ChartKind.cold, 0),
     ];
-    expect(spots.length, 12 + 15);
+    expect(spots.length, 12 + 15 + 15 + 5 + 1);
     for (final ChartSpot(:chart) in spots) {
       expect(all.containsAll({...chart.raise, ...chart.call}), isTrue);
       expect(chart.raise.intersection(chart.call), isEmpty);

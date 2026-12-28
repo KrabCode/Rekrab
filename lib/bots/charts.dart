@@ -58,7 +58,7 @@ Iterable<String> _expand(String part) sync* {
   }
 }
 
-enum ChartKind { open, limped, vsRaise }
+enum ChartKind { open, limped, vsRaise, vsReraise, cold }
 
 /// Points at one chart. Positions are indexes into [positionName].
 class ChartSpot {
@@ -66,16 +66,23 @@ class ChartSpot {
   const ChartSpot.vsRaise(this.position, int this.raiser)
       : kind = ChartKind.vsRaise;
 
+  /// After opening from [position].
+  const ChartSpot.vsReraise(this.position, int this.raiser)
+      : kind = ChartKind.vsReraise;
+
   final ChartKind kind;
   final int position;
 
-  /// Who raised first, for [ChartKind.vsRaise].
+  /// Who raised first for [ChartKind.vsRaise], or raised again for
+  /// [ChartKind.vsReraise], where it can be [tightRaiser].
   final int? raiser;
 
   PreflopChart get chart => switch (kind) {
         ChartKind.open => _open[position],
         ChartKind.limped => _limped[position],
         ChartKind.vsRaise => _vsRaise[position]![raiser]!,
+        ChartKind.vsReraise => _vsReraise[position]![raiser]!,
+        ChartKind.cold => _coldChart,
       };
 }
 
@@ -166,8 +173,55 @@ final _vsRaise = {
   },
 };
 
+/// Stands in for the raiser when a tight player raises again.
+const tightRaiser = -1;
+
+/// By the position that opened, then by who raised again. Starts from
+/// PokerStrategy, whose ranges against a 3-bet are listed the same way.
+final _vsReraise = {
+  3: {
+    for (final p in [4, 5, 0])
+      p: PreflopChart('KK+ AKs AKo', '22+ AJs+ A5s KJs+'),
+    1: PreflopChart('KK+ AKs AKo', '22+ ATs+ A5s KJs+ AQo'),
+    2: PreflopChart('KK+ AKs AKo', '22+ ATs+ A5s KTs+ QJs JTs AQo'),
+    tightRaiser: _vsTightReraise,
+  },
+  4: {
+    for (final p in [5, 0])
+      p: PreflopChart('QQ+ AKs A5s AKo', '22+ ATs+ KJs+ QJs'),
+    for (final p in [1, 2])
+      p: PreflopChart('QQ+ AKs A5s AKo', '22+ ATs+ KTs+ QJs JTs AQo'),
+    tightRaiser: _vsTightReraise,
+  },
+  5: {
+    0: PreflopChart('QQ+ AKs A5s A4s AKo', '22+ ATs+ KTs+ QJs JTs AQo'),
+    for (final p in [1, 2])
+      p: PreflopChart('QQ+ AKs A5s A4s AKo',
+          '22+ ATs+ K9s+ QTs+ JTs T9s 98s 87s AJo+'),
+    tightRaiser: _vsTightReraise,
+  },
+  0: {
+    for (final p in [1, 2])
+      p: PreflopChart('JJ+ AKs A5s A4s AKo',
+          '22+ ATs+ A3s A2s K9s+ QTs+ J9s+ T8s+ 97s+ 87s 76s 65s AJo+'),
+    tightRaiser: _vsTightReraise,
+  },
+  1: {
+    2: PreflopChart('JJ+ AKs A5s A4s AKo',
+        '22+ AJs+ KJs+ QJs JTs T9s 98s AQo'),
+    tightRaiser: _vsTightReraise,
+  },
+};
+final _vsTightReraise = PreflopChart('KK+', '22+ AKs AKo');
+
+/// Facing a raise and a re-raise with nothing in the pot but a blind.
+final _coldChart = PreflopChart('QQ+ AKs A5s AKo', '22+ AQs');
+
 /// The raisers there is a chart for, from the tightest to the loosest.
 List<int> raisersBefore(int position) => [...?_vsRaise[position]?.keys];
+
+/// The same for those who can raise again after an open from [position].
+List<int> reraisersAfter(int position) => [...?_vsReraise[position]?.keys];
 
 /// The share of all starting hands in [hands].
 double shareOf(Set<String> hands) =>

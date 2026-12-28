@@ -37,14 +37,19 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - It only uses what the player could see, plus the opponents' types. Never
   their cards or the result.
-- Preflop, up to one raise: graded against `lib/bots/charts.dart`. Re-raised
-  pots, and limping then facing a raise, still use the older hand ranking in
-  `ranges.dart`.
+- Preflop, up to one re-raise: graded against `lib/bots/charts.dart`. Limping or
+  calling and then facing a raise, and pots with three raises, still use the
+  older hand ranking in `ranges.dart`.
 - A raiser much tighter or looser than a TAG is looked up in the chart of the
-  position that opens about as much, such as UTG for a station on the BTN.
+  position that opens about as much, such as UTG for a station on the BTN. A nit
+  who re-raises has a chart of their own, "Tight".
 - Postflop: deals opponents hands that fit their actions, plays every option
   to the end many times and grades the chips lost against the best one. A gap
   has to be bigger than chance to count.
+- "Good bluff" needs a Good bet that beats not betting, under 70% of a fair
+  share of equity, and enough folds to pay for it without any equity.
+- The charts assume 100 big blinds. A call of 25% of the stack or more is played
+  out with the real stacks instead. At 40 big blinds small pairs still earn.
 - Assumes the player continues as a TAG and opponents play like the bots. Clear
   mistakes are reliable, close spots are not. It is not a solver.
 
@@ -59,7 +64,11 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   PokerStrategy defends 8% against UTG and 25% against CO, the solver about 36%
   and 40 to 52%. The charts sit between, closer to the solver.
 - `tool/hand_values.dart` backs up the calls: they earn chips in every chart.
-  Do not use it for 3-bets, it likes too many of them against the bots.
+  Do not use it for 3-bets, it likes too many of them against the bots. Running
+  `again` takes about 5 minutes for one pass.
+- Facing a re-raise starts from PokerStrategy, which lists every pair of
+  positions. KQo and most AJo came out, they lose chips against the bots.
+- The sources are listed in `README.md`, along with how grading works.
 - Small pairs stay in as calls: they earn well against the bots, though
   published ranges mostly fold them against tight raises.
 
@@ -83,5 +92,4 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Ideas
 
-- Charts for re-raised pots.
 - Settle how TAG, LAG and Nit rank. Stations are clearly the weakest.

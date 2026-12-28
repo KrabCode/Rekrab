@@ -11,15 +11,25 @@ String _kindName(ChartKind kind) => switch (kind) {
       ChartKind.open => 'First in',
       ChartKind.limped => 'Over limpers',
       ChartKind.vsRaise => 'Facing a raise',
+      ChartKind.vsReraise => 'Facing a re-raise',
+      ChartKind.cold => 'Facing two raises',
     };
 
 /// Table order, as indexes into [positionName].
 const _positions = [3, 4, 5, 0, 1, 2];
 
-/// The big blind is never first in, and nobody raises before UTG.
+/// The big blind is never first in, nobody raises before UTG, and two raises
+/// need two players.
 bool _exists(ChartKind kind, int position) => switch (kind) {
-      ChartKind.open => position != 2,
+      ChartKind.open || ChartKind.vsReraise => position != 2,
+      ChartKind.cold => position != 3 && position != 4,
       _ => position != 3,
+    };
+
+List<int> _raisers(ChartKind kind, int position) => switch (kind) {
+      ChartKind.vsRaise => raisersBefore(position),
+      ChartKind.vsReraise => reraisersAfter(position),
+      _ => const [],
     };
 
 void openChart(BuildContext context, {ChartSpot? spot, List<int>? hole}) =>
@@ -52,18 +62,21 @@ class _ChartScreenState extends State<ChartScreen> {
         _kind = kind;
         _position = _exists(kind, position) ? position : 0;
         if (raiser != null) _raiser = raiser;
-        final raisers = raisersBefore(_position);
-        if (kind == ChartKind.vsRaise && !raisers.contains(_raiser)) {
-          _raiser = raisers.last;
+        final raisers = _raisers(kind, _position);
+        if (raisers.isNotEmpty && !raisers.contains(_raiser)) {
+          _raiser = raisers.lastWhere((p) => p != tightRaiser);
         }
       });
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final chart = (_kind == ChartKind.vsRaise
-            ? ChartSpot.vsRaise(_position, _raiser)
-            : ChartSpot(_kind, _position))
+    final raisers = _raisers(_kind, _position);
+    final chart = switch (_kind) {
+      ChartKind.vsRaise => ChartSpot.vsRaise(_position, _raiser),
+      ChartKind.vsReraise => ChartSpot.vsReraise(_position, _raiser),
+      _ => ChartSpot(_kind, _position),
+    }
         .chart;
     final raise = shareOf(chart.raise), call = shareOf(chart.call);
     final free = _kind == ChartKind.limped && _position == 2;
@@ -101,7 +114,7 @@ class _ChartScreenState extends State<ChartScreen> {
                           for (final kind in ChartKind.values)
                             _choice(_kindName(kind), kind == _kind,
                                 () => _show(kind, _position)),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
                           Wrap(
                             children: [
                               for (final p in _positions)
@@ -110,18 +123,22 @@ class _ChartScreenState extends State<ChartScreen> {
                                       () => _show(_kind, p)),
                             ],
                           ),
-                          if (_kind == ChartKind.vsRaise) ...[
-                            const SizedBox(height: 16),
+                          if (raisers.isNotEmpty) ...[
+                            const SizedBox(height: 10),
                             const Text('Raiser', style: TextStyle(color: mist)),
                             Wrap(
                               children: [
-                                for (final p in raisersBefore(_position))
-                                  _choice(positionName(p), p == _raiser,
+                                for (final p in raisers)
+                                  _choice(
+                                      p == tightRaiser
+                                          ? 'Tight'
+                                          : positionName(p),
+                                      p == _raiser,
                                       () => _show(_kind, _position, p)),
                               ],
                             ),
                           ],
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 14),
                           _legend('Raise', foam, raise),
                           if (chart.call.isNotEmpty)
                             _legend('Call', _callColor, call),

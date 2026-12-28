@@ -132,6 +132,10 @@ class Decision {
         chart: switch (j['chart']) {
           ['vsRaise', final int position, final int raiser] =>
             ChartSpot.vsRaise(position, raiser),
+          ['vsReraise', final int position, final int raiser] =>
+            ChartSpot.vsReraise(position, raiser),
+          ['cold', final int position, ...] =>
+            ChartSpot(ChartKind.cold, position),
           ['open', final int position, ...] =>
             ChartSpot(ChartKind.open, position),
           ['limped', final int position, ...] =>
@@ -182,8 +186,21 @@ ChartSpot? chartSpot(TableView view, List<PlayerType?> types) {
     return ChartSpot(
         view.limpers > 0 ? ChartKind.limped : ChartKind.open, position);
   }
-  if (view.preflopRaises > 1) return null;
   final raiser = view.positionOf(view.lastAggressor!);
+  if (view.preflopRaises == 2) {
+    if (view.hasRaised) {
+      if (!reraisersAfter(position).contains(raiser)) return null;
+      final tight =
+          readOpponent(view, view.lastAggressor!, types: types).to <= .05;
+      return ChartSpot.vsReraise(position, tight ? tightRaiser : raiser);
+    }
+    final acted = view.preflop
+        .any((e) => e.seat == view.seat && e.kind != EventKind.blind);
+    return acted || position == 3 || position == 4
+        ? null
+        : ChartSpot(ChartKind.cold, position);
+  }
+  if (view.preflopRaises > 2) return null;
   final charted = raisersBefore(position);
   // Limping and then facing a raise has no chart.
   if (!charted.contains(raiser)) return null;
@@ -240,7 +257,7 @@ Decision reviewPreflop(
     grade0 = Grade.mistake;
   } else if (action.move == Move.fold) {
     // Folding the bottom of the range costs little, folding the top a lot.
-    grade0 = hand <= .05
+    grade0 = hand <= (raises > 1 ? .025 : .05)
         ? Grade.blunder
         : hand <= played / 2
             ? Grade.mistake
@@ -262,7 +279,9 @@ Decision reviewPreflop(
         : Grade.mistake;
   } else {
     // Calling with a hand that wants a raise.
-    grade0 = raises == 0 || hand <= .02 ? Grade.mistake : Grade.close;
+    grade0 = raises == 0 || raises == 1 && hand <= .02
+        ? Grade.mistake
+        : Grade.close;
   }
   var grade = grade0;
 
@@ -275,6 +294,9 @@ Decision reviewPreflop(
     0 => spot!.kind == ChartKind.limped ? ' over limpers' : '',
     1 => ' facing a ${_width(raiser!, spot?.raiser)}'
         '${positionName(raiser)} raise',
+    2 => ' facing a '
+        '${spot?.raiser == tightRaiser ? 'tight ' : ''}'
+        '${positionName(raiser!)} re-raise',
     _ => ' facing a re-raise',
   };
   var reason = free && action.move == Move.fold
@@ -283,8 +305,11 @@ Decision reviewPreflop(
 
   if (action.move == Move.raise && grade.index < Grade.mistake.index) {
     final bb = view.bigBlind;
-    final usual =
-        raises == 0 ? bb * (3 + view.limpers) : view.currentBet * 4;
+    final usual = switch (raises) {
+      0 => bb * (3 + view.limpers),
+      1 => view.currentBet * 4,
+      _ => (view.currentBet * 2.5).round(),
+    };
     if (action.to > usual * 3 && action.to > view.minRaiseTo) {
       grade = Grade.mistake;
       reason += ' Far too big, around $usual is enough.';
@@ -440,8 +465,10 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     chosen: actionLabel(view, action),
     best: actionLabel(view, options[grade == Grade.good ? chosen : best]),
     grade: grade,
-    reason:
-        _explain(view, action, options[best], grade, eq),
+    reason: _explain(view, action, options[best], grade, eq,
+        bluff: grade == Grade.good && _beatsNotBetting(options, values, chosen)
+            ? _bluff(view, action, eq, types, random)
+            : null),
     cost: grade == Grade.good ? 0 : cost,
     equity: eq,
     options: [
@@ -449,6 +476,58 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
         OptionValue(actionLabel(view, options[i]), values[i])
     ],
   );
+}
+
+bool _beatsNotBetting(
+    List<PlayerAction> options, List<double> values, int chosen) {
+  if (options[chosen].move != Move.raise) return false;
+  for (var i = 0; i < options.length; i++) {
+    if (options[i].move != Move.raise && values[i] > values[chosen]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Names a bet with a weak hand that enough folds pay for.
+String? _bluff(TableView view, PlayerAction action, double eq,
+    List<PlayerType?> types, Random random) {
+  final fair = 1 / (view.opponents.length + 1);
+  if (view.street == Street.preflop || eq > fair * .7) return null;
+  final risk = action.to - view.bets[view.seat];
+  final need = risk / (risk + view.pot);
+  final folds = foldsTo(view, action, types, random);
+  if (folds < need) return null;
+  return 'Good bluff: ${(folds * 100).round()}% folds, '
+      '${(need * 100).round()}% needed.';
+}
+
+/// How often everyone folds to a bet or raise right away.
+double foldsTo(TableView view, PlayerAction action, List<PlayerType?> types,
+    Random random, {int count = 600}) {
+  final reads = {
+    for (final seat in view.opponents)
+      seat: readOpponent(view, seat, types: types)
+  };
+  var folds = 0;
+  for (var n = 0; n < count; n++) {
+    final used = {...view.hole, ...view.board};
+    final holes = <int, List<int>>{};
+    for (final seat in [...view.opponents]..shuffle(random)) {
+      used.addAll(holes[seat] = reads[seat]!.sample(used, view.board, random));
+    }
+    final hand = view.imagine(holes, const [])..act(action);
+    while (!hand.finished) {
+      final seat = hand.toAct;
+      if (seat == null || seat == view.seat) break;
+      final reply = decide(TableView.of(hand, seat), types[seat]!, random,
+          effort: .12);
+      if (reply.move != Move.fold) break;
+      hand.act(reply);
+    }
+    if (hand.finished) folds++;
+  }
+  return folds / count;
 }
 
 double _mean(List<double> values) =>
@@ -462,13 +541,13 @@ double _standardError(List<double> values) {
 }
 
 String _explain(TableView view, PlayerAction action, PlayerAction best,
-    Grade grade, double eq) {
+    Grade grade, double eq, {String? bluff}) {
   final win = '${(eq * 100).round()}%';
   final need = '${(view.potOdds * 100).round()}%';
   final facts = view.toCall > 0
       ? '$win equity, $need needed to call.'
       : '$win equity.';
-  if (grade == Grade.good) return facts;
+  if (grade == Grade.good) return bluff == null ? facts : '$facts $bluff';
 
   final advice = switch ((action.move, best.move)) {
     (Move.fold, _) when view.toCall == 0 =>
