@@ -30,10 +30,6 @@ const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
 const winHold = Duration(milliseconds: 1000);
 const winSlide = Duration(milliseconds: 1000);
 
-/// How long a grade stays up before a folded hand is skipped. The light in
-/// the bottom bar is over by then.
-const gradeRead = Duration(milliseconds: 2400);
-
 /// What saves from the first version called the player types.
 const _oldNames = {'shrimp': 'station', 'lobster': 'nit', 'shark': 'tag'};
 
@@ -86,6 +82,10 @@ class Game extends ChangeNotifier {
 
   /// How many times faster than normal the table plays.
   double speed = 1;
+
+  /// How long a result stays up before the table moves on by itself, in
+  /// seconds. The speed does not change it.
+  double resultPause = 2.5;
   final List<HandRecord> history = [];
   final Map<String, (int hands, int net)> results = {};
 
@@ -123,6 +123,8 @@ class Game extends ChangeNotifier {
   int _run = 0;
 
   double get _tempo => pace / speed;
+  Duration get _resultPause =>
+      Duration(milliseconds: (resultPause * 1000 * pace).round());
   Stakes get stakes => allStakes[stakesIndex];
   bool get handRunning => hand != null && !hand!.finished;
   bool get grading => _ungraded > 0;
@@ -192,6 +194,11 @@ class Game extends ChangeNotifier {
 
   void setSpeed(double value) {
     speed = value;
+    _changed();
+  }
+
+  void setResultPause(double value) {
+    resultPause = value;
     _changed();
   }
 
@@ -362,7 +369,7 @@ class Game extends ChangeNotifier {
   }
 
   Future<void> _skipOnceRead(int run) async {
-    await (_read = _grading.then((_) => Future.delayed(gradeRead * pace)));
+    await (_read = _grading.then((_) => Future.delayed(_resultPause)));
     if (run == _run) skipToEnd();
   }
 
@@ -431,11 +438,11 @@ class Game extends ChangeNotifier {
     await _grading;
     if (run != _run) return;
     if (decisions.any((d) => d.grade.index >= Grade.mistake.index)) return;
-    final look = Duration(milliseconds: heroFolded ? 1500 : 2500);
     if (_autoSkipped) {
       await Future.wait([_read, Future<void>.delayed(winHold * _tempo)]);
     } else {
-      await Future<void>.delayed((winHold + winSlide + look) * _tempo);
+      await Future<void>.delayed(
+          (winHold + winSlide) * _tempo + _resultPause);
     }
     if (run == _run && autoDeal && (hand?.finished ?? false)) deal();
   }
@@ -540,6 +547,7 @@ class Game extends ChangeNotifier {
         'autoUpdate': autoUpdate,
         'openSize': openSize,
         'speed': speed,
+        'resultPause': resultPause,
         'handNumber': _handNumber,
         'results': {
           for (final e in results.entries) e.key: [e.value.$1, e.value.$2]
@@ -565,6 +573,7 @@ class Game extends ChangeNotifier {
     autoUpdate = j['autoUpdate'] as bool? ?? false;
     openSize = (j['openSize'] as num? ?? 3).toDouble();
     speed = (j['speed'] as num? ?? 1).toDouble();
+    resultPause = (j['resultPause'] as num? ?? 2.5).toDouble();
     _handNumber = j['handNumber'] as int;
     (j['results'] as Map<String, dynamic>).forEach((k, v) {
       results[k] = ((v as List)[0] as int, v[1] as int);

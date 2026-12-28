@@ -128,7 +128,11 @@ void main() {
   });
 
   test('the next hand waits until a skipped fold can be read', () async {
-    final game = Game(random: Random(1), pace: .1, grader: quickGrader)
+    final path = '${dir.path}/save.json';
+    expect(Game().resultPause, 2.5);
+    Game(save: SaveFile(path)).setResultPause(6);
+    final game = Game(
+        save: SaveFile(path), random: Random(1), pace: .1, grader: quickGrader)
       ..setSkipFolded(true)
       ..setGradeLive(false)
       ..setAutoDeal(true)
@@ -148,7 +152,7 @@ void main() {
           while (identical(game.hand, h) && clock.elapsedMilliseconds < 2000) {
             await Future<void>.delayed(const Duration(milliseconds: 5));
           }
-          expect(clock.elapsedMilliseconds, inInclusiveRange(235, 1500));
+          expect(clock.elapsedMilliseconds, inInclusiveRange(595, 1700));
           game.leave();
           return;
         }
