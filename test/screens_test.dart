@@ -90,7 +90,9 @@ void main() {
       await tester.pump();
     }
     expect(postflop && showdown, isTrue);
-    await _shot(tester, '10_pot_slide');
+    await _shot(tester, '10_pot_hold');
+    await tester.pump(const Duration(milliseconds: 650));
+    await _shot(tester, '11_pot_slide');
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('Sound'), findsNothing);
@@ -142,5 +144,6 @@ void main() {
     await tester.pump();
     expect(game.stack, 1000);
     expect(find.byType(CrabButton), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
   });
 }

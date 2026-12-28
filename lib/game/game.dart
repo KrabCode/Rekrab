@@ -25,6 +25,10 @@ const allStakes = [Stakes(1, 2), Stakes(2, 5), Stakes(5, 10), Stakes(10, 20)];
 const buyIn = 1000;
 const hero = 0;
 const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Gil'];
+/// How long the result stands before the pot moves, and how long it moves.
+const winHold = Duration(milliseconds: 1000);
+const winSlide = Duration(milliseconds: 1000);
+
 /// What saves from the first version called the player types.
 const _oldNames = {'shrimp': 'station', 'lobster': 'nit', 'shark': 'tag'};
 
@@ -233,10 +237,11 @@ class Game extends ChangeNotifier {
       }
       notifyListeners();
     }
-    if (sound && !_skipping) onWin?.call();
     _settle();
     _changed();
     _scheduleAutoDeal();
+    await Future<void>.delayed(winHold * pace);
+    if (run == _run && sound && !_skipping) onWin?.call();
   }
 
   void _announce() {
@@ -256,8 +261,8 @@ class Game extends ChangeNotifier {
     await _grading;
     if (run != _run) return;
     if (decisions.any((d) => d.grade.index >= Grade.mistake.index)) return;
-    await Future.delayed(
-        Duration(milliseconds: ((heroFolded ? 1500 : 3500) * pace).round()));
+    final look = Duration(milliseconds: heroFolded ? 1500 : 2500);
+    await Future<void>.delayed((winHold + winSlide + look) * pace);
     if (run == _run && autoDeal && (hand?.finished ?? false)) deal();
   }
 

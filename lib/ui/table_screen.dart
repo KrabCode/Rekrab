@@ -539,7 +539,7 @@ class _Pod extends StatelessWidget {
   }
 }
 
-/// Slides a handful of chips from the pot to a winner, once. The timing
+/// Holds the pot in place for a moment, then slides it to a winner. The timing
 /// matches the win sound.
 class _PotSlide extends StatelessWidget {
   const _PotSlide({required this.amount, required this.to});
@@ -547,7 +547,7 @@ class _PotSlide extends StatelessWidget {
   final int amount;
   final Offset to;
 
-  static const _pot = Offset(640, 226);
+  static const _pot = Offset(640, 192);
   static const _size = 22.0;
   static const _most = 10;
 
@@ -557,7 +557,9 @@ class _PotSlide extends StatelessWidget {
     final chips = chipsFor(amount).take(_most).toList();
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 1000),
+      duration: winHold + winSlide,
+      curve: Interval(
+          winHold.inMilliseconds / (winHold + winSlide).inMilliseconds, 1),
       builder: (_, t, __) => Stack(
         children: [
           if (t < 1)
@@ -570,7 +572,7 @@ class _PotSlide extends StatelessWidget {
   Widget _chip(int value, int i, double t) {
     final start = .15 + i * .025;
     // A sunflower spiral spreads any number of chips evenly.
-    final scatter = Offset.fromDirection(i * 2.4, 8 * sqrt(i));
+    final scatter = Offset.fromDirection(i * 2.4, 5 * sqrt(i));
     final moved =
         Interval(start, start + .5, curve: Curves.easeInOutCubic).transform(t);
     final at = Offset.lerp(_pot + scatter, to + scatter * .5, moved)!;

@@ -96,6 +96,7 @@ void main() {
       final actions =
           game.hand!.events.where((e) => e.kind != EventKind.blind);
       expect(heard, muted ? isEmpty : actions.toList());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(wins, muted ? 0 : 1);
       for (final name in [...heard.expand(soundsFor), 'win']) {
         expect(File('assets/sounds/$name.wav').existsSync(), isTrue);
