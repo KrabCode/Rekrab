@@ -21,6 +21,32 @@ class OptionValue {
       OptionValue(j[0] as String, (j[1] as num).toDouble());
 }
 
+/// Who had what in front of them when a decision was made, by seat.
+class TableSnapshot {
+  TableSnapshot.of(TableView view)
+      : button = view.button,
+        stacks = view.stacks,
+        bets = view.bets,
+        live = [
+          for (var i = 0; i < view.stacks.length; i++)
+            i == view.seat || view.opponents.contains(i)
+        ];
+
+  TableSnapshot.fromJson(Map<String, dynamic> j)
+      : button = j['button'] as int,
+        stacks = (j['stacks'] as List).cast<int>(),
+        bets = (j['bets'] as List).cast<int>(),
+        live = (j['live'] as List).cast<bool>();
+
+  final int button;
+  final List<int> stacks;
+  final List<int> bets;
+  final List<bool> live;
+
+  Map<String, dynamic> toJson() =>
+      {'button': button, 'stacks': stacks, 'bets': bets, 'live': live};
+}
+
 class Decision {
   const Decision({
     required this.street,
@@ -34,6 +60,7 @@ class Decision {
     this.cost = 0,
     this.equity,
     this.options = const [],
+    this.table,
   });
 
   final Street street;
@@ -49,6 +76,7 @@ class Decision {
   final double cost;
   final double? equity;
   final List<OptionValue> options;
+  final TableSnapshot? table;
 
   Map<String, dynamic> toJson() => {
         'street': street.name,
@@ -62,6 +90,7 @@ class Decision {
         'cost': cost,
         'equity': equity,
         'options': [for (final o in options) o.toJson()],
+        'table': table?.toJson(),
       };
 
   static Decision fromJson(Map<String, dynamic> j) => Decision(
@@ -79,6 +108,9 @@ class Decision {
           for (final o in j['options'] as List)
             OptionValue.fromJson(o as List)
         ],
+        table: j['table'] == null
+            ? null
+            : TableSnapshot.fromJson(j['table'] as Map<String, dynamic>),
       );
 }
 
@@ -207,6 +239,7 @@ Decision reviewPreflop(TableView view, PlayerAction action) {
     pot: view.pot,
     toCall: view.toCall,
     board: view.board,
+    table: TableSnapshot.of(view),
     chosen: actionLabel(view, action),
     best: switch (bestMove) {
       Move.fold => 'Fold',
@@ -334,6 +367,7 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     pot: view.pot,
     toCall: view.toCall,
     board: view.board,
+    table: TableSnapshot.of(view),
     chosen: actionLabel(view, action),
     best: actionLabel(view, options[grade == Grade.good ? chosen : best]),
     grade: grade,

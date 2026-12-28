@@ -12,6 +12,7 @@ import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/crab_button.dart';
+import 'package:rekrab/ui/mini_table.dart';
 import 'package:rekrab/ui/playing_card.dart';
 import 'package:rekrab/ui/winnings_chart.dart';
 
@@ -124,6 +125,8 @@ void main() {
 
     await tester.tap(find.text('Preflop').first);
     await tester.pumpAndSettle();
+    expect(find.byType(MiniTable),
+        findsNWidgets(game.history.first.decisions.length));
     await _shot(tester, '6_review');
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();

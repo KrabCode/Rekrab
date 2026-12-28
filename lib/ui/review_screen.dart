@@ -8,6 +8,7 @@ import '../game/game.dart';
 import '../game/hand_record.dart';
 import 'canvas.dart';
 import 'hand_log.dart';
+import 'mini_table.dart';
 import 'playing_card.dart';
 import 'theme.dart';
 
@@ -83,7 +84,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: 330, child: _list(hands)),
+                  SizedBox(width: 290, child: _list(hands)),
                   Expanded(
                     child: _selected == null
                         ? const Center(child: Text('No hand selected'))
@@ -256,7 +257,7 @@ class _HandReview extends StatelessWidget {
                 if (hand.decisions.isEmpty)
                   const Text('No decisions'),
                 for (var i = 0; i < hand.decisions.length; i++)
-                  _DecisionView(hand.decisions[i],
+                  _DecisionView(hand, hand.decisions[i],
                       key: i == target ? targetKey : null),
               ],
             ),
@@ -283,7 +284,8 @@ class _HandReview extends StatelessWidget {
 }
 
 class _DecisionView extends StatelessWidget {
-  const _DecisionView(this.decision, {super.key});
+  const _DecisionView(this.hand, this.decision, {super.key});
+  final HandRecord hand;
   final Decision decision;
 
   @override
@@ -295,19 +297,32 @@ class _DecisionView extends StatelessWidget {
       padding: const EdgeInsets.only(left: 16),
       decoration:
           BoxDecoration(border: Border(left: BorderSide(color: color, width: 5))),
-      child: Column(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: _verdict(context, color)),
+          if (d.table case final table?) ...[
+            const SizedBox(width: 16),
+            MiniTable(hand, d, table),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _verdict(BuildContext context, Color color) {
+    final d = decision;
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Text(streetName(d.street),
                   style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(width: 12),
-              CardRow(d.board, width: 24),
               const Spacer(),
-              Text(
-                  'Pot ${d.pot}${d.toCall > 0 ? ', ${d.toCall} to call' : ''}',
-                  style: const TextStyle(color: mist)),
+              if (d.toCall > 0)
+                Text('${d.toCall} to call',
+                    style: const TextStyle(color: mist)),
             ],
           ),
           const SizedBox(height: 6),
@@ -327,8 +342,7 @@ class _DecisionView extends StatelessWidget {
             for (final o in d.options) _option(o),
           ],
         ],
-      ),
-    );
+      );
   }
 
   static String _chips(double value) => value.abs() < 10
@@ -344,13 +358,13 @@ class _DecisionView extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 170,
-            child: Text(chosen ? '${o.label} (you)' : o.label,
+            width: 128,
+            child: Text(o.label,
                 style: TextStyle(
                     fontWeight: chosen ? FontWeight.w700 : FontWeight.w400)),
           ),
           SizedBox(
-              width: 56,
+              width: 46,
               child: Text(_chips(o.value), textAlign: TextAlign.right)),
           const SizedBox(width: 12),
           Expanded(
