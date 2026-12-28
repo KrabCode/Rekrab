@@ -87,6 +87,7 @@ String typeName(PlayerType type) => switch (type) {
       PlayerType.nit => 'Nit',
       PlayerType.tag => 'TAG',
       PlayerType.lag => 'LAG',
+      PlayerType.reg => 'Reg',
     };
 
 /// Cool hues only, so types never look like grades or the crab.
@@ -95,6 +96,7 @@ Color typeColor(PlayerType type) => switch (type) {
       PlayerType.nit => const Color(0xFF62D4E3),
       PlayerType.tag => const Color(0xFFB79FFF),
       PlayerType.lag => const Color(0xFFF58AC8),
+      PlayerType.reg => const Color(0xFFA9BED0),
     };
 
 String signed(num value) {

@@ -10,6 +10,7 @@ import 'chart_screen.dart';
 import 'crab_button.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
+import 'stats_screen.dart';
 import 'table_screen.dart';
 import 'theme.dart';
 import 'update_button.dart';
@@ -73,7 +74,7 @@ class LobbyScreen extends StatelessWidget {
       children: [
         Text('Rekrab', style: text.displayLarge),
         if (game.nets.isNotEmpty) ...[
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
           WinningsChart(game.nets, rekrabs: game.rekrabs),
         ],
         const Spacer(),
@@ -81,7 +82,7 @@ class LobbyScreen extends StatelessWidget {
         Text('${game.stack}',
             style: text.displayLarge!.copyWith(fontWeight: FontWeight.w300)),
         if (game.canRekrab) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 6),
           CrabButton(
             caption: t('Back to {}', [bankroll]),
             urgent: game.stack == 0,
@@ -97,6 +98,15 @@ class LobbyScreen extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
+              child: _button(t('Stats'),
+                  game.history.isEmpty ? null : () => openStats(context, game)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
               child: _button('Charts', () => openChart(context)),
             ),
             const SizedBox(width: 12),
@@ -111,10 +121,11 @@ class LobbyScreen extends StatelessWidget {
 
   Widget _button(String label, VoidCallback? onPressed) => OutlinedButton(
         style: OutlinedButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: const EdgeInsets.symmetric(horizontal: 6)),
         onPressed: onPressed,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(label, maxLines: 1),
         ),
       );

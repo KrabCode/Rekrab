@@ -21,16 +21,16 @@ String streetName(Street street) => switch (street) {
       Street.river => 'River',
     };
 
-/// Opens on [hand], or on the latest one, scrolled to [decision] when given.
+/// Shows [hands], or the whole history. Opens on [hand], or on the latest one, scrolled to [decision] when given.
 void openReview(BuildContext context, Game game,
-    {HandRecord? hand, int decision = 0}) {
+    {List<HandRecord>? hands, HandRecord? hand, int decision = 0}) {
   // Hands dealt meanwhile must not shift the list being read.
-  final hands = List.of(game.history);
+  final shown = hands ?? List.of(game.history);
   Navigator.push(
       context,
       MaterialPageRoute<void>(
           builder: (_) =>
-              ReviewScreen(hands: hands, hand: hand, decision: decision)));
+              ReviewScreen(hands: shown, hand: hand, decision: decision)));
 }
 
 class ReviewScreen extends StatefulWidget {

@@ -210,8 +210,13 @@ class _ActionBarState extends State<ActionBar> {
             const SizedBox(height: 8),
             Row(
               children: [
-                _button('Fold', 'F', const PlayerAction.fold(),
-                    usable: toCall > 0),
+                _button(
+                    widget.enabled && widget.waiting && toCall == 0
+                        ? 'Check/Fold'
+                        : 'Fold',
+                    'F',
+                    const PlayerAction.fold(),
+                    usable: toCall > 0 || widget.waiting),
                 _button(toCall == 0 ? 'Check' : 'Call $toCall', 'C',
                     const PlayerAction.call()),
                 _button(

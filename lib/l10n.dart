@@ -32,7 +32,25 @@ const words = <String, (String, String)>{
   'Exit': ('Zavřít', 'Закрити'),
   'Back to {}': ('Zpátky na {}', 'Назад до {}'),
   'Review': ('Rozbor', 'Розбір'),
-  'Settings': ('Nastavení', 'Опції'),
+  'Settings': ('Nastavení', 'Налаштування'),
+  'Stats': ('Statistiky', 'Статистика'),
+
+  // Stats
+  'Style': ('Styl', 'Стиль'),
+  'Raises over calls': ('Raise vs. call', 'Raise чи call'),
+  'Aggressive': ('Agresivní', 'Агресивно'),
+  'Passive': ('Pasivní', 'Пасивно'),
+  'Loose': ('Loose', 'Loose'),
+  'Mistakes': ('Chyby', 'Помилки'),
+  'Too loose preflop': ('Moc loose preflop', 'Занадто loose preflop'),
+  'Bad raise preflop': ('Špatný raise preflop', 'Поганий raise preflop'),
+  'Bad call': ('Špatný call', 'Поганий call'),
+  'Bad bet': ('Špatný bet', 'Поганий bet'),
+  'Wrong size': ('Špatná velikost', 'Не той розмір'),
+  'Missed bet': ('Prošvihnutý bet', 'Пропущений bet'),
+  'Bad fold': ('Špatný fold', 'Поганий fold'),
+  'Missed raise preflop': ('Prošvihnutý raise preflop', 'Пропущений raise preflop'),
+  'Too tight preflop': ('Moc tight preflop', 'Занадто tight preflop'),
   'Opponents': ('Soupeři', 'Суперники'),
   'Set all to': ('Všem dát', 'Усім дати'),
   'Out of chips': ('Došly žetony', 'Фішки скінчились'),
@@ -327,6 +345,16 @@ const _advice = <String, (String, String)>{
     'Další sázky tě vyjdou dráž, než kolik vyhraješ.',
     'Наступні ставки обійдуться дорожче, ніж виграєш.'
   ),
+  "Villain's later bets cost more than a call wins.": (
+    'Další bety soupeře tě vyjdou dráž, než kolik call vyhraje.',
+    'Наступні bet суперника обійдуться дорожче, ніж виграє call.'
+  ),
+  "Villain's later bets cost more than you win.": (
+    'Další bety soupeře tě vyjdou dráž, než kolik vyhraješ.',
+    'Наступні bet суперника обійдуться дорожче, ніж виграєш.'
+  ),
+  // In hands saved before 1.0.26.
+  'Raise for value.': ('Raise pro value.', 'Raise на value.'),
   'Bet for value.': ('Bet pro value.', 'Bet на value.'),
   'Raising gets enough folds.': (
     'Na raise bude dost foldů.',

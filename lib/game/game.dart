@@ -66,10 +66,7 @@ class Game extends ChangeNotifier {
   int stakesIndex = 1;
 
   /// Bot type by seat. The hero's seat is null.
-  List<PlayerType?> types = [
-    null, PlayerType.station, PlayerType.nit, PlayerType.station, //
-    PlayerType.lag, PlayerType.tag,
-  ];
+  List<PlayerType?> types = [null, ...List.filled(5, PlayerType.reg)];
   bool gradeLive = true;
   bool autoDeal = false;
 
@@ -116,7 +113,7 @@ class Game extends ChangeNotifier {
   bool rebuyQueued = false;
 
   /// Done as soon as the turn reaches the hero. Anything but a fold is dropped
-  /// when someone bets or raises first.
+  /// when someone bets or raises first. A fold checks when that is free.
   PlayerAction? queued;
   List<int> _botStacks = [];
   int _button = 0;
@@ -343,8 +340,8 @@ class Game extends ChangeNotifier {
 
   /// Acts now, or once it is the hero's turn. Choosing the same again undoes it.
   void choose(PlayerAction action) {
-    if (action.move == Move.fold && hand?.toCall(hero) == 0) return;
     if (heroToAct) {
+      if (action.move == Move.fold && hand!.toCall(hero) == 0) return;
       act(action);
     } else if (canQueue) {
       queued = queued?.move == action.move ? null : action;
@@ -411,7 +408,9 @@ class Game extends ChangeNotifier {
         queued = null;
         if (action != null &&
             (action.move != Move.raise || h.canRaise(hero))) {
-          act(action);
+          act(action.move == Move.fold && h.toCall(hero) == 0
+              ? const PlayerAction.call()
+              : action);
         }
         return;
       }

@@ -1,21 +1,27 @@
 import 'dart:math';
 
 import '../engine/holdem.dart';
+import 'charts.dart';
 import 'ranges.dart';
 import 'reads.dart';
+import 'reg.dart';
 import 'table_view.dart';
 
-/// Lower [effort] thinks faster but less precisely.
+/// Lower [effort] thinks faster but less precisely. Knowing the opponents'
+/// [types] sharpens what TAGs, LAGs and nits put them on after the flop.
 PlayerAction decide(TableView view, PlayerType type, Random random,
-    {double effort = 1}) {
+    {double effort = 1, List<PlayerType?>? types}) {
   final action = view.street == Street.preflop
       ? switch (type) {
           PlayerType.station => _stationPreflop(view, random),
           PlayerType.nit => _preflop(view, tightRanges, random, bluffs: 0, effort: effort),
           PlayerType.tag => _preflop(view, solidRanges, random, bluffs: .2, effort: effort),
           PlayerType.lag => _preflop(view, looseRanges, random, bluffs: .35, effort: effort),
+          PlayerType.reg => _chartPreflop(view, random, effort),
         }
-      : _postflop(view, _styles[type]!, random, effort);
+      : type == PlayerType.reg
+          ? regPostflop(view, random, effort)
+          : _postflop(view, _styles[type]!, random, effort, types);
   // Never fold for free.
   if (action.move == Move.fold && view.toCall == 0) {
     return const PlayerAction.call();
@@ -48,6 +54,29 @@ PlayerAction _stationPreflop(TableView view, Random random) {
   return hand < limit ? const PlayerAction.call() : const PlayerAction.fold();
 }
 
+/// Plays the same charts the coach grades with.
+PlayerAction _chartPreflop(TableView view, Random random, double effort) {
+  final spot = view.isBigPreflopCall
+      ? null
+      : chartSpot(view, List.filled(view.stacks.length, PlayerType.tag));
+  if (spot == null) {
+    return _preflop(view, solidRanges, random, bluffs: 0, effort: effort);
+  }
+  final name = handName(view.hole);
+  return spot.chart.raise.contains(name)
+      ? _raiseTo(view, _preflopSize(view))
+      : spot.chart.call.contains(name)
+          ? const PlayerAction.call()
+          : const PlayerAction.fold();
+}
+
+num _preflopSize(TableView view) => switch (view.preflopRaises) {
+      0 => view.bigBlind * ((view.position == 1 ? 3 : 2.5) + view.limpers),
+      1 => view.currentBet *
+          (view.inPositionTo(view.lastAggressor!) ? 3 : 3.8),
+      _ => view.currentBet * 2.3,
+    };
+
 PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
     {required double bluffs, required double effort}) {
   final hand = percentileOf(view.hole);
@@ -67,8 +96,7 @@ PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
       final open = ranges.open[view.position];
       final limpers = view.limpers;
       if (hand <= (limpers > 0 ? open * .7 : open)) {
-        final size = view.position == 1 ? 3 : 2.5;
-        return _raiseTo(view, bb * (size + limpers));
+        return _raiseTo(view, _preflopSize(view));
       }
       return limpers > 0 && hand <= open * 1.3
           ? const PlayerAction.call()
@@ -80,15 +108,14 @@ PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
           hand < limit + .10 &&
           random.nextDouble() < bluffs;
       if (hand <= ranges.threeBet || bluff) {
-        final inPosition = view.inPositionTo(view.lastAggressor!);
-        return _raiseTo(view, view.currentBet * (inPosition ? 3 : 3.8));
+        return _raiseTo(view, _preflopSize(view));
       }
       return hand <= limit
           ? const PlayerAction.call()
           : const PlayerAction.fold();
     default:
       final canReraise = view.preflopRaises == 2 ? ranges.fourBet : .01;
-      if (hand <= canReraise) return _raiseTo(view, view.currentBet * 2.3);
+      if (hand <= canReraise) return _raiseTo(view, _preflopSize(view));
       final limit = view.preflopRaises == 2
           ? ranges.continueVsThreeBet(view.position, opened: view.hasRaised)
           : view.preflopRaises == 3 && view.hasRaised
@@ -123,7 +150,8 @@ class _Style {
   final int iterations;
 
   /// What this type assumes an opponent holds.
-  final Read Function(TableView view, int seat) reads;
+  final Read Function(TableView view, int seat, List<PlayerType?>? types)
+      reads;
 
   /// Edges run from 0 (a fair share of the pot) to 1 (always winning).
   final double valueBet;
@@ -136,10 +164,13 @@ class _Style {
   final double callMargin;
 }
 
+Read _read(TableView view, int seat, List<PlayerType?>? types) =>
+    readOpponent(view, seat, types: types);
+
 final _styles = {
   PlayerType.station: _Style(
     iterations: 60,
-    reads: (view, _) => Read(0, 1, _stationRespect(view)),
+    reads: (view, _, __) => Read(0, 1, _stationRespect(view)),
     valueBet: .5,
     valueRaise: .85,
     continuationBet: .06,
@@ -149,8 +180,8 @@ final _styles = {
   ),
   PlayerType.nit: _Style(
     iterations: 150,
-    reads: (view, seat) =>
-        Read(0, .45, min(1, readOpponent(view, seat).strength)),
+    reads: (view, seat, types) => Read(
+        0, .45, min(1, readOpponent(view, seat, types: types).strength)),
     valueBet: .3,
     valueRaise: .65,
     continuationBet: .4,
@@ -160,7 +191,7 @@ final _styles = {
   ),
   PlayerType.tag: _Style(
     iterations: 350,
-    reads: readOpponent,
+    reads: _read,
     valueBet: .2,
     valueRaise: .55,
     continuationBet: .55,
@@ -170,7 +201,7 @@ final _styles = {
   ),
   PlayerType.lag: _Style(
     iterations: 350,
-    reads: readOpponent,
+    reads: _read,
     valueBet: .15,
     valueRaise: .5,
     continuationBet: .7,
@@ -194,8 +225,11 @@ int _stationRespect(TableView view) {
 int _iterations(int full, double effort) => max(30, (full * effort).round());
 
 PlayerAction _postflop(
-    TableView view, _Style style, Random random, double effort) {
-  final reads = [for (final seat in view.opponents) style.reads(view, seat)];
+    TableView view, _Style style, Random random, double effort,
+    List<PlayerType?>? types) {
+  final reads = [
+    for (final seat in view.opponents) style.reads(view, seat, types)
+  ];
   final eq = equity(view.hole, view.board, reads, random,
       _iterations(style.iterations, effort));
   final fair = 1 / (reads.length + 1);

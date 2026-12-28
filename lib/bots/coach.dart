@@ -178,42 +178,6 @@ String actionLabel(TableView view, PlayerAction action) =>
 
 // ---- Preflop ----
 
-/// Which chart covers this pot, if any. Charts assume a solid raiser, so a
-/// tighter or looser one is looked up as the position that opens as much.
-ChartSpot? chartSpot(TableView view, List<PlayerType?> types) {
-  final position = view.position;
-  if (view.preflopRaises == 0) {
-    return ChartSpot(
-        view.limpers > 0 ? ChartKind.limped : ChartKind.open, position);
-  }
-  final raiser = view.positionOf(view.lastAggressor!);
-  if (view.preflopRaises == 2) {
-    if (view.hasRaised) {
-      if (!reraisersAfter(position).contains(raiser)) return null;
-      final tight =
-          readOpponent(view, view.lastAggressor!, types: types).to <= .05;
-      return ChartSpot.vsReraise(position, tight ? tightRaiser : raiser);
-    }
-    final acted = view.preflop
-        .any((e) => e.seat == view.seat && e.kind != EventKind.blind);
-    return acted || position == 3 || position == 4
-        ? null
-        : ChartSpot(ChartKind.cold, position);
-  }
-  if (view.preflopRaises > 2) return null;
-  final charted = raisersBefore(position);
-  // Limping and then facing a raise has no chart.
-  if (!charted.contains(raiser)) return null;
-  final share = readOpponent(view, view.lastAggressor!, types: types).to;
-  double gap(int p) => (solidRanges.open[p] - share).abs();
-  var closest = raiser;
-  for (final p in charted) {
-    // Only the SB plays out of position against the BB.
-    if (p != 1 && gap(p) < gap(closest) - .02) closest = p;
-  }
-  return ChartSpot.vsRaise(position, closest);
-}
-
 Decision reviewPreflop(
     TableView view, PlayerAction action, List<PlayerType?> types) {
   final hand = percentileOf(view.hole);
@@ -374,9 +338,10 @@ List<PlayerAction> optionsFor(TableView view, PlayerAction action) {
 
 /// Plays every option to the end of the hand [count] times. Opponents hold
 /// cards that fit their actions and play their own style. The player carries
-/// on like a solid TAG.
+/// on as [self], for the coach a solid TAG.
 Rollouts playOut(TableView view, List<PlayerAction> options,
-    List<PlayerType?> types, int seed, int count) {
+    List<PlayerType?> types, int seed, int count,
+    {PlayerType self = PlayerType.tag}) {
   final random = Random(seed);
   final known = {...view.hole, ...view.board};
   final reads = {
@@ -396,14 +361,15 @@ Rollouts playOut(TableView view, List<PlayerAction> options,
     for (var o = 0; o < options.length; o++) {
       results[o].add(options[o].move == Move.fold
           ? 0
-          : _playOnce(view, options[o], holes, deck, types, Random(luck)));
+          : _playOnce(
+              view, options[o], holes, deck, types, self, Random(luck)));
     }
   }
   return results;
 }
 
 double _playOnce(TableView view, PlayerAction first, Map<int, List<int>> holes,
-    List<int> deck, List<PlayerType?> types, Random random) {
+    List<int> deck, List<PlayerType?> types, PlayerType self, Random random) {
   final hand = view.imagine(holes, deck)..act(first);
   while (!hand.finished) {
     final seat = hand.toAct;
@@ -411,7 +377,7 @@ double _playOnce(TableView view, PlayerAction first, Map<int, List<int>> holes,
       hand.advance();
       continue;
     }
-    final type = seat == view.seat ? PlayerType.tag : types[seat]!;
+    final type = seat == view.seat ? self : types[seat]!;
     hand.act(decide(TableView.of(hand, seat), type, random, effort: .12));
     if (hand.seats[view.seat].folded) break;
   }
@@ -466,6 +432,7 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     best: actionLabel(view, options[grade == Grade.good ? chosen : best]),
     grade: grade,
     reason: _explain(view, action, options[best], grade, eq,
+        callValue: values[options.indexWhere((o) => o.move == Move.call)],
         bluff: grade == Grade.good && _beatsNotBetting(options, values, chosen)
             ? _bluff(view, action, eq, types, random)
             : null),
@@ -541,7 +508,8 @@ double _standardError(List<double> values) {
 }
 
 String _explain(TableView view, PlayerAction action, PlayerAction best,
-    Grade grade, double eq, {String? bluff}) {
+    Grade grade, double eq,
+    {String? bluff, required double callValue}) {
   final win = '${(eq * 100).round()}%';
   final need = '${(view.potOdds * 100).round()}%';
   final facts = view.toCall > 0
@@ -552,12 +520,17 @@ String _explain(TableView view, PlayerAction action, PlayerAction best,
   final advice = switch ((action.move, best.move)) {
     (Move.fold, _) when view.toCall == 0 =>
       'Checking is free.',
+    (Move.fold, Move.raise) => [
+        if (callValue <= 0 && eq >= view.potOdds)
+          "Villain's later bets cost more than a call wins.",
+        eq > .5 ? 'Raise for value.' : 'Raising gets enough folds.',
+      ].join(' '),
     (Move.fold, _) => eq >= view.potOdds
         ? 'The price was good.'
         : 'Later bets make up for the price.',
     (Move.call, Move.fold) => eq < view.potOdds
         ? 'The price was too high.'
-        : 'Later bets cost more than you win.',
+        : "Villain's later bets cost more than you win.",
     (Move.call, Move.raise) => eq > .5
         ? 'Bet for value.'
         : 'Raising gets enough folds.',

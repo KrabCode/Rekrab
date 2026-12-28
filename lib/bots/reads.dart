@@ -2,12 +2,13 @@ import 'dart:math';
 
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
+import 'charts.dart';
 import 'ranges.dart';
 import 'table_view.dart';
 
 /// The four classic styles: loose-passive, tight-passive, tight-aggressive and
-/// loose-aggressive.
-enum PlayerType { station, nit, tag, lag }
+/// loose-aggressive. The regular plays close to theory instead.
+enum PlayerType { station, nit, tag, lag, reg }
 
 /// An estimate of what an opponent holds, from their actions alone.
 class Read {
@@ -135,6 +136,42 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
     }
   }
   return Read(from, to, min(strength.floor(), 5));
+}
+
+/// Which chart covers this pot, if any. Charts assume a solid raiser, so a
+/// tighter or looser one is looked up as the position that opens as much.
+ChartSpot? chartSpot(TableView view, List<PlayerType?> types) {
+  final position = view.position;
+  if (view.preflopRaises == 0) {
+    return ChartSpot(
+        view.limpers > 0 ? ChartKind.limped : ChartKind.open, position);
+  }
+  final raiser = view.positionOf(view.lastAggressor!);
+  if (view.preflopRaises == 2) {
+    if (view.hasRaised) {
+      if (!reraisersAfter(position).contains(raiser)) return null;
+      final tight =
+          readOpponent(view, view.lastAggressor!, types: types).to <= .05;
+      return ChartSpot.vsReraise(position, tight ? tightRaiser : raiser);
+    }
+    final acted = view.preflop
+        .any((e) => e.seat == view.seat && e.kind != EventKind.blind);
+    return acted || position == 3 || position == 4
+        ? null
+        : ChartSpot(ChartKind.cold, position);
+  }
+  if (view.preflopRaises > 2) return null;
+  final charted = raisersBefore(position);
+  // Limping and then facing a raise has no chart.
+  if (!charted.contains(raiser)) return null;
+  final share = readOpponent(view, view.lastAggressor!, types: types).to;
+  double gap(int p) => (solidRanges.open[p] - share).abs();
+  var closest = raiser;
+  for (final p in charted) {
+    // Only the SB plays out of position against the BB.
+    if (p != 1 && gap(p) < gap(closest) - .02) closest = p;
+  }
+  return ChartSpot.vsRaise(position, closest);
 }
 
 /// Share of the pot won on average at showdown against [reads].

@@ -63,7 +63,7 @@ _Totals _simulate(int bigBlind, int seed) {
   };
   for (var n = 0; n < _handsPerWorker; n++) {
     final types = [
-      for (var i = 0; i < 6; i++) PlayerType.values[(i + n) % 4]
+      for (var i = 0; i < 6; i++) PlayerType.values[(i + n) % PlayerType.values.length]
     ]..shuffle(random);
     final h = HoldemHand(
         stacks: List.filled(6, 1000),

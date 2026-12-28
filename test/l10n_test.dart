@@ -12,9 +12,12 @@ import 'package:rekrab/engine/evaluator.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/game/save_file.dart';
+import 'package:rekrab/game/stats.dart';
 import 'package:rekrab/game/updater.dart';
 import 'package:rekrab/l10n.dart';
 import 'package:rekrab/main.dart';
+import 'package:rekrab/ui/review_screen.dart';
+import 'package:rekrab/ui/stats_screen.dart';
 
 /// English words that are not poker terms, so none may be left over.
 final _english = RegExp(
@@ -33,6 +36,7 @@ void main() {
         expect(words.keys, contains(m[1]), reason: file.path);
       }
     }
+    expect(words.keys, containsAll(Leak.values.map((l) => l.label)));
     for (final MapEntry(:key, value: (cs, uk)) in words.entries) {
       int gaps(String s) => '{}'.allMatches(s).length;
       expect(gaps(cs), gaps(key), reason: cs);
@@ -210,6 +214,19 @@ void main() {
       await tester.tap(find.text(t('Review hands')));
       await tester.pumpAndSettle(const Duration(milliseconds: 20));
       await shot('review');
+      await tester.tap(find.text(t('Back')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 20));
+      openStats(tester.element(find.text(t('Review hands'))), game);
+      await tester.pumpAndSettle(const Duration(milliseconds: 20));
+      await shot('stats');
+      final leak = PlayerStats(game.history)
+          .leaks
+          .entries
+          .firstWhere((e) => e.value.isNotEmpty)
+          .key;
+      await tester.tap(find.text(t(leak.label)));
+      await tester.pumpAndSettle(const Duration(milliseconds: 20));
+      expect(find.byType(ReviewScreen), findsOneWidget);
       await tester.tap(find.text('Chart').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(t('Facing a re-raise')));

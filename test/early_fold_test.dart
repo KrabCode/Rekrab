@@ -190,6 +190,56 @@ void main() {
     expect(min(calls, dropped), greaterThan(0));
   });
 
+  testWidgets('check/fold checks for free and folds to a bet', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var checked = 0, folded = 0;
+    for (var seed = 0; seed < 60 && min(checked, folded) == 0; seed++) {
+      final game = Game(random: Random(seed))..setGradeLive(false);
+      await tester.pumpWidget(MaterialApp(
+          key: ValueKey(seed),
+          theme: buildTheme(),
+          home: TableScreen(game: game)));
+      game.sitDown();
+      await tester.pump();
+      final h = game.hand!;
+      while (!h.finished && !(game.canQueue && h.toCall(hero) == 0)) {
+        if (game.heroToAct) game.act(const PlayerAction.call());
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      if (!h.finished) {
+        await tester.pump();
+        expect(find.text('Check/Fold (F)'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.pump();
+        expect(game.queued?.move, Move.fold);
+        final before = h.events.where((e) => e.seat == hero).length;
+        while (!h.finished &&
+            h.events.where((e) => e.seat == hero).length == before) {
+          expect(game.heroToAct, isFalse);
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final mine = h.events.where((e) => e.seat == hero);
+        if (mine.length > before) {
+          switch (mine.last.kind) {
+            case EventKind.check:
+              checked++;
+            case EventKind.fold:
+              folded++;
+              expect(h.currentBet, greaterThan(0));
+            default:
+              fail('paid ${mine.last.kind}');
+          }
+        }
+      }
+      game.leave();
+      await tester.pump(const Duration(seconds: 6));
+    }
+    expect(min(checked, folded), greaterThan(0));
+  });
+
   testWidgets('the options never leave or move', (tester) async {
     final font = File(r'C:\Windows\Fonts\bahnschrift.ttf').readAsBytesSync();
     await tester.runAsync(() => (FontLoader('Bahnschrift')

@@ -254,4 +254,37 @@ void main() {
     final played = d.options.firstWhere((o) => o.label == d.chosen).value;
     expect(played, greaterThan(now));
   });
+
+  test('a price is only good when the call beats folding', () {
+    final board = parseCards('4s Kd Ks'), mine = parseCards('Jh Ts');
+    final rest = [
+      for (var c = 0; c < 52; c++)
+        if (!mine.contains(c) && !board.contains(c)) c
+    ];
+    final h = HoldemHand(
+        stacks: List.filled(6, 1000),
+        button: 0,
+        smallBlind: 5,
+        bigBlind: 10,
+        deck: [...rest.take(12), ...board, ...rest.skip(12)])
+      ..act(fold)
+      ..act(fold)
+      ..act(const PlayerAction.raise(30))
+      ..act(fold)
+      ..act(fold)
+      ..act(call)
+      ..advance()
+      ..act(const PlayerAction.raise(26))
+      ..seats[5].hole = mine;
+    final view = TableView.of(h, 5);
+    final options = optionsFor(view, fold);
+    final d = judge(view, fold, options, [
+      for (final o in options)
+        List.filled(100, o.move == Move.fold ? 0 : o.move == Move.call ? -1 : 20)
+    ], List.filled(6, PlayerType.tag), Random(1));
+    expect(d.reason,
+        endsWith("Villain's later bets cost more than a call wins. "
+            'Raising gets enough folds.'));
+    expect(d.reason, isNot(contains('price')));
+  });
 }

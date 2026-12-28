@@ -510,28 +510,28 @@ class TableScreen extends StatelessWidget {
         : game.heroFolded
             ? (t('Skip to the end (Space)'), game.skipToEnd)
             : (null, null);
+    const size = Size(220, 40);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
       child: label == null
           ? const SizedBox()
           : onPressed == null
               ? Text(label)
-              : SizedBox(
-                  key: ValueKey(label),
-                  width: 220,
-                  height: 40,
-                  child: game.handRunning
-                      ? OutlinedButton(
-                          onPressed: onPressed, child: Text(label))
-                      : FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: raised,
-                            foregroundColor: foam,
-                            side: const BorderSide(color: line),
-                          ),
-                          onPressed: onPressed,
-                          child: Text(label)),
-                ),
+              // No keys: one that comes back mid-fade would clash with itself.
+              : game.handRunning
+                  ? OutlinedButton(
+                      style: OutlinedButton.styleFrom(fixedSize: size),
+                      onPressed: onPressed,
+                      child: Text(label))
+                  : FilledButton(
+                      style: FilledButton.styleFrom(
+                        fixedSize: size,
+                        backgroundColor: raised,
+                        foregroundColor: foam,
+                        side: const BorderSide(color: line),
+                      ),
+                      onPressed: onPressed,
+                      child: Text(label)),
     );
   }
 }
