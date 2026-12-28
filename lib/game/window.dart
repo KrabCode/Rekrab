@@ -30,4 +30,7 @@ Future<void> watchFullscreen() async {
       await _channel.invokeMethod<bool>('isFullscreen') ?? false;
 }
 
+Future<void> toggleFullscreen() =>
+    _channel.invokeMethod<void>('toggleFullscreen');
+
 Future<void> closeWindow() => _channel.invokeMethod<void>('close');

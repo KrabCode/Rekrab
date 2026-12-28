@@ -7,6 +7,7 @@ import '../bots/coach.dart';
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
 import '../game/game.dart';
+import '../game/keybinds.dart';
 import '../game/updater.dart';
 import '../l10n.dart';
 import 'action_bar.dart';
@@ -57,26 +58,34 @@ class TableScreen extends StatelessWidget {
           if (!didPop) _leave(context);
         },
         child: Scaffold(
-          body: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.space): _next,
-              const SingleActivator(LogicalKeyboardKey.keyF,
-                  includeRepeats: false): () =>
-                  game.choose(const PlayerAction.fold()),
-              const SingleActivator(LogicalKeyboardKey.keyC,
-                  includeRepeats: false): () =>
-                  game.choose(const PlayerAction.call()),
-            },
-            child: Focus(
-              autofocus: true,
-              child: ListenableBuilder(
-                listenable: game,
-                builder: (context, _) => ScaledCanvas(child: _canvas(context)),
-              ),
+          body: Focus(
+            autofocus: true,
+            onKeyEvent: _onKey,
+            child: ListenableBuilder(
+              listenable: game,
+              builder: (context, _) => ScaledCanvas(child: _canvas(context)),
             ),
           ),
         ),
       );
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    final fresh = event is KeyDownEvent;
+    switch (game.keys.of(event)) {
+      case KeyAction.next:
+        _next();
+      case KeyAction.fold:
+        if (fresh) game.choose(const PlayerAction.fold());
+      case KeyAction.call:
+        if (fresh) game.choose(const PlayerAction.call());
+      case KeyAction.raise:
+        // The action bar knows the size. This keeps it off a focused button.
+        break;
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
 
   void _next() => game.handRunning ? game.skipToEnd() : game.deal();
 
@@ -484,6 +493,7 @@ class TableScreen extends StatelessWidget {
       children: [
         ActionBar(
           hand: h,
+          keys: game.keys,
           onAction: game.choose,
           openSize: game.openSize,
           onOpenSize: game.setOpenSize,
@@ -503,12 +513,13 @@ class TableScreen extends StatelessWidget {
 
   /// Skipping the rest of a hand, then dealing the next.
   Widget _onward() {
+    final key = game.keys.label(KeyAction.next);
     final (label, onPressed) = !game.handRunning
         ? game.tableStack == 0
             ? (t('Out of chips'), null)
-            : (t('Deal next hand (Space)'), game.deal)
+            : (t('Deal next hand ({})', [key]), game.deal)
         : game.heroFolded
-            ? (t('Skip to the end (Space)'), game.skipToEnd)
+            ? (t('Skip to the end ({})', [key]), game.skipToEnd)
             : (null, null);
     const size = Size(220, 40);
     return AnimatedSwitcher(
@@ -522,7 +533,7 @@ class TableScreen extends StatelessWidget {
                   ? OutlinedButton(
                       style: OutlinedButton.styleFrom(fixedSize: size),
                       onPressed: onPressed,
-                      child: Text(label))
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)))
                   : FilledButton(
                       style: FilledButton.styleFrom(
                         fixedSize: size,
@@ -531,7 +542,7 @@ class TableScreen extends StatelessWidget {
                         side: const BorderSide(color: line),
                       ),
                       onPressed: onPressed,
-                      child: Text(label)),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
     );
   }
 }

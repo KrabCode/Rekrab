@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../bots/charts.dart';
 import '../engine/holdem.dart';
 import '../l10n.dart';
+import 'back_link.dart';
 import 'canvas.dart';
 import 'theme.dart';
 
@@ -99,9 +100,7 @@ class _ChartScreenState extends State<ChartScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(t('Back'))),
+                  BackLink(),
                   const SizedBox(width: 24),
                   Text('Preflop charts', style: text.titleMedium),
                 ],

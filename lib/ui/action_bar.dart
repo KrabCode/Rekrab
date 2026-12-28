@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../engine/holdem.dart';
 import '../game/game.dart';
+import '../game/keybinds.dart';
 import '../l10n.dart';
 import 'theme.dart';
 
@@ -36,7 +37,8 @@ class ActionButton extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: onPressed,
-            child: Text(label, maxLines: 1),
+            child: FittedBox(
+                fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
           ),
         ),
       );
@@ -46,6 +48,7 @@ class ActionBar extends StatefulWidget {
   const ActionBar({
     super.key,
     required this.hand,
+    required this.keys,
     required this.onAction,
     required this.openSize,
     required this.onOpenSize,
@@ -56,6 +59,7 @@ class ActionBar extends StatefulWidget {
   });
 
   final HoldemHand hand;
+  final Keybinds keys;
   final ValueChanged<PlayerAction> onAction;
 
   /// The raise to start from when first in, in big blinds.
@@ -183,7 +187,7 @@ class _ActionBarState extends State<ActionBar> {
   /// The table has the focus, and only the bar knows the size.
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.keyR ||
+        widget.keys.of(event) != KeyAction.raise ||
         !(ModalRoute.of(context)?.isCurrent ?? true) ||
         !widget.enabled ||
         !_now.canRaise) {
@@ -214,10 +218,10 @@ class _ActionBarState extends State<ActionBar> {
                     widget.enabled && widget.waiting && toCall == 0
                         ? 'Check/Fold'
                         : 'Fold',
-                    'F',
+                    KeyAction.fold,
                     const PlayerAction.fold(),
                     usable: toCall > 0 || widget.waiting),
-                _button(toCall == 0 ? 'Check' : 'Call $toCall', 'C',
+                _button(toCall == 0 ? 'Check' : 'Call $toCall', KeyAction.call,
                     const PlayerAction.call()),
                 _button(
                     _to == _now.high
@@ -225,7 +229,7 @@ class _ActionBarState extends State<ActionBar> {
                         : _now.opening
                             ? 'Bet $_to'
                             : t('Raise to {}', [_to]),
-                    'R',
+                    KeyAction.raise,
                     PlayerAction.raise(_to),
                     usable: _now.canRaise),
               ],
@@ -248,12 +252,12 @@ class _ActionBarState extends State<ActionBar> {
         child: child,
       );
 
-  Widget _button(String label, String key, PlayerAction action,
+  Widget _button(String label, KeyAction key, PlayerAction action,
       {bool usable = true}) {
     final chosen = widget.enabled && widget.queued?.move == action.move;
     return Expanded(
       child: _dim(
-          ActionButton('$label (${chosen ? t('undo') : key})',
+          ActionButton('$label (${chosen ? t('undo') : widget.keys.label(key)})',
               chosen: chosen, onPressed: usable ? () => _act(action) : null),
           usable: usable,
           chosen: chosen),
@@ -323,13 +327,12 @@ class _ActionBarState extends State<ActionBar> {
         ),
         Expanded(child: _slider(range)),
         IconButton(
-            tooltip: t('One big blind less'),
             onPressed: () => _set(_to - bb),
-            icon: const Icon(Icons.remove)),
+            icon: Icon(Icons.remove,
+                semanticLabel: t('One big blind less'))),
         IconButton(
-            tooltip: t('One big blind more'),
             onPressed: () => _set(_to + bb),
-            icon: const Icon(Icons.add)),
+            icon: Icon(Icons.add, semanticLabel: t('One big blind more'))),
       ],
     );
   }

@@ -13,6 +13,7 @@ import '../engine/holdem.dart';
 import '../l10n.dart';
 import 'grading.dart';
 import 'hand_record.dart';
+import 'keybinds.dart';
 import 'save_file.dart';
 
 class Stakes {
@@ -67,6 +68,7 @@ class Game extends ChangeNotifier {
 
   /// Bot type by seat. The hero's seat is null.
   List<PlayerType?> types = [null, ...List.filled(5, PlayerType.reg)];
+  final keys = Keybinds();
   bool gradeLive = true;
   bool autoDeal = false;
 
@@ -177,6 +179,16 @@ class Game extends ChangeNotifier {
 
   void setLanguage(Language value) {
     language = value;
+    _changed();
+  }
+
+  void setKey(KeyAction action, KeyBind bind) {
+    keys.set(action, bind);
+    _changed();
+  }
+
+  void resetKeys() {
+    keys.reset();
     _changed();
   }
 
@@ -559,6 +571,7 @@ class Game extends ChangeNotifier {
         'volume': volume,
         'language': language.name,
         'zoom': zoom,
+        'keys': keys.toJson(),
         'alwaysOnTop': alwaysOnTop,
         'opacity': opacity,
         'autoUpdate': autoUpdate,
@@ -587,6 +600,7 @@ class Game extends ChangeNotifier {
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     language = Language.values.asNameMap()[j['language']] ?? Language.en;
     zoom = (j['zoom'] as num? ?? 1).toDouble();
+    keys.load(j['keys'] as Map<String, dynamic>? ?? const {});
     alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;
     opacity = (j['opacity'] as num? ?? 1).toDouble().clamp(minOpacity, 1);
     autoUpdate = j['autoUpdate'] as bool? ?? false;

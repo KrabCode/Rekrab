@@ -11,6 +11,7 @@ import 'package:rekrab/bots/reads.dart';
 import 'package:rekrab/engine/evaluator.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
+import 'package:rekrab/game/keybinds.dart';
 import 'package:rekrab/game/save_file.dart';
 import 'package:rekrab/game/stats.dart';
 import 'package:rekrab/game/updater.dart';
@@ -37,6 +38,9 @@ void main() {
       }
     }
     expect(words.keys, containsAll(Leak.values.map((l) => l.label)));
+    for (final a in KeyAction.values.skip(3)) {
+      expect(words.keys, contains(a.label));
+    }
     for (final MapEntry(:key, value: (cs, uk)) in words.entries) {
       int gaps(String s) => '{}'.allMatches(s).length;
       expect(gaps(cs), gaps(key), reason: cs);
@@ -177,6 +181,11 @@ void main() {
       await tester.pump();
       expect(find.text(t('Game speed')), findsOneWidget);
       await shot('settings');
+      await tester.tap(find.text(t('Keys')));
+      await tester.pumpAndSettle();
+      await shot('keys');
+      await tester.tap(find.text(t('Done')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(t('Back')));
       await tester.pumpAndSettle();
       game

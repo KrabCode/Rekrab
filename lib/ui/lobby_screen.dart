@@ -50,10 +50,10 @@ class LobbyScreen extends StatelessWidget {
                                 top: 6,
                                 right: 6,
                                 child: IconButton(
-                                  tooltip: t('Exit'),
                                   color: mist,
                                   onPressed: closeWindow,
-                                  icon: const Icon(Icons.close),
+                                  icon: Icon(Icons.close,
+                                      semanticLabel: t('Exit')),
                                 ),
                               )
                             : const SizedBox.shrink(),

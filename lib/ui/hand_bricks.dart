@@ -29,9 +29,9 @@ class HandBricks extends StatelessWidget {
 
   Widget _hand(HandRecord hand) {
     final worst = hand.worst;
-    return Tooltip(
+    return Semantics(
       key: ObjectKey(hand),
-      message: worst == null ? t('No decision') : gradeName(worst),
+      label: worst == null ? t('No decision') : gradeName(worst),
       child: InkWell(
         onTap: () => onOpen(hand),
         borderRadius: BorderRadius.circular(9),

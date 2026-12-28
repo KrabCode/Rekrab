@@ -153,7 +153,7 @@ void main() {
         key: const ValueKey('shot'), child: RekrabApp(game: game)));
     expect(find.byType(CrabButton), findsNothing);
     await _shot(tester, '1_lobby');
-    expect(find.byTooltip('Exit'), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
     fullscreen.value = true;
     addTearDown(() => fullscreen.value = false);
     await tester.pump();
@@ -162,11 +162,11 @@ void main() {
     const channel = MethodChannel('rekrab/window');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         channel, (call) async => calls.add(call.method));
-    await tester.tap(find.byTooltip('Exit'));
+    await tester.tap(find.byIcon(Icons.close));
     expect(calls, ['close']);
     fullscreen.value = false;
     await tester.pump();
-    expect(find.byTooltip('Exit'), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
     tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
 

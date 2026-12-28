@@ -7,6 +7,7 @@ import '../bots/reads.dart';
 import '../game/game.dart';
 import '../game/stats.dart';
 import '../l10n.dart';
+import 'back_link.dart';
 import 'canvas.dart';
 import 'review_screen.dart';
 import 'theme.dart';
@@ -36,9 +37,7 @@ class StatsScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: Text(t('Back'))),
+                      BackLink(),
                       const SizedBox(width: 24),
                       Text(t('Stats'), style: text.titleMedium),
                       const SizedBox(width: 20),

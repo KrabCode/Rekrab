@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../game/game.dart';
 import '../game/updater.dart';
 import '../l10n.dart';
+import 'back_link.dart';
 import 'canvas.dart';
+import 'keys_dialog.dart';
 import 'theme.dart';
 import 'update_button.dart';
 
@@ -34,9 +36,7 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(t('Back'))),
+                  BackLink(),
                   const SizedBox(width: 24),
                   Text(t('Settings'), style: text.titleMedium),
                   const Spacer(),
@@ -114,15 +114,29 @@ class SettingsScreen extends StatelessWidget {
                               [UpdateButton(updater)]),
                         ],
                         const SizedBox(height: 10),
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                              foregroundColor: crabRed,
-                              side: const BorderSide(color: crabRed)),
-                          onPressed: () => _clear(context),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text(t('Clear data')),
-                          ),
+                        Row(
+                          children: [
+                            OutlinedButton(
+                              onPressed: () => openKeys(context, game),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(t('Keys')),
+                              ),
+                            ),
+                            const Spacer(),
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                  foregroundColor: crabRed,
+                                  side: const BorderSide(color: crabRed)),
+                              onPressed: () => _clear(context),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(t('Clear data')),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

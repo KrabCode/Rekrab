@@ -114,6 +114,11 @@ bool FlutterWindow::OnCreate() {
           result->Success();
           return;
         }
+        if (call.method_name() == "toggleFullscreen") {
+          ToggleFullscreen();
+          result->Success();
+          return;
+        }
         if (call.method_name() == "isFullscreen") {
           result->Success(flutter::EncodableValue(fullscreen_));
           return;

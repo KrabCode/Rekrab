@@ -7,6 +7,7 @@ import '../engine/holdem.dart';
 import '../game/game.dart';
 import '../game/hand_record.dart';
 import '../l10n.dart';
+import 'back_link.dart';
 import 'canvas.dart';
 import 'chart_screen.dart';
 import 'hand_log.dart';
@@ -78,9 +79,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(t('Back'))),
+                  BackLink(),
                   const SizedBox(width: 24),
                   Expanded(child: _Summary(widget.hands)),
                 ],

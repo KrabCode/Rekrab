@@ -20,7 +20,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Decisions
 
-- Dark, minimal UI. Labels only: no taglines, hints or disclaimers.
+- Dark, minimal UI. Labels only: no taglines, hints, tooltips or disclaimers.
+  When a colour already says it, there are no words for it.
 - Player types use cool colours. Grades use green to red, and crab red is for
   the crab and warnings. Keep the groups apart. The PFR chip is a darker red.
 - Fold, call and raise look the same, so nothing hints at an answer.
@@ -108,6 +109,12 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - `lib/l10n.dart` has Czech and Ukrainian: colloquial, with poker terms in
   English. Coach notes and hand logs are saved in English and translated when
   shown, so keep translations of old wording for saved hands.
+
+## Keys
+
+- `lib/game/keybinds.dart` has them all, and the settings change them. They go
+  by the place on the keyboard, so they work in every layout. The runner only
+  switches full screen when Dart asks it to.
 
 ## Gotchas
 

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/engine/holdem.dart';
+import 'package:rekrab/game/keybinds.dart';
 import 'package:rekrab/ui/action_bar.dart';
 
 void main() {
@@ -17,6 +18,7 @@ void main() {
               width: 780,
               height: 160,
               child: ActionBar(
+              keys: Keybinds(),
                   hand: hand,
                   onAction: (a) => taken = a,
                   openSize: 3,
@@ -55,6 +57,7 @@ void main() {
     Future<void> show(HoldemHand hand) => tester.pumpWidget(MaterialApp(
           home: Scaffold(
             body: ActionBar(
+              keys: Keybinds(),
                 key: ValueKey(hand),
                 hand: hand,
                 onAction: (_) {},
