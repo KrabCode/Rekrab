@@ -128,11 +128,10 @@ class TableScreen extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: 390,
-            width: 500,
+            // Where a full board is centred, so dealt cards never move.
+            left: 465,
             top: 244,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (final card in h.board)
                   Padding(

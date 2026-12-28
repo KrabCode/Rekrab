@@ -12,6 +12,7 @@ import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/crab_button.dart';
+import 'package:rekrab/ui/playing_card.dart';
 import 'package:rekrab/ui/winnings_chart.dart';
 
 /// Set REKRAB_SHOTS to a folder to also save a picture of every screen.
@@ -63,6 +64,17 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 20));
 
     var postflop = false, showdown = false, live = false;
+    double? flopAt;
+    void checkBoard() {
+      final board = game.hand?.board ?? const [];
+      if (board.isEmpty) return;
+      final at = tester
+          .getTopLeft(find.byWidgetPredicate((w) =>
+              w is PlayingCard && w.width == 62 && w.card == board.first))
+          .dx;
+      expect(at, flopAt ??= at);
+    }
+
     for (var n = 0; n < 60 && !(postflop && showdown); n++) {
       while (game.handRunning) {
         if (game.heroToAct) {
@@ -82,6 +94,7 @@ void main() {
           }
         }
         await tester.pump(const Duration(milliseconds: 200));
+        checkBoard();
       }
       if (game.hand!.showdown && !game.heroFolded) {
         showdown = true;
