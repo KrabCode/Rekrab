@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -54,6 +55,13 @@ class _ActionBarState extends State<ActionBar> {
 
   void _set(int to) => setState(() => _to = to.clamp(_low, _high));
 
+  /// One big blind per notch, up for more.
+  void _onScroll(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event,
+        (_) => _set(_to - event.scrollDelta.dy.sign.toInt() * _hand.bigBlind));
+  }
+
   void _raise() => widget.onAction(PlayerAction.raise(_to));
 
   @override
@@ -67,29 +75,33 @@ class _ActionBarState extends State<ActionBar> {
       },
       child: Focus(
         autofocus: true,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            if (canRaise) _sizing(),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                if (_toCall > 0)
-                  _button('Fold (F)', const PlayerAction.fold(), panel),
-                _button(_toCall == 0 ? 'Check (C)' : 'Call $_toCall (C)',
-                    const PlayerAction.call(), raised),
-                if (canRaise)
-                  _button(
-                      _to == _high
-                          ? 'All in $_to (R)'
-                          : _hand.currentBet == 0
-                              ? 'Bet $_to (R)'
-                              : 'Raise to $_to (R)',
-                      PlayerAction.raise(_to),
-                      foam),
-              ],
-            ),
-          ],
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerSignal: canRaise ? _onScroll : null,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (canRaise) _sizing(),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (_toCall > 0)
+                    _button('Fold (F)', const PlayerAction.fold(), panel),
+                  _button(_toCall == 0 ? 'Check (C)' : 'Call $_toCall (C)',
+                      const PlayerAction.call(), raised),
+                  if (canRaise)
+                    _button(
+                        _to == _high
+                            ? 'All in $_to (R)'
+                            : _hand.currentBet == 0
+                                ? 'Bet $_to (R)'
+                                : 'Raise to $_to (R)',
+                        PlayerAction.raise(_to),
+                        foam),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
