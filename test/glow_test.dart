@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -98,5 +99,74 @@ void main() {
       game.leave();
       await tester.pump(const Duration(seconds: 5));
     }
+  });
+
+  testWidgets('the light waits for the grade to get its colour',
+      (tester) async {
+    final font = File(r'C:\Windows\Fonts\bahnschrift.ttf').readAsBytesSync();
+    await tester.runAsync(() => (FontLoader('Bahnschrift')
+          ..addFont(Future.value(ByteData.sublistView(font))))
+        .load());
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final graded = Completer<Decision>();
+    final game =
+        Game(random: Random(1), grader: (_, __, ___, ____) => graded.future);
+    await tester.pumpWidget(RepaintBoundary(
+        key: const ValueKey('shot'),
+        child:
+            MaterialApp(theme: buildTheme(), home: TableScreen(game: game))));
+
+    /// Red minus green on the rim, and its brightness.
+    Future<(int, int)> rim(String name) async {
+      final view = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('shot')));
+      return (await tester.runAsync(() async {
+        final image = await view.toImage();
+        if (Platform.environment['REKRAB_SHOTS'] case final shots?) {
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('$shots/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+        }
+        final data = (await image.toByteData())!;
+        const at = (495 * 1280 + 450) * 4;
+        final red = data.getUint8(at), green = data.getUint8(at + 1);
+        return (red - green, red + green);
+      }))!;
+    }
+
+    game.sitDown();
+    while (!game.heroToAct) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final (_, dark) = await rim('28_dark');
+    game.act(const PlayerAction.call());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    final (neutral, lit) = await rim('29_glow_waiting');
+    expect(lit, greaterThan(dark + 60));
+    expect(neutral, lessThan(10));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect((await rim('29_glow_waiting')).$2, lit);
+
+    graded.complete(const Decision(
+      street: Street.preflop,
+      board: [],
+      pot: 10,
+      toCall: 5,
+      chosen: 'Call 5',
+      best: 'Fold',
+      grade: Grade.blunder,
+      reason: 'Test reason',
+    ));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect((await rim('30_glow_resolved')).$1, greaterThan(50));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect((await rim('31_glow_faded')).$2, dark);
+    game.leave();
+    await tester.pump(const Duration(seconds: 5));
   });
 }

@@ -104,6 +104,11 @@ class TableScreen extends StatelessWidget {
     game.leave();
   }
 
+  bool get _showGrading =>
+      game.hand != null &&
+      game.grading &&
+      (game.gradeLive || !game.handRunning);
+
   /// What the light is about: each decision as it is graded, or the worst one
   /// once the hand is over.
   Decision? get _lit {
@@ -132,10 +137,10 @@ class TableScreen extends StatelessWidget {
             rect: _panel, child: const ColoredBox(color: panel)),
         Positioned.fill(
           child: GradeGlow(_lit,
+              grading: _showGrading,
               held: game.gradeLive &&
                   game.handRunning &&
-                  !game.grading &&
-                  game.decisions.isNotEmpty,
+                  (game.grading || game.decisions.isNotEmpty),
               table: _table,
               panel: _panel),
         ),
@@ -400,7 +405,7 @@ class TableScreen extends StatelessWidget {
   Widget _feedback(BuildContext context, HoldemHand? h) {
     const nothing = SizedBox(key: ValueKey('nothing'));
     if (h == null) return nothing;
-    if (game.grading && (h.finished || game.gradeLive)) {
+    if (_showGrading) {
       return const Text('Grading',
           key: ValueKey('grading'), style: TextStyle(color: mist));
     }

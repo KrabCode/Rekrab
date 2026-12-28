@@ -5,14 +5,22 @@ import 'package:flutter/material.dart';
 import '../bots/coach.dart';
 import 'theme.dart';
 
-/// Lights up the table in a grade's colour. The light runs around the rim from
-/// the hero's seat and fades, while the panel below keeps a faint tint.
+/// Lights up the table while a decision is graded. A neutral light runs around
+/// the rim from the hero's seat, takes the grade's colour once it is known and
+/// fades, while the panel below keeps a faint tint.
 class GradeGlow extends StatefulWidget {
   const GradeGlow(this.decision,
-      {super.key, required this.held, required this.table, required this.panel});
+      {super.key,
+      required this.grading,
+      required this.held,
+      required this.table,
+      required this.panel});
 
-  /// A new one sets off the light.
+  /// A new one gives the light its colour.
   final Decision? decision;
+
+  /// Starts the light, which then waits for the grade.
+  final bool grading;
 
   /// Whether the panel stays tinted.
   final bool held;
@@ -23,74 +31,113 @@ class GradeGlow extends StatefulWidget {
   State<GradeGlow> createState() => _GradeGlowState();
 }
 
-class _GradeGlowState extends State<GradeGlow> with TickerProviderStateMixin {
-  late final _pulse = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2000), value: 1);
-  late final _hold = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 400));
+/// Null is still being graded.
+(Color, double) _toneOf(Grade? grade) => (
+      grade == null ? mist : gradeColor(grade),
+      switch (grade) {
+        null || Grade.good || Grade.close => .6,
+        Grade.mistake => .8,
+        Grade.blunder => 1.0,
+      }
+    );
 
-  /// Kept while the tint fades out.
-  Grade _grade = Grade.good;
+class _GradeGlowState extends State<GradeGlow> with TickerProviderStateMixin {
+  late final _run = _controller(700)
+    ..addStatusListener((_) => _fadeWhenDone());
+  late final _fade = _controller(1500)..value = 1;
+  late final _change = _controller(300);
+  late final _hold = _controller(400);
+
+  /// Lit up without a grade yet.
+  bool _waiting = false;
+  var _from = _toneOf(null);
+  var _to = _toneOf(null);
+
+  AnimationController _controller(int ms) => AnimationController(
+      vsync: this, duration: Duration(milliseconds: ms));
+
+  (Color, double) get _tone => (
+        Color.lerp(_from.$1, _to.$1, _change.value)!,
+        _from.$2 + (_to.$2 - _from.$2) * _change.value
+      );
+
+  void _light() {
+    _fade.value = 0;
+    _run.forward(from: 0);
+  }
+
+  void _turn(Grade? grade) {
+    _from = _tone;
+    _to = _toneOf(grade);
+    _change.forward(from: 0);
+  }
+
+  void _fadeWhenDone() {
+    if (!_waiting && _run.isCompleted && _fade.value == 0) _fade.forward();
+  }
 
   @override
   void didUpdateWidget(GradeGlow old) {
     super.didUpdateWidget(old);
-    final still = MediaQuery.disableAnimationsOf(context);
     final decision = widget.decision;
-    if (decision != null && !identical(decision, old.decision)) {
-      _grade = decision.grade;
-      if (!still) _pulse.forward(from: 0);
-    }
-    if (still) {
+    final graded = decision != null && !identical(decision, old.decision);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      if (graded) _from = _to = _toneOf(decision.grade);
       _hold.value = widget.held ? 1 : 0;
-    } else if (widget.held != old.held) {
+      return;
+    }
+    if (graded) {
+      if (!_waiting) _light();
+      _waiting = false;
+      _turn(decision.grade);
+    } else if (widget.grading && !old.grading) {
+      _waiting = true;
+      _light();
+      _turn(null);
+    } else if (!widget.grading) {
+      _waiting = false;
+    }
+    _fadeWhenDone();
+    if (widget.held != old.held) {
       widget.held ? _hold.forward() : _hold.reverse();
     }
   }
 
   @override
   void dispose() {
-    _pulse.dispose();
-    _hold.dispose();
+    for (final c in [_run, _fade, _change, _hold]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
         child: RepaintBoundary(
-          child: CustomPaint(
-              painter: _GlowPainter(
-                  _pulse, _hold, _grade, widget.table, widget.panel)),
+          child: CustomPaint(painter: _GlowPainter(this)),
         ),
       );
 }
 
 class _GlowPainter extends CustomPainter {
-  _GlowPainter(this.pulse, this.hold, this.grade, this.table, this.panel)
-      : super(repaint: Listenable.merge([pulse, hold]));
+  _GlowPainter(this.glow)
+      : super(
+            repaint: Listenable.merge(
+                [glow._run, glow._fade, glow._change, glow._hold]));
 
-  final Animation<double> pulse;
-  final Animation<double> hold;
-  final Grade grade;
-  final Rect table;
-  final Rect panel;
+  final _GradeGlowState glow;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final color = gradeColor(grade);
-    final strength = switch (grade) {
-      Grade.good || Grade.close => .6,
-      Grade.mistake => .8,
-      Grade.blunder => 1.0,
-    };
-    final t = pulse.value;
+    final panel = glow.widget.panel;
+    final (color, strength) = glow._tone;
+    final t = glow._run.value;
     final light = strength *
-        const Interval(0, .1).transform(t) *
-        (1 - const Interval(.3, 1, curve: Curves.easeInOut).transform(t));
+        const Interval(0, .3).transform(t) *
+        (1 - Curves.easeInOut.transform(glow._fade.value));
 
     if (light > 0) {
-      final run = _rim(const Interval(0, .35, curve: Curves.easeInOutCubic)
-          .transform(t));
+      final run = _rim(Curves.easeInOutCubic.transform(t));
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(0, 0, size.width, panel.top));
       canvas.drawPath(
@@ -109,7 +156,7 @@ class _GlowPainter extends CustomPainter {
       canvas.restore();
     }
 
-    final tint = .1 * hold.value + .14 * light;
+    final tint = .1 * glow._hold.value + .14 * light;
     if (tint > 0) {
       canvas.drawRect(
           panel,
@@ -132,7 +179,7 @@ class _GlowPainter extends CustomPainter {
 
   /// The rim from the bottom middle, [share] of the way up both sides.
   Path _rim(double share) {
-    final r = table.deflate(1);
+    final r = glow.widget.table.deflate(1);
     final radius = Radius.circular(r.height / 2);
     final run = Path();
     for (final side in [1, -1]) {
@@ -149,5 +196,5 @@ class _GlowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GlowPainter old) => old.grade != grade;
+  bool shouldRepaint(_GlowPainter old) => true;
 }
