@@ -15,6 +15,9 @@ class FlutterWindow : public Win32Window {
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
+  // Covers the whole monitor without a border, or goes back to a window.
+  void ToggleFullscreen();
+
  protected:
   // Win32Window:
   bool OnCreate() override;
@@ -23,6 +26,13 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void EnterFullscreen();
+
+  bool fullscreen_ = false;
+
+  // Where the window goes when leaving fullscreen.
+  WINDOWPLACEMENT windowed_{sizeof(WINDOWPLACEMENT)};
+
   // The project to run.
   flutter::DartProject project_;
 

@@ -34,6 +34,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
+    // F11 or Alt+Enter. Bit 30 is set while the key is being held down.
+    if ((msg.message == WM_KEYDOWN && msg.wParam == VK_F11) ||
+        (msg.message == WM_SYSKEYDOWN && msg.wParam == VK_RETURN)) {
+      if (!(msg.lParam & (1 << 30))) {
+        window.ToggleFullscreen();
+      }
+      continue;
+    }
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }

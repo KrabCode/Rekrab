@@ -20,11 +20,9 @@ std::wstring PlacementPath() {
   return folder + L"\\window.bin";
 }
 
-void SavePlacement(HWND window) {
+WINDOWPLACEMENT CurrentPlacement(HWND window) {
   WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
-  if (!GetWindowPlacement(window, &placement)) {
-    return;
-  }
+  GetWindowPlacement(window, &placement);
   if (placement.showCmd == SW_SHOWMINIMIZED) {
     placement.showCmd = placement.flags & WPF_RESTORETOMAXIMIZED
                             ? SW_SHOWMAXIMIZED
@@ -42,13 +40,18 @@ void SavePlacement(HWND window) {
       placement.rcNormalPosition = rect;
     }
   }
+  return placement;
+}
+
+void SavePlacement(const WINDOWPLACEMENT& placement, bool fullscreen) {
   std::ofstream file(PlacementPath(), std::ios::binary | std::ios::trunc);
   file.write(reinterpret_cast<const char*>(&placement), sizeof(placement));
+  file.put(fullscreen ? 1 : 0);
 }
 
 // Restores the size and position without showing the window yet. Returns
-// whether it should open maximized.
-bool RestorePlacement(HWND window) {
+// whether it should open fullscreen.
+bool RestorePlacement(HWND window, WINDOWPLACEMENT* restored) {
   WINDOWPLACEMENT placement{};
   std::ifstream file(PlacementPath(), std::ios::binary);
   if (!file.read(reinterpret_cast<char*>(&placement), sizeof(placement)) ||
@@ -56,14 +59,15 @@ bool RestorePlacement(HWND window) {
       IsRectEmpty(&placement.rcNormalPosition)) {
     return false;
   }
-  bool maximized = placement.showCmd == SW_SHOWMAXIMIZED;
+  bool fullscreen = file.get() == 1;
+  *restored = placement;
   placement.showCmd = SW_HIDE;
   placement.flags = 0;
   // Moving to a monitor with another scale resizes the window, so the second
   // call puts the right size back.
   SetWindowPlacement(window, &placement);
   SetWindowPlacement(window, &placement);
-  return maximized;
+  return fullscreen;
 }
 
 }  // namespace
@@ -78,7 +82,11 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
-  bool maximized = RestorePlacement(GetHandle());
+  bool fullscreen = RestorePlacement(GetHandle(), &windowed_);
+  bool maximized = !fullscreen && windowed_.showCmd == SW_SHOWMAXIMIZED;
+  if (fullscreen) {
+    EnterFullscreen();
+  }
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
@@ -108,6 +116,38 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::EnterFullscreen() {
+  HWND window = GetHandle();
+  MONITORINFO monitor{sizeof(MONITORINFO)};
+  if (!GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
+                      &monitor)) {
+    return;
+  }
+  fullscreen_ = true;
+  const RECT& area = monitor.rcMonitor;
+  SetWindowLongPtr(window, GWL_STYLE,
+                   GetWindowLongPtr(window, GWL_STYLE) &
+                       ~(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE));
+  SetWindowPos(window, HWND_TOP, area.left, area.top, area.right - area.left,
+               area.bottom - area.top, SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+}
+
+void FlutterWindow::ToggleFullscreen() {
+  HWND window = GetHandle();
+  if (!fullscreen_) {
+    windowed_ = CurrentPlacement(window);
+    EnterFullscreen();
+    return;
+  }
+  fullscreen_ = false;
+  SetWindowLongPtr(window, GWL_STYLE,
+                   GetWindowLongPtr(window, GWL_STYLE) | WS_OVERLAPPEDWINDOW);
+  SetWindowPlacement(window, &windowed_);
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                   SWP_FRAMECHANGED);
+}
+
 void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -121,7 +161,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   if (message == WM_CLOSE || (message == WM_ENDSESSION && wparam)) {
-    SavePlacement(hwnd);
+    SavePlacement(fullscreen_ ? windowed_ : CurrentPlacement(hwnd),
+                  fullscreen_);
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.
