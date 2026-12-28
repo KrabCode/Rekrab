@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/crab_button.dart';
+import 'package:rekrab/ui/winnings_chart.dart';
 
 /// Set REKRAB_SHOTS to a folder to also save a picture of every screen.
 final _shots = Platform.environment['REKRAB_SHOTS'];
@@ -137,9 +139,21 @@ void main() {
 
     game
       ..stack = 640
+      ..nets.addAll([
+        for (var i = 0; i < 300; i++) (sin(i / 23) * 60 + i % 7 * 9 - 20).round()
+      ])
       ..setStakes(1);
     await tester.pump();
     await _shot(tester, '8_lobby_short');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(WinningsChart)) +
+        const Offset(0, 30));
+    await tester.pump();
+    expect(find.textContaining('Hand '), findsOneWidget);
+    await _shot(tester, '12_chart_hover');
+    await mouse.removePointer();
+    await tester.pump();
     await tester.tap(find.byType(CrabButton));
     await tester.pump();
     expect(game.stack, 1000);

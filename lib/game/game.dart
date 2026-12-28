@@ -55,7 +55,7 @@ class Game extends ChangeNotifier {
   final Grader grader;
 
   int stack = buyIn;
-  int stakesIndex = 0;
+  int stakesIndex = 1;
 
   /// Bot type by seat. The hero's seat is null.
   List<PlayerType?> types = [
@@ -68,6 +68,9 @@ class Game extends ChangeNotifier {
   double zoom = 1;
   final List<HandRecord> history = [];
   final Map<String, (int hands, int net)> results = {};
+
+  /// Chips won or lost in every hand ever played, oldest first.
+  final List<int> nets = [];
   int _handNumber = 0;
 
   HoldemHand? hand;
@@ -277,6 +280,7 @@ class Game extends ChangeNotifier {
 
     sessionHands++;
     sessionNet += net;
+    nets.add(net);
     final (hands, total) = results[stakes.name] ?? (0, 0);
     results[stakes.name] = (hands + 1, total + net);
     history.insert(
@@ -343,6 +347,7 @@ class Game extends ChangeNotifier {
     } on Object {
       history.clear();
       results.clear();
+      nets.clear();
       save!.setAside();
     }
   }
@@ -359,6 +364,7 @@ class Game extends ChangeNotifier {
         'results': {
           for (final e in results.entries) e.key: [e.value.$1, e.value.$2]
         },
+        'nets': nets,
         'history': [for (final h in history) h.toJson()],
       };
 
@@ -381,6 +387,8 @@ class Game extends ChangeNotifier {
       for (final h in j['history'] as List)
         HandRecord.fromJson(h as Map<String, dynamic>)
     ]);
+    nets.addAll((j['nets'] as List?)?.cast<int>() ??
+        [for (final h in history.reversed) h.net]);
   }
 
   @override

@@ -64,6 +64,8 @@ void main() {
     expect(again.stakesIndex, 3);
     expect(again.types, game.types);
     expect(again.results, game.results);
+    expect(again.nets, game.nets);
+    expect(again.nets.fold(0, (a, b) => a + b), expected);
     expect(again.history.first.toJson(), game.history.first.toJson());
   });
 

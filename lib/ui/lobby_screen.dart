@@ -7,6 +7,7 @@ import 'crab_button.dart';
 import 'review_screen.dart';
 import 'table_screen.dart';
 import 'theme.dart';
+import 'winnings_chart.dart';
 
 class LobbyScreen extends StatelessWidget {
   const LobbyScreen({super.key, required this.game});
@@ -44,6 +45,10 @@ class LobbyScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Rekrab', style: text.displayLarge),
+        if (game.nets.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          WinningsChart(game.nets),
+        ],
         const Spacer(),
         const Text('Your stack'),
         Text('${game.stack}',
