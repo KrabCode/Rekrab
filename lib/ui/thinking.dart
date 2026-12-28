@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import 'theme.dart';
 
 /// Says who is thinking. Only the name moves when the turn passes on.
@@ -54,7 +55,7 @@ class _ThinkingState extends State<Thinking> {
             ),
           ),
           const SizedBox(width: 4),
-          const Text('is thinking', style: style),
+          Text(t('is thinking'), style: style),
         ],
       ),
     );

@@ -8,6 +8,7 @@ import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
 import '../game/game.dart';
 import '../game/updater.dart';
+import '../l10n.dart';
 import 'action_bar.dart';
 import 'canvas.dart';
 import 'chips.dart';
@@ -85,16 +86,16 @@ class TableScreen extends StatelessWidget {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Leave during this hand?'),
-          content: Text('You give up the ${h.seats[hero].totalBet} '
-              'you have in the pot.'),
+          title: Text(t('Leave during this hand?')),
+          content: Text(t('You give up the {} you have in the pot.',
+              [h.seats[hero].totalBet])),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Keep playing')),
+                child: Text(t('Keep playing'))),
             FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Leave table')),
+                child: Text(t('Leave table'))),
           ],
         ),
       );
@@ -222,18 +223,25 @@ class TableScreen extends StatelessWidget {
           : 'Pot ${h.pot}';
     }
     final winners = [for (var i = 0; i < 6; i++) if (h.seats[i].won > 0) i];
-    final names = winners.map((i) => playerNames[i]).join(' and ');
-    final verb = winners.length > 1 || winners.first == hero ? 'win' : 'wins';
-    if (winners.length > 1) return '$names $verb a share';
+    if (winners.length > 1) {
+      return t('{} win a share',
+          [winners.map((i) => t(playerNames[i])).join(t(' and '))]);
+    }
+    final won = h.seats[winners.first].won;
+    final result = winners.first == hero
+        ? t('You win {}', [won])
+        : t('{} wins {}', [playerNames[winners.first], won]);
     final folder = h.lastFolder;
-    final how = h.showdown
-        ? ' with ${describe(h.scoreOf(winners.first))}'
-        : folder == null
-            ? ''
-            : folder == hero
-                ? ', you fold'
-                : ', ${playerNames[folder]} folds';
-    return '$names $verb ${h.seats[winners.first].won}$how';
+    if (h.showdown) {
+      final made = madeHandText(describe(h.scoreOf(winners.first)));
+      return t('{} with {}', [result, made]);
+    }
+    return folder == null
+        ? result
+        : result +
+            (folder == hero
+                ? t(', you fold')
+                : t(', {} folds', [playerNames[folder]]));
   }
 
   Widget _top(BuildContext context) => Padding(
@@ -242,11 +250,11 @@ class TableScreen extends StatelessWidget {
           children: [
             TextButton(
                 onPressed: () => _leave(context),
-                child: const Text('Leave table')),
+                child: Text(t('Leave table'))),
             const SizedBox(width: 16),
             Text('${game.stakes.name} no-limit'),
             const SizedBox(width: 24),
-            Text('${signed(game.sessionNet)} in ${handCount(game.sessionHands)}',
+            Text(netIn(signed(game.sessionNet), game.sessionHands),
                 style: TextStyle(color: netColor(game.sessionNet))),
             const SizedBox(width: 24),
             Text('Bankroll ${game.stack}', style: const TextStyle(color: mist)),
@@ -257,14 +265,14 @@ class TableScreen extends StatelessWidget {
             const SizedBox(width: 16),
             TextButton(
               onPressed: () => openSettings(context, game, updater),
-              child: const Text('Settings'),
+              child: Text(t('Settings')),
             ),
             const SizedBox(width: 8),
             TextButton(
               onPressed: game.history.isEmpty
                   ? null
                   : () => openReview(context, game),
-              child: const Text('Review hands'),
+              child: Text(t('Review hands')),
             ),
           ],
         ),
@@ -421,8 +429,8 @@ class TableScreen extends StatelessWidget {
     const nothing = SizedBox(key: ValueKey('nothing'));
     if (h == null) return nothing;
     if (_showGrading) {
-      return const Text('Grading',
-          key: ValueKey('grading'), style: TextStyle(color: mist));
+      return Text(t('Grading'),
+          key: const ValueKey('grading'), style: const TextStyle(color: mist));
     }
     if (game.decisions.isEmpty) return nothing;
     if (h.finished) {
@@ -445,8 +453,11 @@ class TableScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 24, color: gradeColor(d.grade))),
             TextSpan(
                 text: d.grade == Grade.good
-                    ? '   ${d.chosen}'
-                    : '   ${d.chosen}. Better: ${d.best}'),
+                    ? '   ${actionText(d.chosen)}'
+                    : '   ${t('{}. Better: {}', [
+                            actionText(d.chosen),
+                            actionText(d.best)
+                          ])}'),
           ]),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -455,7 +466,7 @@ class TableScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Expanded(
-          child: Text(d.reason,
+          child: Text(reasonText(d.reason),
               maxLines: 5,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13.5, height: 1.3)),
@@ -494,10 +505,10 @@ class TableScreen extends StatelessWidget {
   Widget _onward() {
     final (label, onPressed) = !game.handRunning
         ? game.tableStack == 0
-            ? ('Out of chips', null)
-            : ('Deal next hand (Space)', game.deal)
+            ? (t('Out of chips'), null)
+            : (t('Deal next hand (Space)'), game.deal)
         : game.heroFolded
-            ? ('Skip to the end (Space)', game.skipToEnd)
+            ? (t('Skip to the end (Space)'), game.skipToEnd)
             : (null, null);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
@@ -513,7 +524,13 @@ class TableScreen extends StatelessWidget {
                       ? OutlinedButton(
                           onPressed: onPressed, child: Text(label))
                       : FilledButton(
-                          onPressed: onPressed, child: Text(label)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: raised,
+                            foregroundColor: foam,
+                            side: const BorderSide(color: line),
+                          ),
+                          onPressed: onPressed,
+                          child: Text(label)),
                 ),
     );
   }
@@ -539,16 +556,16 @@ class _RefillState extends State<_Refill> {
     if (game.canRekrab) _crab = true;
     if (game.canRebuy) _crab = false;
     String caption(String text, bool queued) => queued
-        ? 'After this hand (undo)'
+        ? t('After this hand (undo)')
         : game.handRunning
-            ? '$text after this hand'
+            ? t('{} after this hand', [text])
             : text;
     return AnimatedSwitcher(
       duration: Duration(
           milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 400),
       child: _crab
           ? CrabButton(
-              caption: caption('Back to $bankroll', game.rekrabQueued),
+              caption: caption(t('Back to {}', [bankroll]), game.rekrabQueued),
               urgent: game.rekrabQueued || game.heroStack == 0,
               onPressed: game.rekrab,
             )
@@ -563,7 +580,7 @@ class _RefillState extends State<_Refill> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(caption('Up to ${game.fullBuyIn}', game.rebuyQueued),
+                Text(caption(t('Up to {}', [game.fullBuyIn]), game.rebuyQueued),
                     style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
@@ -613,7 +630,7 @@ class _Pod extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(children: [
                       TextSpan(
-                          text: playerNames[seat],
+                          text: t(playerNames[seat]),
                           style:
                               const TextStyle(fontWeight: FontWeight.w700)),
                       if (type != null)
@@ -650,15 +667,15 @@ class _Pod extends StatelessWidget {
 
   String _status(SeatState s) {
     if (hand.finished && s.net != 0) {
-      return s.folded ? 'Folded ${signed(s.net)}' : signed(s.net);
+      return s.folded ? '${t('Folded')} ${signed(s.net)}' : signed(s.net);
     }
-    if (s.folded) return 'Folded';
+    if (s.folded) return t('Folded');
     for (final e in hand.events.reversed) {
       if (e.street != hand.street) break;
       if (e.seat != seat) continue;
       return switch (e.kind) {
         EventKind.blind => '',
-        EventKind.fold => 'Folded',
+        EventKind.fold => t('Folded'),
         EventKind.check => 'Check',
         EventKind.call => 'Call',
         EventKind.bet => 'Bet',
@@ -742,8 +759,11 @@ class _HandGrades extends StatelessWidget {
                     Expanded(
                       child: Text(
                         decisions[i].grade == Grade.good
-                            ? decisions[i].chosen
-                            : '${decisions[i].chosen} (better: ${decisions[i].best})',
+                            ? actionText(decisions[i].chosen)
+                            : t('{} (better: {})', [
+                                actionText(decisions[i].chosen),
+                                actionText(decisions[i].best)
+                              ]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

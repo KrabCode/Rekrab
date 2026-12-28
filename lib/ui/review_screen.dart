@@ -6,6 +6,7 @@ import '../bots/coach.dart';
 import '../engine/holdem.dart';
 import '../game/game.dart';
 import '../game/hand_record.dart';
+import '../l10n.dart';
 import 'canvas.dart';
 import 'chart_screen.dart';
 import 'hand_log.dart';
@@ -79,7 +80,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 children: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Back')),
+                      child: Text(t('Back'))),
                   const SizedBox(width: 24),
                   Expanded(child: _Summary(widget.hands)),
                 ],
@@ -92,7 +93,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   SizedBox(width: 290, child: _list(hands)),
                   Expanded(
                     child: _selected == null
-                        ? const Center(child: Text('No hand selected'))
+                        ? Center(child: Text(t('No hand selected')))
                         : _HandReview(_selected!,
                             target: _selected == widget.hands.firstOrNull
                                 ? widget.decision
@@ -114,7 +115,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
               children: [
-                const Expanded(child: Text('Mistakes only')),
+                Expanded(child: Text(t('Mistakes only'))),
                 Transform.scale(
                   scale: .75,
                   child: Switch(
@@ -132,7 +133,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
           Expanded(
             child: hands.isEmpty
-                ? const Center(child: Text('No mistakes'))
+                ? Center(child: Text(t('No mistakes')))
                 : ListView.builder(
                     itemCount: hands.length,
                     itemExtent: 58,
@@ -156,7 +157,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               const SizedBox(width: 8),
               SizedBox(width: 42, child: Text(hand.position)),
               Expanded(
-                child: Text(worst == null ? 'No decision' : gradeName(worst),
+                child: Text(worst == null ? t('No decision') : gradeName(worst),
                     style: TextStyle(
                         color: worst == null ? mist : gradeColor(worst))),
               ),
@@ -177,7 +178,7 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final all = [for (final h in hands) ...h.decisions];
-    if (all.isEmpty) return const Text('No decisions yet');
+    if (all.isEmpty) return Text(t('No decisions yet'));
     int count(Grade g) => all.where((d) => d.grade == g).length;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -186,7 +187,7 @@ class _Summary extends StatelessWidget {
         Row(
           children: [
             Text(
-                '${all.length} decisions in ${handCount(hands.length)}',
+                decisionCount(all.length, hands.length),
                 style: Theme.of(context).textTheme.titleMedium),
             for (final g in Grade.values) ...[
               const SizedBox(width: 22),
@@ -207,21 +208,23 @@ class _Summary extends StatelessWidget {
   String _leak(List<Decision> all) {
     Street? worst;
     var worstRate = 0.0;
-    var text = '';
+    var bad = 0, seen = 0;
     for (final street in Street.values) {
       final here = all.where((d) => d.street == street);
-      final bad = here.where((d) => d.grade.index >= Grade.mistake.index);
-      if (here.length < 10 || bad.isEmpty) continue;
-      final rate = bad.length / here.length;
+      final wrong = here.where((d) => d.grade.index >= Grade.mistake.index);
+      if (here.length < 10 || wrong.isEmpty) continue;
+      final rate = wrong.length / here.length;
       if (rate > worstRate) {
         worst = street;
         worstRate = rate;
-        text = '${bad.length} of ${here.length}';
+        bad = wrong.length;
+        seen = here.length;
       }
     }
     return worst == null
         ? ''
-        : 'Most mistakes: ${streetName(worst).toLowerCase()}, $text';
+        : t('Most mistakes: {}, {} of {}',
+            [streetName(worst).toLowerCase(), bad, seen]);
   }
 }
 
@@ -260,7 +263,7 @@ class _HandReview extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 if (hand.decisions.isEmpty)
-                  const Text('No decisions'),
+                  Text(t('No decisions')),
                 for (var i = 0; i < hand.decisions.length; i++)
                   _DecisionView(hand, hand.decisions[i],
                       key: i == target ? targetKey : null),
@@ -274,7 +277,7 @@ class _HandReview extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text('Hand ${hand.number}',
+              Text(t('Hand {}', [hand.number]),
                   style: Theme.of(context).textTheme.titleMedium),
               Text('${hand.stakes}, ${date.substring(0, 10)} '
                   '${date.substring(11, 16)}'),
@@ -326,19 +329,22 @@ class _DecisionView extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
               if (d.toCall > 0)
-                Text('${d.toCall} to call',
+                Text(t('{} to call', [d.toCall]),
                     style: const TextStyle(color: mist)),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             d.grade == Grade.good
-                ? 'Good: ${d.chosen}'
-                : '${gradeName(d.grade)}: ${d.chosen}. Better: ${d.best}',
+                ? '${gradeName(d.grade)}: ${actionText(d.chosen)}'
+                : '${gradeName(d.grade)}: ${t('{}. Better: {}', [
+                        actionText(d.chosen),
+                        actionText(d.best)
+                      ])}',
             style: TextStyle(
                 fontSize: 17, fontWeight: FontWeight.w700, color: color),
           ),
-          Text(d.reason),
+          Text(reasonText(d.reason)),
           if (d.chart case final spot?) ...[
             const SizedBox(height: 10),
             OutlinedButton(
@@ -349,7 +355,7 @@ class _DecisionView extends StatelessWidget {
           ],
           if (d.options.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text('EV in chips',
+            Text(t('EV in chips'),
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
             for (final o in d.options) _option(o),
@@ -372,7 +378,7 @@ class _DecisionView extends StatelessWidget {
         children: [
           SizedBox(
             width: 128,
-            child: Text(o.label,
+            child: Text(actionText(o.label),
                 style: TextStyle(
                     fontWeight: chosen ? FontWeight.w700 : FontWeight.w400)),
           ),

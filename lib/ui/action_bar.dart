@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../engine/holdem.dart';
 import '../game/game.dart';
+import '../l10n.dart';
 import 'theme.dart';
 
 const _openSizes = <num>[2.5, 3, 4, 5];
@@ -218,7 +219,7 @@ class _ActionBarState extends State<ActionBar> {
                         ? 'All in $_to'
                         : _now.opening
                             ? 'Bet $_to'
-                            : 'Raise to $_to',
+                            : t('Raise to {}', [_to]),
                     'R',
                     PlayerAction.raise(_to),
                     usable: _now.canRaise),
@@ -247,7 +248,7 @@ class _ActionBarState extends State<ActionBar> {
     final chosen = widget.enabled && widget.queued?.move == action.move;
     return Expanded(
       child: _dim(
-          ActionButton('$label (${chosen ? 'undo' : key})',
+          ActionButton('$label (${chosen ? t('undo') : key})',
               chosen: chosen, onPressed: usable ? () => _act(action) : null),
           usable: usable,
           chosen: chosen),
@@ -317,11 +318,11 @@ class _ActionBarState extends State<ActionBar> {
         ),
         Expanded(child: _slider(range)),
         IconButton(
-            tooltip: 'One big blind less',
+            tooltip: t('One big blind less'),
             onPressed: () => _set(_to - bb),
             icon: const Icon(Icons.remove)),
         IconButton(
-            tooltip: 'One big blind more',
+            tooltip: t('One big blind more'),
             onPressed: () => _set(_to + bb),
             icon: const Icon(Icons.add)),
       ],

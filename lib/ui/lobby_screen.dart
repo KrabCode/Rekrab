@@ -4,6 +4,7 @@ import '../bots/reads.dart';
 import '../game/game.dart';
 import '../game/updater.dart';
 import '../game/window.dart';
+import '../l10n.dart';
 import 'canvas.dart';
 import 'chart_screen.dart';
 import 'crab_button.dart';
@@ -44,14 +45,14 @@ class LobbyScreen extends StatelessWidget {
                       ValueListenableBuilder(
                         valueListenable: fullscreen,
                         builder: (_, full, __) => full
-                            ? const Positioned(
+                            ? Positioned(
                                 top: 6,
                                 right: 6,
                                 child: IconButton(
-                                  tooltip: 'Exit',
+                                  tooltip: t('Exit'),
                                   color: mist,
                                   onPressed: closeWindow,
-                                  icon: Icon(Icons.close),
+                                  icon: const Icon(Icons.close),
                                 ),
                               )
                             : const SizedBox.shrink(),
@@ -82,7 +83,7 @@ class LobbyScreen extends StatelessWidget {
         if (game.canRekrab) ...[
           const SizedBox(height: 16),
           CrabButton(
-            caption: 'Back to 1000',
+            caption: t('Back to {}', [bankroll]),
             urgent: game.stack == 0,
             onPressed: game.rekrab,
           ),
@@ -91,7 +92,7 @@ class LobbyScreen extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _button('Review',
+              child: _button(t('Review'),
                   game.history.isEmpty ? null : () => openReview(context, game)),
             ),
             const SizedBox(width: 12),
@@ -100,7 +101,7 @@ class LobbyScreen extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _button('Settings', () => openSettings(context, game, updater)),
+              child: _button(t('Settings'), () => openSettings(context, game, updater)),
             ),
           ],
         ),
@@ -110,7 +111,7 @@ class LobbyScreen extends StatelessWidget {
 
   Widget _button(String label, VoidCallback? onPressed) => OutlinedButton(
         style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12)),
+            padding: const EdgeInsets.symmetric(horizontal: 6)),
         onPressed: onPressed,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -149,8 +150,8 @@ class LobbyScreen extends StatelessWidget {
         const SizedBox(height: 28),
         Row(
           children: [
-            Expanded(child: Text('Opponents', style: text.headlineSmall)),
-            const Text('Set all to'),
+            Expanded(child: Text(t('Opponents'), style: text.headlineSmall)),
+            Text(t('Set all to')),
             for (final type in PlayerType.values)
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: typeColor(type)),
@@ -178,8 +179,9 @@ class LobbyScreen extends StatelessWidget {
                   },
             child: Text(
               game.stack == 0
-                  ? 'Out of chips'
-                  : 'Sit down at ${game.stakes.name} with ${game.fullBuyIn}',
+                  ? t('Out of chips')
+                  : t('Sit down at {} with {}',
+                      [game.stakes.name, game.fullBuyIn]),
               style: const TextStyle(fontSize: 20),
             ),
           ),
@@ -217,8 +219,8 @@ class LobbyScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                     hands == 0
-                        ? '0 hands'
-                        : '${signed(net)} in ${handCount(hands)}',
+                        ? handCount(0)
+                        : netIn(signed(net), hands),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 13, color: selected ? ink : mist)),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../bots/coach.dart';
 import '../bots/reads.dart';
+import '../l10n.dart';
 
 const background = Color(0xFF0E1214);
 const panel = Color(0xFF151B1E);
@@ -75,10 +76,10 @@ Color gradeColor(Grade grade) => switch (grade) {
     };
 
 String gradeName(Grade grade) => switch (grade) {
-      Grade.good => 'Good',
-      Grade.close => 'Close',
-      Grade.mistake => 'Mistake',
-      Grade.blunder => 'Blunder',
+      Grade.good => t('Good'),
+      Grade.close => t('Close'),
+      Grade.mistake => t('Mistake'),
+      Grade.blunder => t('Blunder'),
     };
 
 String typeName(PlayerType type) => switch (type) {
@@ -100,8 +101,6 @@ String signed(num value) {
   final n = value.round();
   return n > 0 ? '+$n' : '$n';
 }
-
-String handCount(int n) => n == 1 ? '1 hand' : '$n hands';
 
 Color netColor(int net) => net > 0
     ? gradeColor(Grade.good)

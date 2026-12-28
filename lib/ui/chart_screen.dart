@@ -2,18 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../bots/charts.dart';
 import '../engine/holdem.dart';
+import '../l10n.dart';
 import 'canvas.dart';
 import 'theme.dart';
 
 const _callColor = Color(0xFF5B7480);
 
 String _kindName(ChartKind kind) => switch (kind) {
-      ChartKind.open => 'First in',
-      ChartKind.limped => 'Over limpers',
-      ChartKind.vsRaise => 'Facing a raise',
-      ChartKind.vsReraise => 'Facing a re-raise',
-      ChartKind.cold => 'Facing two raises',
+      ChartKind.open => t('First in'),
+      ChartKind.limped => t('Over limpers'),
+      ChartKind.vsRaise => t('Facing a raise'),
+      ChartKind.vsReraise => t('Facing a re-raise'),
+      ChartKind.cold => t('Facing two raises'),
     };
+
+String _rankText(double percentile) {
+  final text = rankText(percentile);
+  final bottom = RegExp(r'^Bottom (\d+)%$').firstMatch(text)?[1];
+  return bottom == null ? text : t('Bottom {}%', [bottom]);
+}
 
 /// Table order, as indexes into [positionName].
 const _positions = [3, 4, 5, 0, 1, 2];
@@ -94,7 +101,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 children: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Back')),
+                      child: Text(t('Back'))),
                   const SizedBox(width: 24),
                   Text('Preflop charts', style: text.titleMedium),
                 ],
@@ -158,7 +165,7 @@ class _ChartScreenState extends State<ChartScreen> {
                                       : fold,
                               style: text.titleMedium,
                             ),
-                            Text(rankText(percentileOfName(shown)),
+                            Text(_rankText(percentileOfName(shown)),
                                 style: const TextStyle(color: mist)),
                           ],
                         ],

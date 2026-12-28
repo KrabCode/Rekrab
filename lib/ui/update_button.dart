@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../game/updater.dart';
+import '../l10n.dart';
 import 'theme.dart';
 
 /// Checks for an update, installs it, and turns into a progress bar meanwhile.
@@ -18,7 +19,7 @@ class UpdateButton extends StatelessWidget {
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Updating to $version'),
+                Text(t('Updating to {}', [version!])),
                 const SizedBox(width: 16),
                 SizedBox(
                   width: 160,
@@ -41,15 +42,15 @@ class UpdateButton extends StatelessWidget {
           final (label, action) = version != null
               ? (
                   updater.failed
-                      ? 'Update failed, retry'
-                      : 'Update to $version',
+                      ? t('Update failed, retry')
+                      : t('Update to {}', [version]),
                   updater.install
                 )
               : switch (updater.status) {
-                  CheckStatus.none => ('Check for updates', updater.check),
-                  CheckStatus.checking => ('Checking', null),
-                  CheckStatus.current => ('Up to date', updater.check),
-                  CheckStatus.failed => ('Check failed, retry', updater.check),
+                  CheckStatus.none => (t('Check for updates'), updater.check),
+                  CheckStatus.checking => (t('Checking'), null),
+                  CheckStatus.current => (t('Up to date'), updater.check),
+                  CheckStatus.failed => (t('Check failed, retry'), updater.check),
                 };
           return OutlinedButton(onPressed: action, child: Text(label));
         },

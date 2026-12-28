@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../engine/cards.dart';
 import '../game/game.dart';
 import '../game/hand_record.dart';
+import '../l10n.dart';
 import 'playing_card.dart';
 import 'theme.dart';
 
@@ -37,6 +38,7 @@ class HandLog extends StatelessWidget {
     final rest = text.substring(name.length);
     final type = hand.types.elementAtOrNull(playerNames.indexOf(name));
     final verb = rest.trim().split(' ').first;
+    final shown = ' ${logText(rest.trim())}';
     return TextSpan(
       style: base.copyWith(
           color: switch (verb) {
@@ -46,11 +48,11 @@ class HandLog extends StatelessWidget {
       }),
       children: [
         TextSpan(
-            text: name,
+            text: t(name),
             style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: type == null ? foam : typeColor(type))),
-        ..._withCards(rest),
+        ..._withCards(shown),
       ],
     );
   }

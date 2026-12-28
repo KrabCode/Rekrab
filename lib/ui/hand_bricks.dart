@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../game/hand_record.dart';
+import '../l10n.dart';
 import 'theme.dart';
 
 /// The result of the last few hands, newest on the right, coloured by the worst
@@ -30,7 +31,7 @@ class HandBricks extends StatelessWidget {
     final worst = hand.worst;
     return Tooltip(
       key: ObjectKey(hand),
-      message: worst == null ? 'No decision' : gradeName(worst),
+      message: worst == null ? t('No decision') : gradeName(worst),
       child: InkWell(
         onTap: () => onOpen(hand),
         borderRadius: BorderRadius.circular(9),

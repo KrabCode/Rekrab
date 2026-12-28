@@ -1,0 +1,373 @@
+/// The name of each language in itself, in the order they are offered.
+enum Language {
+  en('English'),
+  cs('Čeština'),
+  uk('Українська');
+
+  const Language(this.label);
+  final String label;
+}
+
+/// What the app is shown in.
+Language language = Language.en;
+
+/// [english] in the current language, with each {} filled from [values].
+/// Poker terms stay English in every language.
+String t(String english, [List<Object> values = const []]) {
+  final other = words[english];
+  var text = switch (language) {
+    Language.en => english,
+    Language.cs => other?.$1 ?? english,
+    Language.uk => other?.$2 ?? english,
+  };
+  for (final value in values) {
+    text = text.replaceFirst('{}', '$value');
+  }
+  return text;
+}
+
+/// English to Czech and Ukrainian.
+const words = <String, (String, String)>{
+  // Lobby
+  'Exit': ('Zavřít', 'Закрити'),
+  'Back to {}': ('Zpátky na {}', 'Назад до {}'),
+  'Review': ('Rozbor', 'Розбір'),
+  'Settings': ('Nastavení', 'Опції'),
+  'Opponents': ('Soupeři', 'Суперники'),
+  'Set all to': ('Všem dát', 'Усім дати'),
+  'Out of chips': ('Došly žetony', 'Фішки скінчились'),
+  'Sit down at {} with {}': ('Sednout na {} s {}', 'Сісти на {} з {}'),
+  'Winnings': ('Výhry', 'Виграш'),
+  'Hand {}': ('Handa {}', 'Роздача {}'),
+
+  // Updates
+  'Updating to {}': ('Aktualizuju na {}', 'Оновлюю до {}'),
+  'Update to {}': ('Aktualizovat na {}', 'Оновити до {}'),
+  'Update failed, retry': ('Nepovedlo se, zkusit znovu', 'Не вийшло, ще раз'),
+  'Check for updates': ('Zkontrolovat aktualizace', 'Перевірити оновлення'),
+  'Checking': ('Kontroluju', 'Перевіряю'),
+  'Up to date': ('Máš nejnovější', 'Маєш останню'),
+  'Check failed, retry': ('Nepovedlo se, zkusit znovu', 'Не вийшло, ще раз'),
+
+  // Settings
+  'Back': ('Zpět', 'Назад'),
+  'Audio': ('Zvuk', 'Звук'),
+  'Master volume': ('Hlasitost', 'Гучність'),
+  'Play': ('Hra', 'Гра'),
+  'Game speed': ('Rychlost hry', 'Швидкість гри'),
+  'Result pause': ('Pauza na výsledek', 'Пауза на результат'),
+  'Grade as I play': ('Hodnotit během hry', 'Оцінювати по ходу гри'),
+  'Deal next hand automatically': (
+    'Další handu rozdat samo',
+    'Роздавати далі автоматично'
+  ),
+  'Skip hands folded preflop': (
+    'Po foldu preflop přeskočit zbytek',
+    'Після fold на preflop пропускати решту'
+  ),
+  'Window': ('Okno', 'Вікно'),
+  'Always on top': ('Vždycky navrchu', 'Завжди зверху'),
+  'Opacity': ('Krytí', 'Непрозорість'),
+  'Updates': ('Aktualizace', 'Оновлення'),
+  'Update automatically': ('Aktualizovat samo', 'Оновлювати автоматично'),
+  'Version {}': ('Verze {}', 'Версія {}'),
+  'Clear data': ('Smazat data', 'Стерти дані'),
+  'Clear data?': ('Smazat data?', 'Стерти дані?'),
+  'Bankroll, winnings and all hands. This cannot be undone.': (
+    'Bankroll, výhry a všechny handy. Nejde to vrátit.',
+    'Bankroll, виграші й усі роздачі. Назад не повернеш.'
+  ),
+  'Cancel': ('Zrušit', 'Скасувати'),
+
+  // Table
+  'You': ('Ty', 'Ти'),
+  'Leave table': ('Odejít od stolu', 'Встати з-за столу'),
+  'Review hands': ('Rozbor hand', 'Розбір роздач'),
+  'Leave during this hand?': ('Odejít uprostřed handy?', 'Піти посеред роздачі?'),
+  'You give up the {} you have in the pot.': (
+    'Přijdeš o {}, co máš v potu.',
+    'Втратиш {}, які вже в pot.'
+  ),
+  'Keep playing': ('Hrát dál', 'Грати далі'),
+  'You win {}': ('Bereš {}', 'Забираєш {}'),
+  '{} wins {}': ('{} bere {}', '{} забирає {}'),
+  '{} with {}': ('{}, {}', '{}, {}'),
+  ', you fold': (', tvůj fold', ', твій fold'),
+  ', {} folds': (', {} fold', ', {} fold'),
+  '{} win a share': ('Split pot: {}', 'Split pot: {}'),
+  ' and ': (' a ', ' і '),
+  'is thinking': ('přemýšlí', 'думає'),
+  'Grading': ('Hodnotím', 'Оцінюю'),
+  'Folded': ('Fold', 'Fold'),
+  'After this hand (undo)': (
+    'Po týhle handě (zrušit)',
+    'Після цієї роздачі (назад)'
+  ),
+  '{} after this hand': ('{} po týhle handě', '{} після роздачі'),
+  'Up to {}': ('Do {}', 'До {}'),
+  'Deal next hand (Space)': ('Další handa (mezerník)', 'Далі (пробіл)'),
+  'Skip to the end (Space)': ('Přeskočit (mezerník)', 'Пропустити (пробіл)'),
+  'undo': ('zrušit', 'назад'),
+  'Raise to {}': ('Raise na {}', 'Raise до {}'),
+  'One big blind less': ('O big blind míň', 'На big blind менше'),
+  'One big blind more': ('O big blind víc', 'На big blind більше'),
+
+  // Review
+  'Good': ('Dobře', 'Добре'),
+  'Close': ('Těsně', 'Майже'),
+  'Mistake': ('Chyba', 'Помилка'),
+  'Blunder': ('Hrubka', 'Ляп'),
+  '{}. Better: {}': ('{}. Lepší: {}', '{}. Краще: {}'),
+  '{} (better: {})': ('{} (lepší: {})', '{} (краще: {})'),
+  'Mistakes only': ('Jen chyby', 'Лише помилки'),
+  'No mistakes': ('Žádný chyby', 'Помилок нема'),
+  'No decision': ('Bez rozhodnutí', 'Без рішень'),
+  'No decisions': ('Bez rozhodnutí', 'Без рішень'),
+  'No decisions yet': ('Zatím nic k hodnocení', 'Ще нема що оцінювати'),
+  'No hand selected': ('Není vybraná handa', 'Роздачу не вибрано'),
+  'Most mistakes: {}, {} of {}': (
+    'Nejvíc chyb: {}, {} z {}',
+    'Найбільше помилок: {}, {} з {}'
+  ),
+  '{} to call': ('Call za {}', 'Call за {}'),
+  'EV in chips': ('EV v žetonech', 'EV у фішках'),
+
+  // Charts
+  'First in': ('První do potu', 'Перший у pot'),
+  'Over limpers': ('Po limpu', 'Після limp'),
+  'Facing a raise': ('Proti raise', 'Проти raise'),
+  'Facing a re-raise': ('Proti re-raise', 'Проти re-raise'),
+  'Facing two raises': ('Proti dvěma raise', 'Проти двох raise'),
+  'Bottom {}%': ('Spodních {}%', 'Нижні {}%'),
+};
+
+/// One, a few (2 to 4) or many, the way Czech and Ukrainian count.
+T _plural<T>(int n, T one, T few, T many) {
+  if (language == Language.uk) {
+    final tens = n % 100;
+    if (tens > 10 && tens < 15) return many;
+    n %= 10;
+  }
+  return n == 1 ? one : (n > 1 && n < 5 ? few : many);
+}
+
+String handCount(int n) => switch (language) {
+      Language.en => n == 1 ? '1 hand' : '$n hands',
+      Language.cs => '$n ${_plural(n, 'handa', 'handy', 'hand')}',
+      Language.uk => '$n ${_plural(n, 'роздача', 'роздачі', 'роздач')}',
+    };
+
+/// Like "+18 in 3 hands".
+String netIn(String net, int hands) => switch (language) {
+      Language.en => '$net in ${handCount(hands)}',
+      Language.cs => '$net za $hands ${_plural(hands, 'handu', 'handy', 'hand')}',
+      Language.uk =>
+        '$net за $hands ${_plural(hands, 'роздачу', 'роздачі', 'роздач')}',
+    };
+
+String decisionCount(int decisions, int hands) => switch (language) {
+      Language.en => '$decisions decisions in ${handCount(hands)}',
+      Language.cs => '$decisions rozhodnutí, ${handCount(hands)}',
+      Language.uk => '$decisions '
+          '${_plural(decisions, 'рішення', 'рішення', 'рішень')}, '
+          '${handCount(hands)}',
+    };
+
+// ---- Text that is saved with a hand ----
+//
+// The coach, the engine and the saved hands only know English. It is
+// translated when shown, so old hands follow the language too. Anything not
+// recognised, such as a note from an older version, stays as it is.
+
+typedef _Rule = (RegExp, String Function(Match m) cs, String Function(Match m) uk);
+
+String? _apply(List<_Rule> rules, String text) {
+  for (final (pattern, cs, uk) in rules) {
+    final m = pattern.firstMatch(text);
+    if (m != null) return language == Language.cs ? cs(m) : uk(m);
+  }
+  return null;
+}
+
+/// Like "Raise to 15".
+String actionText(String label) {
+  final to = RegExp(r'^Raise to (\d+)$').firstMatch(label)?[1];
+  return to == null ? label : t('Raise to {}', [to]);
+}
+
+const _ranks = {
+  'deuce': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', //
+  'seven': '7', 'eight': '8', 'nine': '9', 'ten': '10', 'jack': 'J',
+  'queen': 'Q', 'king': 'K', 'ace': 'A',
+};
+
+String _rank(String word) =>
+    _ranks[word] ?? _ranks[word.replaceFirst(RegExp(r'e?s$'), '')] ??
+    _ranks[word.replaceFirst(RegExp(r's$'), '')] ?? word;
+
+final _made = <_Rule>[
+  (RegExp(r'^a (royal flush)$'), (m) => m[1]!, (m) => m[1]!),
+  (
+    RegExp(r'^a (straight flush|flush|straight), (\w+) high$'),
+    (m) => '${m[1]}, ${_rank(m[2]!)} high',
+    (m) => '${m[1]}, ${_rank(m[2]!)} high'
+  ),
+  (
+    RegExp(r'^four (\w+)$'),
+    (m) => 'quads ${_rank(m[1]!)}',
+    (m) => 'quads ${_rank(m[1]!)}'
+  ),
+  (
+    RegExp(r'^three (\w+)$'),
+    (m) => 'trips ${_rank(m[1]!)}',
+    (m) => 'trips ${_rank(m[1]!)}'
+  ),
+  (
+    RegExp(r'^a (full house), (\w+) over (\w+)$'),
+    (m) => '${m[1]}, ${_rank(m[2]!)} a ${_rank(m[3]!)}',
+    (m) => '${m[1]}, ${_rank(m[2]!)} і ${_rank(m[3]!)}'
+  ),
+  (
+    RegExp(r'^(two pair), (\w+) and (\w+)$'),
+    (m) => '${m[1]}, ${_rank(m[2]!)} a ${_rank(m[3]!)}',
+    (m) => '${m[1]}, ${_rank(m[2]!)} і ${_rank(m[3]!)}'
+  ),
+  (
+    RegExp(r'^a pair of (\w+)$'),
+    (m) => 'pár ${_rank(m[1]!)}',
+    (m) => 'пара ${_rank(m[1]!)}'
+  ),
+  (
+    RegExp(r'^(\w+) high$'),
+    (m) => '${_rank(m[1]!)} high',
+    (m) => '${_rank(m[1]!)} high'
+  ),
+];
+
+/// Like "two pair, sixes and fives".
+String madeHandText(String text) =>
+    language == Language.en ? text : _apply(_made, text) ?? text;
+
+final _log = <_Rule>[
+  (
+    RegExp(r'^posts? (.*)$'),
+    (m) => 'blind ${m[1]}',
+    (m) => 'blind ${m[1]}'
+  ),
+  (
+    RegExp(r'^raises? to (.*)$'),
+    (m) => 'raise na ${m[1]}',
+    (m) => 'raise до ${m[1]}'
+  ),
+  (
+    RegExp(r'^(fold|check|call|bet)s?( .*)?$'),
+    (m) => '${m[1]}${m[2] ?? ''}',
+    (m) => '${m[1]}${m[2] ?? ''}'
+  ),
+  (RegExp(r'^wins (.*)$'), (m) => 'bere ${m[1]}', (m) => 'забирає ${m[1]}'),
+  (RegExp(r'^win (.*)$'), (m) => 'bereš ${m[1]}', (m) => 'забираєш ${m[1]}'),
+  (
+    RegExp(r'^shows ([^,]*), (.*)$'),
+    (m) => 'ukazuje ${m[1]}, ${madeHandText(m[2]!)}',
+    (m) => 'показує ${m[1]}, ${madeHandText(m[2]!)}'
+  ),
+  (
+    RegExp(r'^show ([^,]*), (.*)$'),
+    (m) => 'ukazuješ ${m[1]}, ${madeHandText(m[2]!)}',
+    (m) => 'показуєш ${m[1]}, ${madeHandText(m[2]!)}'
+  ),
+  (
+    RegExp(r'^left the table$'),
+    (_) => 'odcházíš od stolu',
+    (_) => 'встаєш з-за столу'
+  ),
+];
+
+/// What a player did, without the name, like "raises to 15".
+String logText(String text) =>
+    language == Language.en ? text : _apply(_log, text) ?? text;
+
+final _reasons = <_Rule>[
+  (
+    RegExp(r'^(\w+) from (\w+) is an? (\w+)(.*)\.$'),
+    (m) => '${m[1]} z ${m[2]} je ${m[3]}${_situation(m[4]!)}.',
+    (m) => '${m[1]} з ${m[2]} — це ${m[3]}${_situation(m[4]!)}.'
+  ),
+  (
+    RegExp(r'^Far too big, around (\d+) is enough\.$'),
+    (m) => 'Hrozně moc, stačí tak ${m[1]}.',
+    (m) => 'Аж надто багато, вистачить десь ${m[1]}.'
+  ),
+  (
+    RegExp(r'^A bit big, around (\d+) is enough\.$'),
+    (m) => 'Trochu moc, stačí tak ${m[1]}.',
+    (m) => 'Трохи забагато, вистачить десь ${m[1]}.'
+  ),
+  (
+    RegExp(r'^(\d+%) equity, (\d+%) needed to call\.$'),
+    (m) => '${m[1]} equity, na call potřebuješ ${m[2]}.',
+    (m) => '${m[1]} equity, для call треба ${m[2]}.'
+  ),
+  (
+    RegExp(r'^Good bluff: (\d+%) folds, (\d+%) needed\.$'),
+    (m) => 'Dobrej bluff: fold v ${m[1]}, stačí ${m[2]}.',
+    (m) => 'Гарний bluff: fold у ${m[1]}, вистачить ${m[2]}.'
+  ),
+];
+
+const _advice = <String, (String, String)>{
+  'Checking is free.': ('Check je zadarmo.', 'Check нічого не коштує.'),
+  'The price was good.': ('Cena byla dobrá.', 'Ціна була хороша.'),
+  'Later bets make up for the price.': (
+    'Další sázky to vynahradí.',
+    'Наступні ставки це окуплять.'
+  ),
+  'The price was too high.': ('Bylo to moc drahý.', 'Було задорого.'),
+  'Later bets cost more than you win.': (
+    'Další sázky tě vyjdou dráž, než kolik vyhraješ.',
+    'Наступні ставки обійдуться дорожче, ніж виграєш.'
+  ),
+  'Bet for value.': ('Bet pro value.', 'Bet на value.'),
+  'Raising gets enough folds.': (
+    'Na raise bude dost foldů.',
+    'На raise буде досить fold.'
+  ),
+  'Smaller keeps worse hands in.': (
+    'Menší nechá ve hře i horší ruce.',
+    'Менша ставка лишить у грі слабші руки.'
+  ),
+  'Bigger earns more.': ('Větší vydělá víc.', 'Більша принесе більше.'),
+  'Worse hands fold, better ones call.': (
+    'Horší ruce daj fold, lepší call.',
+    'Слабші руки дадуть fold, сильніші — call.'
+  ),
+  'Not enough folds for a bluff.': (
+    'Na bluff je málo foldů.',
+    'Для bluff замало fold.'
+  ),
+};
+
+String _situation(String text) {
+  if (text == ' over limpers') {
+    return language == Language.cs ? ' po limpu' : ' після limp';
+  }
+  final m = RegExp(r'^ facing a (tight |loose )?(?:([A-Z]+) )?(re-)?raise$')
+      .firstMatch(text);
+  if (m == null) return text;
+  final (against, from) =
+      language == Language.cs ? (' proti ', ' z ') : (' проти ', ' з ');
+  return '$against${m[1] ?? ''}${m[3] ?? ''}raise'
+      '${m[2] == null ? '' : '$from${m[2]}'}';
+}
+
+/// The coach's note, sentence by sentence.
+String reasonText(String text) {
+  if (language == Language.en) return text;
+  return [
+    for (final s in text.split(RegExp(r'(?<=\.) ')))
+      switch (_advice[s]) {
+        final known? => language == Language.cs ? known.$1 : known.$2,
+        null => _apply(_reasons, s) ?? s,
+      }
+  ].join(' ');
+}

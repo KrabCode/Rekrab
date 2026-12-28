@@ -10,6 +10,7 @@ import '../bots/table_view.dart';
 import '../engine/cards.dart';
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
+import '../l10n.dart';
 import 'grading.dart';
 import 'hand_record.dart';
 import 'save_file.dart';
@@ -174,6 +175,11 @@ class Game extends ChangeNotifier {
 
   void setGradeLive(bool value) {
     gradeLive = value;
+    _changed();
+  }
+
+  void setLanguage(Language value) {
+    language = value;
     _changed();
   }
 
@@ -552,6 +558,7 @@ class Game extends ChangeNotifier {
         'autoDeal': autoDeal,
         'skipFolded': skipFolded,
         'volume': volume,
+        'language': language.name,
         'zoom': zoom,
         'alwaysOnTop': alwaysOnTop,
         'opacity': opacity,
@@ -579,6 +586,7 @@ class Game extends ChangeNotifier {
     autoDeal = j['autoDeal'] as bool;
     skipFolded = j['skipFolded'] as bool? ?? false;
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
+    language = Language.values.asNameMap()[j['language']] ?? Language.en;
     zoom = (j['zoom'] as num? ?? 1).toDouble();
     alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;
     opacity = (j['opacity'] as num? ?? 1).toDouble().clamp(minOpacity, 1);

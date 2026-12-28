@@ -4,6 +4,7 @@ import '../bots/coach.dart';
 import '../engine/holdem.dart';
 import '../game/game.dart';
 import '../game/hand_record.dart';
+import '../l10n.dart';
 import 'chips.dart';
 import 'playing_card.dart';
 import 'tag_chip.dart';
@@ -139,7 +140,7 @@ class MiniTable extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(playerNames[seat],
+                    child: Text(t(playerNames[seat]),
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: type == null ? foam : typeColor(type))),

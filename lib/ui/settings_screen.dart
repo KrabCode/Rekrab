@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/game.dart';
 import '../game/updater.dart';
+import '../l10n.dart';
 import 'canvas.dart';
 import 'theme.dart';
 import 'update_button.dart';
@@ -22,8 +23,10 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      body: ScaledCanvas(
-        child: Column(
+      body: ListenableBuilder(
+        listenable: game,
+        builder: (context, _) => ScaledCanvas(
+            child: Column(
           children: [
             Container(
               color: panel,
@@ -33,9 +36,17 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Back')),
+                      child: Text(t('Back'))),
                   const SizedBox(width: 24),
-                  Text('Settings', style: text.titleMedium),
+                  Text(t('Settings'), style: text.titleMedium),
+                  const Spacer(),
+                  for (final l in Language.values)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                          foregroundColor: l == language ? foam : mist),
+                      onPressed: () => game.setLanguage(l),
+                      child: Text(l.label),
+                    ),
                 ],
               ),
             ),
@@ -45,15 +56,13 @@ class SettingsScreen extends StatelessWidget {
                 child: Container(
                   width: 560,
                   padding: const EdgeInsets.only(top: 8),
-                  child: ListenableBuilder(
-                    listenable: game,
-                    builder: (context, _) => Column(
+                  child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Audio', style: text.headlineSmall),
+                        Text(t('Audio'), style: text.headlineSmall),
                         const SizedBox(height: 4),
                         _slider(
-                          'Master volume',
+                          t('Master volume'),
                           game.volume,
                           (max: 1, divisions: 20, min: 0),
                           '${(game.volume * 100).round()}%',
@@ -61,35 +70,35 @@ class SettingsScreen extends StatelessWidget {
                           onEnd: game.saveVolume,
                         ),
                         const SizedBox(height: 10),
-                        Text('Play', style: text.headlineSmall),
+                        Text(t('Play'), style: text.headlineSmall),
                         const SizedBox(height: 4),
                         _slider(
-                          'Game speed',
+                          t('Game speed'),
                           game.speed,
                           (max: 3, divisions: 10, min: .5),
                           '${game.speed}x',
                           game.setSpeed,
                         ),
                         _slider(
-                          'Result pause',
+                          t('Result pause'),
                           game.resultPause,
                           (max: 10, divisions: 20, min: 0),
                           '${game.resultPause} s',
                           game.setResultPause,
                         ),
-                        _toggle('Grade as I play', game.gradeLive,
+                        _toggle(t('Grade as I play'), game.gradeLive,
                             game.setGradeLive),
-                        _toggle('Deal next hand automatically', game.autoDeal,
+                        _toggle(t('Deal next hand automatically'), game.autoDeal,
                             game.setAutoDeal),
-                        _toggle('Skip hands folded preflop', game.skipFolded,
+                        _toggle(t('Skip hands folded preflop'), game.skipFolded,
                             game.setSkipFolded),
                         const SizedBox(height: 10),
-                        Text('Window', style: text.headlineSmall),
+                        Text(t('Window'), style: text.headlineSmall),
                         const SizedBox(height: 4),
-                        _toggle('Always on top', game.alwaysOnTop,
+                        _toggle(t('Always on top'), game.alwaysOnTop,
                             game.setAlwaysOnTop),
                         _slider(
-                          'Opacity',
+                          t('Opacity'),
                           game.opacity,
                           (max: 1, divisions: 14, min: minOpacity),
                           '${(game.opacity * 100).round()}%',
@@ -97,11 +106,11 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         if (updater case final updater?) ...[
                           const SizedBox(height: 10),
-                          Text('Updates', style: text.headlineSmall),
+                          Text(t('Updates'), style: text.headlineSmall),
                           const SizedBox(height: 4),
-                          _toggle('Update automatically', game.autoUpdate,
+                          _toggle(t('Update automatically'), game.autoUpdate,
                               game.setAutoUpdate),
-                          _row('Version ${updater.version}',
+                          _row(t('Version {}', [updater.version]),
                               [UpdateButton(updater)]),
                         ],
                         const SizedBox(height: 10),
@@ -110,19 +119,18 @@ class SettingsScreen extends StatelessWidget {
                               foregroundColor: crabRed,
                               side: const BorderSide(color: crabRed)),
                           onPressed: () => _clear(context),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Text('Clear data'),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(t('Clear data')),
                           ),
                         ),
                       ],
                     ),
-                  ),
                 ),
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -131,18 +139,18 @@ class SettingsScreen extends StatelessWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear data?'),
-        content: const Text('Bankroll, winnings and all hands. '
-            'This cannot be undone.'),
+        title: Text(t('Clear data?')),
+        content: Text(t(
+            'Bankroll, winnings and all hands. This cannot be undone.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+              child: Text(t('Cancel'))),
           FilledButton(
               style: FilledButton.styleFrom(
                   backgroundColor: crabRed, foregroundColor: Colors.white),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Clear data')),
+              child: Text(t('Clear data'))),
         ],
       ),
     );

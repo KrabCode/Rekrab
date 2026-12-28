@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import 'theme.dart';
 
 /// Splits the running total into runs that each start again from 0 at a
@@ -53,14 +54,14 @@ class _WinningsChartState extends State<WinningsChart> {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            const Expanded(child: Text('Winnings')),
+            Expanded(child: Text(t('Winnings'))),
             if (hovered != null && widget.rekrabs.contains(at))
               const Padding(
                 padding: EdgeInsets.only(right: 12),
                 child: Text('Rekrab',
                     style: TextStyle(fontSize: 13, color: crabRed)),
               ),
-            Text(hovered == null ? handCount(at - start) : 'Hand $at',
+            Text(hovered == null ? handCount(at - start) : t('Hand {}', [at]),
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(width: 12),
             Text(signed(total),
