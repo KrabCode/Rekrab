@@ -108,7 +108,7 @@ class SettingsScreen extends StatelessWidget {
                         _toggle(t('Keep Bluetooth awake'), game.keepAwake,
                             game.setKeepAwake,
                             info: t(
-                                'May improve the sound of headphones that fall asleep, at the cost of battery.')),
+                                'May improve the sound of headphones that fall asleep, at the cost of battery. (The crab has a charger if you need one)')),
                         _slider(
                           t('Game speed'),
                           game.speed,

@@ -8,6 +8,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - Check: `flutter analyze` and `flutter test`. Set `REKRAB_SHOTS` to a folder
   to save a picture of every screen, and look at the ones you changed.
+- Screenshots: `flutter test tool/screenshots_test.dart` takes the ones in the
+  README, with made-up hands. Run it when a main screen changes, and look at them.
 - Build: `flutter build windows --release`. Close the running app first, since
   it locks the exe. The bankroll and history are saved after every hand.
 - Release: bump `version` in `pubspec.yaml` (both parts), check, build, run

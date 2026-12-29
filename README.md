@@ -2,6 +2,26 @@
 
 Offline 6-max no-limit hold'em cash game trainer for Windows. Play chips only.
 
+![At the table, with a grade for the last decision](docs/screenshots/table.png)
+
+## Screenshots
+
+**Main menu:** stakes, opponents and your winnings. The crab refills your bankroll.
+
+![Main menu](docs/screenshots/menu.png)
+
+**Review:** every hand you played, with what each option was worth.
+
+![Review](docs/screenshots/review.png)
+
+**Stats:** your style, and what your mistakes have in common.
+
+![Stats](docs/screenshots/stats.png)
+
+**Settings**
+
+![Settings](docs/screenshots/settings.png)
+
 ## Download
 
 You need 64-bit Windows 10 or 11.
@@ -98,8 +118,8 @@ and still use rules written by hand.
 - `tool/duel.dart` plays the types against each other.
 
 **The coach** is not trained. `tool/tune_coach.dart` measures it: the solver knows what every option is worth, so it counts
-how often the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. On 89 flops it
-let through about 1 in 10 clearly bad moves and marked down about 1 in 20 fine ones, most often on the river.
+how often the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. In 740
+decisions it let through about 1 in 8 clearly bad moves and marked down about 1 in 15 fine ones, most often on the river.
 
 ## Development
 
@@ -108,6 +128,7 @@ let through about 1 in 10 clearly bad moves and marked down about 1 in 20 fine o
 - `lib/game`: table flow, history, stats, saving to `%APPDATA%\Rekrab\save.json` and updates
 - `lib/ui`: lobby, table, review and stats screens
 - `lib/l10n.dart`: Czech and Ukrainian
+- `tool/screenshots_test.dart`: takes the screenshots above, with made-up hands
 
 `flutter test` runs everything, including bot simulations (about half a minute).
 `dart run tool/duel.dart <seed> <big blind> tag lag` pits two player types against each other.

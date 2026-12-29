@@ -16,8 +16,12 @@ const ink = Color(0xFF0E1214);
 /// For the crab, so the refill is always easy to spot, and for warnings.
 const crabRed = Color(0xFFF0573D);
 
+/// Bahnschrift has no ⅓.
+const _fallback = ['Segoe UI'];
+
 ThemeData buildTheme() => ThemeData(
       fontFamily: 'Bahnschrift',
+      fontFamilyFallback: _fallback,
       scaffoldBackgroundColor: background,
       colorScheme: const ColorScheme.dark(
         primary: foam,
@@ -65,7 +69,7 @@ final _button = ButtonStyle(
   shape: WidgetStatePropertyAll(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
   textStyle: const WidgetStatePropertyAll(TextStyle(
-      fontFamily: 'Bahnschrift', fontSize: 16, fontWeight: FontWeight.w600)),
+      fontFamily: 'Bahnschrift', fontFamilyFallback: _fallback, fontSize: 16, fontWeight: FontWeight.w600)),
 );
 
 Color gradeColor(Grade grade) => switch (grade) {
