@@ -395,7 +395,7 @@ void main() {
       ..setSpeed(2)
       ..setAlwaysOnTop(true)
       ..setOpacity(0)
-      ..setAutoUpdate(true)
+      ..setAutoUpdate(true)..setKeepAwake(true)
       ..setOpenSize(2.5)
       ..setStakes(2)
       ..stack = 700
@@ -418,6 +418,7 @@ void main() {
       expect(g.alwaysOnTop, isTrue);
       expect(g.opacity, minOpacity);
       expect(g.autoUpdate, isTrue);
+      expect(g.keepAwake, isTrue);
       expect(g.openSize, 2.5);
       expect(g.stakesIndex, 2);
     }

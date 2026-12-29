@@ -97,6 +97,7 @@ const words = <String, (String, String)>{
   'Name': ('Jméno', "Ім'я"),
   'Master volume': ('Hlasitost', 'Гучність'),
   'Play': ('Hra', 'Гра'),
+  'Keep Bluetooth awake': ('Neuspávat Bluetooth', 'Не присипляти Bluetooth'),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
   'Result pause': ('Pauza na výsledek', 'Пауза на результат'),
   'Opponent types': ('Typy soupeřů', 'Типи суперників'),

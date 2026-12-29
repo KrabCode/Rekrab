@@ -23,7 +23,9 @@ Future<void> main(List<String> args) async {
     onWin: sounds.playWin,
   );
   void apply() {
-    sounds.volume = game.volume;
+    sounds
+      ..volume = game.volume
+      ..awake = game.keepAwake && game.hand != null && game.volume > 0;
     setAlwaysOnTop(game.alwaysOnTop);
     setWindowOpacity(game.opacity);
   }

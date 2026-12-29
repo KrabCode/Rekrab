@@ -86,6 +86,8 @@ class SettingsScreen extends StatelessWidget {
                           game.setVolume,
                           onEnd: game.saveVolume,
                         ),
+                        _toggle(t('Keep Bluetooth awake'), game.keepAwake,
+                            game.setKeepAwake),
                         _slider(
                           t('Game speed'),
                           game.speed,
@@ -132,24 +134,24 @@ class SettingsScreen extends StatelessWidget {
                         const SizedBox(height: 10),
                         Row(
                           children: [
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                  foregroundColor: mist,
+                                  padding: EdgeInsets.zero),
+                              onPressed: () => _clear(context),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(t('Clear data')),
+                              ),
+                            ),
+                            const Spacer(),
                             OutlinedButton(
                               onPressed: () => openKeys(context, game),
                               child: Padding(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 12),
                                 child: Text(t('Keys')),
-                              ),
-                            ),
-                            const Spacer(),
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                  foregroundColor: crabRed,
-                                  side: const BorderSide(color: crabRed)),
-                              onPressed: () => _clear(context),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                child: Text(t('Clear data')),
                               ),
                             ),
                           ],
@@ -218,7 +220,7 @@ class SettingsScreen extends StatelessWidget {
       );
 
   Widget _row(String label, List<Widget> control) => Container(
-        height: 37,
+        height: 35,
         decoration:
             const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(

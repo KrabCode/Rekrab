@@ -31,6 +31,8 @@ class ActionSounds {
   /// Clips stay loaded, because reopening or cutting one off crackles. Each has
   /// two players so a quick repeat can overlap the first.
   final Map<String, List<Future<AudioPlayer>>> _players = {};
+  late final Future<AudioPlayer> _quiet;
+  bool _awake = false;
   int _count = 0;
 
   double volume = 1;
@@ -45,6 +47,24 @@ class ActionSounds {
       _players[clip] = [first, second];
       last = second;
     }
+    _quiet = last.then((_) => _open('quiet', 0, ReleaseMode.loop));
+  }
+
+  /// Bluetooth headphones doze off between sounds and crackle when they wake,
+  /// so noise too quiet to hear plays for as long as this is on.
+  set awake(bool on) {
+    if (on == _awake) return;
+    _awake = on;
+    unawaited(_keepAwake());
+  }
+
+  Future<void> _keepAwake() async {
+    try {
+      final player = await _quiet;
+      await (_awake ? player.resume() : player.pause());
+    } on Object catch (e) {
+      debugPrint('Could not keep the sound awake: $e');
+    }
   }
 
   void play(HandEvent event) {
@@ -55,10 +75,11 @@ class ActionSounds {
 
   void playWin() => unawaited(_play('win'));
 
-  Future<AudioPlayer> _open(String clip, int i) async {
+  Future<AudioPlayer> _open(String clip, int i,
+      [ReleaseMode mode = ReleaseMode.stop]) async {
     final player = AudioPlayer(playerId: '$clip-$i');
     try {
-      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setReleaseMode(mode);
       await player.setSource(AssetSource('sounds/$clip.wav'));
     } on Object catch (e) {
       debugPrint('Could not load $clip: $e');

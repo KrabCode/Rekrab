@@ -98,6 +98,9 @@ class Game extends ChangeNotifier {
   double opacity = 1;
   bool autoUpdate = false;
 
+  /// Keeps Bluetooth headphones from dozing off at the table.
+  bool keepAwake = false;
+
   /// The last raise used to open the pot, in big blinds.
   double openSize = 3;
 
@@ -255,6 +258,11 @@ class Game extends ChangeNotifier {
 
   void setAutoUpdate(bool value) {
     autoUpdate = value;
+    _changed();
+  }
+
+  void setKeepAwake(bool value) {
+    keepAwake = value;
     _changed();
   }
 
@@ -645,6 +653,7 @@ class Game extends ChangeNotifier {
         'alwaysOnTop': alwaysOnTop,
         'opacity': opacity,
         'autoUpdate': autoUpdate,
+        'keepAwake': keepAwake,
         'openSize': openSize,
         'speed': speed,
         'resultPause': resultPause,
@@ -679,6 +688,7 @@ class Game extends ChangeNotifier {
     alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;
     opacity = (j['opacity'] as num? ?? 1).toDouble().clamp(minOpacity, 1);
     autoUpdate = j['autoUpdate'] as bool? ?? false;
+    keepAwake = j['keepAwake'] as bool? ?? false;
     openSize = (j['openSize'] as num? ?? 3).toDouble();
     speed = (j['speed'] as num? ?? 1).toDouble();
     resultPause = (j['resultPause'] as num? ?? 2.5).toDouble();
