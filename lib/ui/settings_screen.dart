@@ -21,6 +21,9 @@ void openSettings(BuildContext context, Game game, [Updater? updater]) =>
         MaterialPageRoute<void>(
             builder: (_) => SettingsScreen(game: game, updater: updater)));
 
+/// With the time it was built. Only `tool/web.ps1` sets it.
+const _browserVersion = String.fromEnvironment('VERSION');
+
 /// In the same corner of every screen that has it, next to the button for full
 /// screen in browsers.
 class SettingsButton extends StatelessWidget {
@@ -186,6 +189,8 @@ class SettingsScreen extends StatelessWidget {
                           _row(t('Version {}', [updater.version]),
                               [UpdateButton(updater)]),
                         ],
+                        if (_browserVersion.isNotEmpty)
+                          _row(t('Version {}', [_browserVersion]), const []),
                         const SizedBox(height: 10),
                         Row(
                           children: [

@@ -4,7 +4,9 @@ $root = Split-Path $PSScriptRoot
 Push-Location $root
 try {
     # Drawing code comes from Google's servers instead of 25 MB in the repository.
-    flutter build web --release --pwa-strategy=none
+    $version = [regex]::Match((Get-Content "$root\pubspec.yaml" -Raw), '(?m)^version: ([\d.]+)').Groups[1].Value
+    $version += Get-Date -Format ', yyyy-MM-dd HH:mm'
+    flutter build web --release --pwa-strategy=none "--dart-define=VERSION=$version"
     if ($LASTEXITCODE -ne 0) { throw 'The build failed' }
 
     $web = "$root\build\web"
