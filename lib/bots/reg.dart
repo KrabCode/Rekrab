@@ -192,40 +192,43 @@ class RegSpot {
     final reads = [
       for (final s in view.opponents) readOpponent(view, s, types: _regulars)
     ];
-    final now = evaluate([...view.hole, ...board]);
+    final now = evaluate(view.hole, board);
+    final dealt = CardSet(board);
     var beaten = 0.0;
     final range = [
       view.hole,
-      for (var i = 0; i < hands; i++) own.sample({...board}, board, random),
+      for (var i = 0; i < hands; i++) own.sample(dealt, board, random),
     ];
     final won = List.filled(range.length, 0.0);
     final seen = List.filled(range.length, 0);
+    final known = CardSet(view.hole)..addAll(board);
     for (var d = 0; d < deals; d++) {
-      final used = {...view.hole, ...board};
+      final used = CardSet.of(known);
       final others = <List<int>>[];
       for (final read in reads) {
         final cards = read.sample(used, board, random);
         used.addAll(cards);
         others.add(cards);
       }
-      beaten += [
-        for (final o in others)
-          switch (now.compareTo(evaluate([...o, ...board]))) {
-            > 0 => 1.0,
-            0 => .5,
-            _ => 0.0,
-          }
-      ].reduce(min);
+      var leads = 1.0;
+      for (final o in others) {
+        final score = evaluate(o, board);
+        if (score > now) leads = 0;
+        if (score == now && leads == 1) leads = .5;
+      }
+      beaten += leads;
       final full = runOut(board, used, random);
-      final taken = {...full, for (final o in others) ...o};
+      final taken = CardSet(full);
       var best = 0;
       for (final o in others) {
-        best = max(best, evaluate([...o, ...full]));
+        taken.addAll(o);
+        final score = evaluate(o, full);
+        if (score > best) best = score;
       }
       for (var i = 0; i < range.length; i++) {
         final hole = range[i];
         if (taken.contains(hole[0]) || taken.contains(hole[1])) continue;
-        final score = evaluate([...hole, ...full]);
+        final score = evaluate(hole, full);
         seen[i]++;
         won[i] += score > best ? 1 : (score == best ? .5 : 0);
       }

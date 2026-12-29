@@ -10,12 +10,15 @@ const straightFlush = 8;
 
 int categoryOf(int score) => score >> 20;
 
-/// Scores the best five-card hand out of 2 to 7 cards. Higher wins, equal ties.
+/// Scores the best five-card hand out of 2 to 7 cards, which can come in two
+/// lists. Higher wins, equal ties.
 /// Layout: category in the top bits, then up to five 4-bit ranks.
-int evaluate(List<int> cards) {
+int evaluate(List<int> cards, [List<int> more = const []]) {
   var once = 0, twice = 0, thrice = 0, four = 0;
   var s0 = 0, s1 = 0, s2 = 0, s3 = 0;
-  for (final card in cards) {
+  final first = cards.length, all = first + more.length;
+  for (var i = 0; i < all; i++) {
+    final card = i < first ? cards[i] : more[i - first];
     final bit = 1 << (card >> 2);
     four |= thrice & bit;
     thrice |= twice & bit;

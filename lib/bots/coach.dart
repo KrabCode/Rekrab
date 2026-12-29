@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../engine/cards.dart';
 import '../engine/holdem.dart';
 import 'bot.dart';
 import 'charts.dart';
@@ -393,14 +394,14 @@ Rollouts playOut(TableView view, List<PlayerAction> options,
     {PlayerType? self}) {
   self ??= _selfAgainst(view, types);
   final random = Random(seed);
-  final known = {...view.hole, ...view.board};
+  final known = CardSet(view.hole)..addAll(view.board);
   final reads = {
     for (final seat in view.opponents)
       seat: readOpponent(view, seat, types: types)
   };
   final results = [for (final _ in options) <double>[]];
   for (var n = 0; n < count; n++) {
-    final used = {...known};
+    final used = CardSet.of(known);
     final holes = <int, List<int>>{};
     // A random order keeps the first seat from always getting first pick.
     for (final seat in [...view.opponents]..shuffle(random)) {
@@ -449,15 +450,36 @@ Grade gradeOf(TableView view, List<double> best, List<double> chosen,
   // Only count what is unlikely to be luck of the draw.
   final gaps = [for (var n = 0; n < best.length; n++) best[n] - chosen[n]];
   final proven = max(0.0, _mean(gaps) - 2 * _standardError(gaps));
-  final share =
-      proven / (view.pot + view.toCall) - (solved ? solverDoubt : 0);
-  return share <= .05
-      ? Grade.good
-      : share <= .15
-          ? Grade.close
-          : share <= .40
-              ? Grade.mistake
-              : Grade.blunder;
+  return _gradeOfShare(
+      proven / (view.pot + view.toCall) - (solved ? solverDoubt : 0));
+}
+
+Grade _gradeOfShare(double share) => share <= .05
+    ? Grade.good
+    : share <= .15
+        ? Grade.close
+        : share <= .40
+            ? Grade.mistake
+            : Grade.blunder;
+
+/// Whether playing on up to [count] is unlikely to change the grade.
+bool isSettled(TableView view, PlayerAction action, List<PlayerAction> options,
+    Rollouts rollouts, int count) {
+  final chosen = rollouts[options
+      .indexWhere((o) => o.move == action.move && o.to == action.to)];
+  final played = chosen.length;
+  var low = 0.0, high = 0.0;
+  for (final other in rollouts) {
+    if (identical(other, chosen)) continue;
+    final gaps = [for (var n = 0; n < played; n++) other[n] - chosen[n]];
+    final error = _standardError(gaps);
+    // What will be taken off for luck in the end.
+    final middle = _mean(gaps) - 2 * error * sqrt(played / count);
+    low = max(low, middle - error);
+    high = max(high, middle + error);
+  }
+  final pot = view.pot + view.toCall;
+  return _gradeOfShare(low / pot) == _gradeOfShare(high / pot);
 }
 
 /// Turns finished [rollouts] of [options] into a graded decision.
@@ -586,7 +608,7 @@ double boardShift(TableView view, List<PlayerType?> types, Random random,
   double against(List<int> board) {
     var total = 0.0;
     for (var n = 0; n < count; n++) {
-      final used = {...board};
+      final used = CardSet(board);
       final mine = own.sample(used, board, random);
       used.addAll(mine);
       final theirs = other.sample(used, board, random);
@@ -621,7 +643,7 @@ double foldsTo(TableView view, PlayerAction action, List<PlayerType?> types,
   };
   var folds = 0;
   for (var n = 0; n < count; n++) {
-    final used = {...view.hole, ...view.board};
+    final used = CardSet(view.hole)..addAll(view.board);
     final holes = <int, List<int>>{};
     for (final seat in [...view.opponents]..shuffle(random)) {
       used.addAll(holes[seat] = reads[seat]!.sample(used, view.board, random));

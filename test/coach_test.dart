@@ -266,7 +266,7 @@ void main() {
       final view = TableView.of(h, 0);
       real.add(strong(h.seats[2].hole));
       read.add(strong(readOpponent(view, 2, types: List.filled(6, PlayerType.reg))
-          .sample({}, const [], random)));
+          .sample(CardSet(), const [], random)));
     }
     double share(List<bool> of) => of.where((x) => x).length / of.length;
     expect(share(read), closeTo(share(real), .06));

@@ -33,8 +33,10 @@ Future<Decision> gradeInBackground(TableView view, PlayerAction action,
       _judge, (view, action, options, all, types, random.nextInt(1 << 31)));
 }
 
-/// The full count would take a browser up to eight seconds.
+/// Fewer than the full count, since phones are slow. It can stop at the lower
+/// one when the grade is clear.
 const _webRollouts = 800;
+const _webLeast = 200;
 
 /// Browsers have no background workers for this, so it takes a short break
 /// after every piece to draw the table.
@@ -58,6 +60,12 @@ Future<Decision> _gradeInPieces(TableView view, PlayerAction action,
         playOut(view, options, types, random.nextInt(1 << 31), 8);
     for (var o = 0; o < all.length; o++) {
       all[o].addAll(part[o]);
+    }
+    final played = all.first.length;
+    if (played >= _webLeast &&
+        played % 40 == 0 &&
+        isSettled(view, action, options, all, _webRollouts)) {
+      break;
     }
     await rest();
   }

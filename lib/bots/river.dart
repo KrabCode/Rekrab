@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../engine/cards.dart';
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
 import 'ranges.dart';
@@ -189,7 +190,7 @@ Iterable<List<int>> _runOuts(List<int> board, Random random) sync* {
     }
   } else {
     for (var n = 0; n < 40; n++) {
-      yield runOut(board, {...board}, random);
+      yield runOut(board, CardSet(board), random);
     }
   }
 }

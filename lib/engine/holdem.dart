@@ -245,7 +245,7 @@ class HoldemHand {
     return result;
   }
 
-  int scoreOf(int seat) => evaluate([...seats[seat].hole, ...board]);
+  int scoreOf(int seat) => evaluate(seats[seat].hole, board);
 
   void _post(int seat, int blind) {
     final s = seats[seat];

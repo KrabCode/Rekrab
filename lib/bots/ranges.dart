@@ -9,13 +9,29 @@ double percentileOf(List<int> hole) => _percentiles[classOf(hole)];
 double percentileOfClass(int hand) => _percentiles[hand];
 
 /// One of the 169 kinds of starting hands.
-int classOf(List<int> hole) => _key(hole[0], hole[1]);
+int classOf(List<int> hole) => classOfCards(hole[0], hole[1]);
 
 final List<double> _percentiles = _buildPercentiles();
 
-int _key(int a, int b) {
+/// Every way to hold each of the 169 kinds of hands.
+final List<List<List<int>>> handsOfClass = () {
+  final hands = [for (var i = 0; i < 169; i++) <List<int>>[]];
+  for (var a = 0; a < 52; a++) {
+    for (var b = 0; b < a; b++) {
+      hands[classOfCards(a, b)].add(List.unmodifiable([a, b]));
+    }
+  }
+  return hands;
+}();
+
+/// All 1326 hands, best first.
+final List<List<int>> handsByStrength = [
+  for (final hands in handsOfClass) ...hands
+]..sort((x, y) => percentileOf(x).compareTo(percentileOf(y)));
+
+int classOfCards(int a, int b) {
   final ra = rankOf(a), rb = rankOf(b);
-  final hi = max(ra, rb), lo = min(ra, rb);
+  final hi = ra > rb ? ra : rb, lo = ra > rb ? rb : ra;
   return suitOf(a) == suitOf(b) ? hi * 13 + lo : lo * 13 + hi;
 }
 
