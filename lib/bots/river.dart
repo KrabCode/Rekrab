@@ -22,17 +22,35 @@ bool canSolveRiver(TableView view, List<PlayerType?> types) =>
     types[view.opponents.single] == PlayerType.reg;
 
 RiverSolution solveRiver(TableView view, List<PlayerAction> options,
-    {int iterations = 300}) {
-  final villain = view.opponents.single;
-  final ranges = trackRanges(view);
-  final own = ranges[view.seat]!, other = ranges[villain]!;
-  final game = _River(view, options, own, other);
-  for (var n = 1; n <= iterations; n++) {
-    game.iterate(n);
+        {int iterations = riverRounds}) =>
+    (RiverSolver(view, options)..run(iterations)).solution;
+
+const riverRounds = 300;
+
+/// For solving a little at a time.
+class RiverSolver {
+  RiverSolver(this._view, List<PlayerAction> options) {
+    final ranges = trackRanges(_view);
+    _game = _River(_view, options, ranges[_view.seat]!,
+        ranges[_view.opponents.single]!);
   }
-  final me = game.order.indexWhere((c) =>
-      view.hole.contains(_combos[c].$1) && view.hole.contains(_combos[c].$2));
-  return (values: game.values(me), equity: game.equity(me));
+
+  final TableView _view;
+  late final _River _game;
+  int rounds = 0;
+
+  void run(int more) {
+    for (var n = 0; n < more; n++) {
+      _game.iterate(++rounds);
+    }
+  }
+
+  RiverSolution get solution {
+    final me = _game.order.indexWhere((c) =>
+        _view.hole.contains(_combos[c].$1) &&
+        _view.hole.contains(_combos[c].$2));
+    return (values: _game.values(me), equity: _game.equity(me));
+  }
 }
 
 final _combos = [

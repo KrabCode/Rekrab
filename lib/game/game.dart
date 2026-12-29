@@ -14,7 +14,7 @@ import '../l10n.dart';
 import 'grading.dart';
 import 'hand_record.dart';
 import 'keybinds.dart';
-import 'save_file.dart';
+import 'save_file.dart' if (dart.library.js_interop) 'save_file_web.dart';
 
 class Stakes {
   const Stakes(this.small, this.big);

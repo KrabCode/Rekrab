@@ -12,6 +12,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   README, with made-up hands. Run it when a main screen changes, and look at them.
 - Build: `flutter build windows --release`. Close the running app first, since
   it locks the exe. The bankroll and history are saved after every hand.
+- Browser version: `pwsh tool/web.ps1` builds it into `docs/`, next to the
+  screenshots, for GitHub Pages. It has no isolates, so `grading.dart` works in
+  small pieces there. It uses Roboto, since Bahnschrift may not be shared.
 - Release: bump `version` in `pubspec.yaml` (both parts), check, build, run
   `pwsh tool/package.ps1`, push, then `gh release create vX.Y.Z` with the zip.
 - Pushing and releasing need the owner's go-ahead.

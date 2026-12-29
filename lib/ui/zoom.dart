@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -34,7 +35,8 @@ class Zoom extends StatelessWidget {
         _step(-1);
       case KeyAction.zoomReset:
         game.setZoom(1);
-      case KeyAction.fullscreen:
+      // The browser has its own.
+      case KeyAction.fullscreen when !kIsWeb:
         if (event is KeyDownEvent) toggleFullscreen();
       default:
         return KeyEventResult.ignored;

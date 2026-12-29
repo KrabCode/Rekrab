@@ -17,6 +17,7 @@ const _workers = 6;
 Future<Decision> gradeInBackground(TableView view, PlayerAction action,
     List<PlayerType?> types, Random random) async {
   if (usesChart(view)) return reviewPreflop(view, action, types);
+  if (kIsWeb) return _gradeInPieces(view, action, types, random);
   if (canSolveRiver(view, types)) {
     return compute(_river, (view, action, types, random.nextInt(1 << 31)));
   }
@@ -30,6 +31,37 @@ Future<Decision> gradeInBackground(TableView view, PlayerAction action,
   ];
   return compute(
       _judge, (view, action, options, all, types, random.nextInt(1 << 31)));
+}
+
+/// The full count would take a browser up to eight seconds.
+const _webRollouts = 800;
+
+/// Browsers have no background workers for this, so it takes a short break
+/// after every piece to draw the table.
+Future<Decision> _gradeInPieces(TableView view, PlayerAction action,
+    List<PlayerType?> types, Random random) async {
+  Future<void> rest() => Future.delayed(const Duration(milliseconds: 4));
+  final options = optionsFor(view, action);
+  await rest();
+  if (canSolveRiver(view, types)) {
+    final solver = RiverSolver(view, options);
+    while (solver.rounds < riverRounds) {
+      await rest();
+      solver.run(2);
+    }
+    await rest();
+    return reviewRiver(view, action, types, random, solution: solver.solution);
+  }
+  final all = [for (final _ in options) <double>[]];
+  while (all.first.length < _webRollouts) {
+    final part =
+        playOut(view, options, types, random.nextInt(1 << 31), 8);
+    for (var o = 0; o < all.length; o++) {
+      all[o].addAll(part[o]);
+    }
+    await rest();
+  }
+  return judge(view, action, options, all, types, random);
 }
 
 Decision _river((TableView, PlayerAction, List<PlayerType?>, int) job) =>

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -65,7 +66,8 @@ class _KeysDialogState extends State<KeysDialog> {
             width: 540,
             child: Column(
               children: [
-                for (final a in KeyAction.values) ...[
+                for (final a in KeyAction.values)
+                  if (!kIsWeb || a != KeyAction.fullscreen) ...[
                   _row(t(a.label), [
                     _button(widget.game.keys.label(a), (a, 0)),
                     _button(widget.game.keys.secondLabel(a), (a, 1)),

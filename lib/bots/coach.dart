@@ -150,9 +150,9 @@ Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
 }
 
 Decision reviewRiver(TableView view, PlayerAction action,
-    List<PlayerType?> types, Random random) {
+    List<PlayerType?> types, Random random, {RiverSolution? solution}) {
   final options = optionsFor(view, action);
-  final solved = solveRiver(view, options);
+  final solved = solution ?? solveRiver(view, options);
   return judge(view, action, options, [for (final v in solved.values) [v]],
       types, random,
       knownEquity: solved.equity);

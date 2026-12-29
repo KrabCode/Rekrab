@@ -2,6 +2,8 @@
 
 Offline 6-max no-limit hold'em cash game trainer for Windows. Play chips only.
 
+**[Play it in the browser](https://krabcode.github.io/Rekrab/)**, or download it for Windows below.
+
 ![At the table, with a grade for the last decision](docs/screenshots/table.png)
 
 ## Screenshots

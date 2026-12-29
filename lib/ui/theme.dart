@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../bots/coach.dart';
@@ -16,11 +17,14 @@ const ink = Color(0xFF0E1214);
 /// For the crab, so the refill is always easy to spot, and for warnings.
 const crabRed = Color(0xFFF0573D);
 
+/// Bahnschrift comes with Windows only.
+const _font = kIsWeb ? 'Roboto' : 'Bahnschrift';
+
 /// Bahnschrift has no ⅓.
 const _fallback = ['Segoe UI'];
 
 ThemeData buildTheme() => ThemeData(
-      fontFamily: 'Bahnschrift',
+      fontFamily: _font,
       fontFamilyFallback: _fallback,
       scaffoldBackgroundColor: background,
       colorScheme: const ColorScheme.dark(
@@ -69,7 +73,7 @@ final _button = ButtonStyle(
   shape: WidgetStatePropertyAll(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
   textStyle: const WidgetStatePropertyAll(TextStyle(
-      fontFamily: 'Bahnschrift', fontFamilyFallback: _fallback, fontSize: 16, fontWeight: FontWeight.w600)),
+      fontFamily: _font, fontFamilyFallback: _fallback, fontSize: 16, fontWeight: FontWeight.w600)),
 );
 
 Color gradeColor(Grade grade) => switch (grade) {

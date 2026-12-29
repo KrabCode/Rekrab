@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'game/game.dart';
-import 'game/save_file.dart';
+import 'game/save_file.dart'
+    if (dart.library.js_interop) 'game/save_file_web.dart';
 import 'game/sounds.dart';
 import 'game/updater.dart';
 import 'game/window.dart';
@@ -45,7 +46,7 @@ Future<void> main(List<String> args) async {
 
 /// Only release builds on Windows can replace themselves.
 Future<Updater?> _updater(Game game, bool failed) async {
-  if (!kReleaseMode || !Platform.isWindows) return null;
+  if (!kReleaseMode || kIsWeb || !Platform.isWindows) return null;
   final pubspec = await rootBundle.loadString('pubspec.yaml');
   return Updater(
     version: RegExp(r'^version: ([\d.]+)', multiLine: true)

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -131,18 +132,20 @@ class SettingsScreen extends StatelessWidget {
                             game.setSkipFolded),
                         _toggle(t('Opponent types'), game.useTypes,
                             game.setUseTypes),
-                        const SizedBox(height: 10),
-                        Text(t('Window'), style: text.headlineSmall),
-                        const SizedBox(height: 4),
-                        _toggle(t('Always on top'), game.alwaysOnTop,
-                            game.setAlwaysOnTop),
-                        _slider(
-                          t('Opacity'),
-                          game.opacity,
-                          (max: 1, divisions: 14, min: minOpacity),
-                          '${(game.opacity * 100).round()}%',
-                          game.setOpacity,
-                        ),
+                        if (!kIsWeb) ...[
+                          const SizedBox(height: 10),
+                          Text(t('Window'), style: text.headlineSmall),
+                          const SizedBox(height: 4),
+                          _toggle(t('Always on top'), game.alwaysOnTop,
+                              game.setAlwaysOnTop),
+                          _slider(
+                            t('Opacity'),
+                            game.opacity,
+                            (max: 1, divisions: 14, min: minOpacity),
+                            '${(game.opacity * 100).round()}%',
+                            game.setOpacity,
+                          ),
+                        ],
                         if (updater case final updater?) ...[
                           const SizedBox(height: 10),
                           Text(t('Updates'), style: text.headlineSmall),
