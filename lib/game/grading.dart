@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../bots/coach.dart';
 import '../bots/reads.dart';
+import '../bots/river.dart';
 import '../bots/table_view.dart';
 import '../engine/holdem.dart';
 
@@ -16,6 +17,9 @@ const _workers = 6;
 Future<Decision> gradeInBackground(TableView view, PlayerAction action,
     List<PlayerType?> types, Random random) async {
   if (usesChart(view)) return reviewPreflop(view, action, types);
+  if (canSolveRiver(view, types)) {
+    return compute(_river, (view, action, types, random.nextInt(1 << 31)));
+  }
   final options = optionsFor(view, action);
   final parts = await Future.wait([
     for (var i = 0; i < _workers; i++)
@@ -27,6 +31,9 @@ Future<Decision> gradeInBackground(TableView view, PlayerAction action,
   return compute(
       _judge, (view, action, options, all, types, random.nextInt(1 << 31)));
 }
+
+Decision _river((TableView, PlayerAction, List<PlayerType?>, int) job) =>
+    reviewRiver(job.$1, job.$2, job.$3, Random(job.$4));
 
 Decision _judge(
         (TableView, PlayerAction, List<PlayerAction>, Rollouts,

@@ -240,6 +240,9 @@ class RegSpot {
     rank = share((e) => e > equity) + share((e) => e == equity) / 2;
   }
 
+  /// For when all of it is already known.
+  RegSpot.known(this.equity, this.ahead, this.rank) : range = const [];
+
   /// Of the own hand, and of the hands it could be.
   late final double equity;
 

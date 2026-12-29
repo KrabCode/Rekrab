@@ -56,6 +56,10 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Postflop: deals opponents hands that fit their actions, plays every option
   to the end many times and grades the chips lost against the best one. A gap
   has to be bigger than chance to count.
+- The river against one Reg is solved in `lib/bots/river.dart` (CFR+), in about a
+  second. Both ranges come from the Reg's trees. It ignores the first 5% of the pot
+  (`solverDoubt`), or it marks down too many calls on PokerBench, where players
+  have other ranges. Check changes against both GTOpen's spots and PokerBench.
 - "Good bluff" needs a Good bet that beats not betting, under 70% of a fair
   share of equity, and enough folds to pay for it without any equity.
 - The solved data assumes 100 big blinds. A call of 25% of the stack or more is played

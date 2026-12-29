@@ -6,6 +6,7 @@ import 'charts.dart';
 import 'ranges.dart';
 import 'reads.dart';
 import 'reg.dart';
+import 'river.dart';
 import 'table_view.dart';
 
 enum Grade { good, close, mistake, blunder }
@@ -131,9 +132,13 @@ class Decision {
 ///
 /// Preflop is compared to charts. Postflop, and for big preflop calls,
 /// every option is played out many times against the opponents' likely hands.
+/// The river against one regular is solved instead.
 Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
     Random random, {int rollouts = fullRollouts}) {
   if (usesChart(view)) return reviewPreflop(view, action, types);
+  if (canSolveRiver(view, types)) {
+    return reviewRiver(view, action, types, random);
+  }
   final options = optionsFor(view, action);
   return judge(
       view,
@@ -142,6 +147,15 @@ Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
       playOut(view, options, types, random.nextInt(1 << 31), rollouts),
       types,
       random);
+}
+
+Decision reviewRiver(TableView view, PlayerAction action,
+    List<PlayerType?> types, Random random) {
+  final options = optionsFor(view, action);
+  final solved = solveRiver(view, options);
+  return judge(view, action, options, [for (final v in solved.values) [v]],
+      types, random,
+      knownEquity: solved.equity);
 }
 
 bool usesChart(TableView view) =>
@@ -425,12 +439,18 @@ double _playOnce(TableView view, PlayerAction first, Map<int, List<int>> holes,
   return (hand.seats[view.seat].stack - view.stack).toDouble();
 }
 
+/// The share of the pot a solved gap can be off by, since what the opponent
+/// could have is still a guess.
+const solverDoubt = .05;
+
 /// By the share of the pot that [chosen] loses against [best].
-Grade gradeOf(TableView view, List<double> best, List<double> chosen) {
+Grade gradeOf(TableView view, List<double> best, List<double> chosen,
+    {bool solved = false}) {
   // Only count what is unlikely to be luck of the draw.
   final gaps = [for (var n = 0; n < best.length; n++) best[n] - chosen[n]];
   final proven = max(0.0, _mean(gaps) - 2 * _standardError(gaps));
-  final share = proven / (view.pot + view.toCall);
+  final share =
+      proven / (view.pot + view.toCall) - (solved ? solverDoubt : 0);
   return share <= .05
       ? Grade.good
       : share <= .15
@@ -442,7 +462,8 @@ Grade gradeOf(TableView view, List<double> best, List<double> chosen) {
 
 /// Turns finished [rollouts] of [options] into a graded decision.
 Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
-    Rollouts rollouts, List<PlayerType?> types, Random random) {
+    Rollouts rollouts, List<PlayerType?> types, Random random,
+    {double? knownEquity}) {
   final values = [for (final r in rollouts) _mean(r)];
   final chosen = options
       .indexWhere((o) => o.move == action.move && o.to == action.to);
@@ -451,13 +472,14 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     if (values[i] > values[best]) best = i;
   }
   final cost = values[best] - values[chosen];
-  final grade = gradeOf(view, rollouts[best], rollouts[chosen]);
+  final grade = gradeOf(view, rollouts[best], rollouts[chosen],
+      solved: knownEquity != null);
 
   final contenders = view.street == Street.preflop
       ? view.opponents.where((s) => view.preflop.any((e) =>
           e.seat == s && (e.isAggressive || e.kind == EventKind.call)))
       : view.opponents;
-  final eq = equity(
+  final eq = knownEquity ?? equity(
       view.hole,
       view.board,
       [for (final s in contenders) readOpponent(view, s, types: types)],

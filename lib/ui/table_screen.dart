@@ -572,9 +572,7 @@ class _RefillState extends State<_Refill> {
     if (game.canRebuy) _crab = false;
     String caption(String text, bool queued) => queued
         ? t('After this hand (undo)')
-        : game.handRunning
-            ? t('{} after this hand', [text])
-            : text;
+        : t('{} after this hand', [text]);
     return AnimatedSwitcher(
       duration: Duration(
           milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 400),

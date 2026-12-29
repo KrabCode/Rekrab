@@ -76,10 +76,14 @@ raises from a Nit who re-raises, use simple charts or a ranking of all starting 
 4. The grade is how many chips your choice loses on average against the best option, as a share of the pot: up to 5% is
    Good, up to 15% Close, up to 40% a Mistake, and more is a Blunder. A gap that could be chance does not count.
 
+**The river against one Reg** is solved instead. No more cards come, so Rekrab works out which hands you both could have
+from how a Reg plays them, and finds balanced play for all of them at once, in about a second. The first 5% of the pot
+does not count there, because those hands are still a guess.
+
 A bet with a weak hand is called a good bluff when it earns at least as much as not betting, and opponents fold
 often enough to pay for it.
 
-Clear mistakes are reliable, close spots are not. This is not a solver: it finds what works against these opponents,
+Clear mistakes are reliable, close spots are not. Apart from that river, this is not a solver: it finds what works against these opponents,
 not balanced play that nobody could exploit.
 
 ## Preflop solutions
@@ -118,8 +122,9 @@ and still use rules written by hand.
 - `tool/duel.dart` plays the types against each other.
 
 **The coach** is not trained. `tool/tune_coach.dart` measures it: the solver knows what every option is worth, so it counts
-how often the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. In 740
-decisions it let through about 1 in 8 clearly bad moves and marked down about 1 in 15 fine ones, most often on the river.
+how often the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. In 611
+flop and turn decisions it let through about 1 in 12 clearly bad moves and marked down about 1 in 20 fine ones. In 552 river
+decisions, where it solves the hand itself, it was about 1 in 5 and 1 in 16. Playing those out was worse at both.
 
 ## Development
 

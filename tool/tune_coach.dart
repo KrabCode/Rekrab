@@ -14,6 +14,7 @@ import 'dart:math';
 
 import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/river.dart';
 import 'package:rekrab/engine/holdem.dart';
 
 import 'tune_reg.dart' show replay;
@@ -95,8 +96,9 @@ Future<(Map<String, List<double>>, List<String>)> _start(List<String> lines, int
         for (final self in selves) {
           final s = sums['${self.name} ${view.street.name}'] ??=
               List.filled(_names.length, 0);
-          final played =
-              playOut(view, options, types, seed, rollouts, self: self);
+          final played = canSolveRiver(view, types)
+              ? [for (final v in solveRiver(view, options).values) [v]]
+              : playOut(view, options, types, seed, rollouts, self: self);
           final values = [
             for (final r in played) r.reduce((a, b) => a + b) / r.length
           ];
@@ -120,7 +122,8 @@ Future<(Map<String, List<double>>, List<String>)> _start(List<String> lines, int
             final lost = (top - evs[i]) / pot;
             s[2]++;
             s[3] += ((values[best] - values[i]) / pot - lost).abs();
-            final grade = gradeOf(view, played[best], played[i]);
+            final grade = gradeOf(view, played[best], played[i],
+                solved: canSolveRiver(view, types));
             if (lost <= .02) {
               s[4]++;
               if (grade.index >= Grade.mistake.index) s[5]++;

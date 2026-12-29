@@ -95,9 +95,9 @@ const words = <String, (String, String)>{
   'Name': ('Jméno', "Ім'я"),
   'Master volume': ('Hlasitost', 'Гучність'),
   'Play': ('Hra', 'Гра'),
-  'May improve the sound of headphones that fall asleep, at the cost of battery. (The crab has a charger if you need one)': (
+  'May improve the sound of headphones that fall asleep, at the cost of battery. (Krab has a charger if you need one)': (
     'Může zlepšit zvuk sluchátek, který usínají, ale žere baterku. (Krab má kdyžtak nabíječku)',
-    'Може покращити звук навушників, що засинають, але їсть батарею. (Якщо що, краб має зарядку)'
+    'Може покращити звук навушників, що засинають, але їсть батарею. (Якщо що, Краб має зарядку)'
   ),
   'Keep Bluetooth awake': ('Neuspávat Bluetooth', 'Не присипляти Bluetooth'),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
