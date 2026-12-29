@@ -11,8 +11,9 @@ final _card = RegExp('([$rankChars])([♠♥♦♣])');
 
 /// The action of a hand: names in their type's colour, cards in their suit's.
 class HandLog extends StatelessWidget {
-  const HandLog(this.hand, {super.key});
+  const HandLog(this.game, this.hand, {super.key});
 
+  final Game game;
   final HandRecord hand;
 
   @override
@@ -36,7 +37,8 @@ class HandLog extends StatelessWidget {
     }
     final name = text.split(' ').first;
     final rest = text.substring(name.length);
-    final type = hand.types.elementAtOrNull(playerNames.indexOf(name));
+    final seat = playerNames.indexOf(name);
+    final type = hand.types.elementAtOrNull(seat);
     final verb = rest.trim().split(' ').first;
     final shown = ' ${logText(rest.trim())}';
     return TextSpan(
@@ -48,7 +50,7 @@ class HandLog extends StatelessWidget {
       }),
       children: [
         TextSpan(
-            text: t(name),
+            text: seat < 0 ? name : game.nameOf(seat),
             style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: type == null ? foam : typeColor(type))),

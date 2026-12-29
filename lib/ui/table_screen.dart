@@ -153,7 +153,7 @@ class TableScreen extends StatelessWidget {
           child: GradeGlow(_lit,
               grading: _showGrading,
               held: game.gradeLive &&
-                  game.handRunning &&
+                  (game.handRunning || game.reading) &&
                   (game.grading || game.decisions.isNotEmpty)),
         ),
         Positioned(top: 0, left: 0, right: 0, height: 56, child: _top(context)),
@@ -234,12 +234,12 @@ class TableScreen extends StatelessWidget {
     final winners = [for (var i = 0; i < 6; i++) if (h.seats[i].won > 0) i];
     if (winners.length > 1) {
       return t('{} win a share',
-          [winners.map((i) => t(playerNames[i])).join(t(' and '))]);
+          [winners.map((i) => game.nameOf(i)).join(t(' and '))]);
     }
     final won = h.seats[winners.first].won;
     final result = winners.first == hero
         ? t('You win {}', [won])
-        : t('{} wins {}', [playerNames[winners.first], won]);
+        : t('{} wins {}', [game.nameOf(winners.first), won]);
     final folder = h.lastFolder;
     if (h.showdown) {
       final made = madeHandText(describe(h.scoreOf(winners.first)));
@@ -250,7 +250,7 @@ class TableScreen extends StatelessWidget {
         : result +
             (folder == hero
                 ? t(', you fold')
-                : t(', {} folds', [playerNames[folder]]));
+                : t(', {} folds', [game.nameOf(folder)]));
   }
 
   Widget _top(BuildContext context) => Padding(
@@ -442,7 +442,8 @@ class TableScreen extends StatelessWidget {
           key: const ValueKey('grading'), style: const TextStyle(color: mist));
     }
     if (game.decisions.isEmpty) return nothing;
-    if (h.finished) {
+    // After a fold the hand can be over before its grade has been read.
+    if (h.finished && !(game.gradeLive && game.reading)) {
       return _HandGrades(
         key: ObjectKey(h),
         decisions: game.decisions,
@@ -498,14 +499,14 @@ class TableScreen extends StatelessWidget {
           openSize: game.openSize,
           onOpenSize: game.setOpenSize,
           enabled: game.heroToAct || game.canQueue,
-          waiting: !game.heroToAct,
+          waiting: !game.heroToAct || game.queued != null,
           queued: game.queued,
           onCancel: game.unqueue,
         ),
         Positioned(
           right: 4,
           top: -24,
-          child: Thinking(seat == null ? null : playerNames[seat]),
+          child: Thinking(seat == null ? null : game.nameOf(seat)),
         ),
       ],
     );
@@ -638,23 +639,26 @@ class _Pod extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                          text: t(playerNames[seat]),
-                          style:
-                              const TextStyle(fontWeight: FontWeight.w700)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(game.nameOf(seat),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
                       if (type != null)
-                        TextSpan(
-                            text: '  ${typeName(type)}',
+                        Text('  ${typeName(type)} ',
                             style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: won
                                     ? Color.lerp(typeColor(type), ink, .45)
                                     : typeColor(type))),
-                    ]),
-                    maxLines: 1,
+                    ],
                   ),
                 ),
                 Text(positionName(hand.positionOf(seat)),

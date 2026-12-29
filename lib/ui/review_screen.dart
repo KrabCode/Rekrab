@@ -31,13 +31,19 @@ void openReview(BuildContext context, Game game,
       context,
       MaterialPageRoute<void>(
           builder: (_) =>
-              ReviewScreen(hands: shown, hand: hand, decision: decision)));
+              ReviewScreen(
+                  game: game, hands: shown, hand: hand, decision: decision)));
 }
 
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen(
-      {super.key, required this.hands, this.hand, this.decision = 0});
+      {super.key,
+      required this.game,
+      required this.hands,
+      this.hand,
+      this.decision = 0});
 
+  final Game game;
   final List<HandRecord> hands;
   final HandRecord? hand;
   final int decision;
@@ -93,7 +99,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   Expanded(
                     child: _selected == null
                         ? Center(child: Text(t('No hand selected')))
-                        : _HandReview(_selected!,
+                        : _HandReview(widget.game, _selected!,
                             target: _selected == widget.hands.firstOrNull
                                 ? widget.decision
                                 : -1,
@@ -228,8 +234,9 @@ class _Summary extends StatelessWidget {
 }
 
 class _HandReview extends StatelessWidget {
-  const _HandReview(this.hand, {required this.target, required this.targetKey});
+  const _HandReview(this.game, this.hand, {required this.target, required this.targetKey});
 
+  final Game game;
   final HandRecord hand;
   final int target;
   final Key targetKey;
@@ -264,7 +271,7 @@ class _HandReview extends StatelessWidget {
                 if (hand.decisions.isEmpty)
                   Text(t('No decisions')),
                 for (var i = 0; i < hand.decisions.length; i++)
-                  _DecisionView(hand, hand.decisions[i],
+                  _DecisionView(game, hand, hand.decisions[i],
                       key: i == target ? targetKey : null),
               ],
             ),
@@ -281,7 +288,7 @@ class _HandReview extends StatelessWidget {
               Text('${hand.stakes}, ${date.substring(0, 10)} '
                   '${date.substring(11, 16)}'),
               const SizedBox(height: 12),
-              HandLog(hand),
+              HandLog(game, hand),
             ],
           ),
         ),
@@ -291,7 +298,8 @@ class _HandReview extends StatelessWidget {
 }
 
 class _DecisionView extends StatelessWidget {
-  const _DecisionView(this.hand, this.decision, {super.key});
+  const _DecisionView(this.game, this.hand, this.decision, {super.key});
+  final Game game;
   final HandRecord hand;
   final Decision decision;
 
@@ -310,7 +318,7 @@ class _DecisionView extends StatelessWidget {
           Expanded(child: _verdict(context, color)),
           if (d.table case final table?) ...[
             const SizedBox(width: 16),
-            MiniTable(hand, d, table),
+            MiniTable(game, hand, d, table),
           ],
         ],
       ),

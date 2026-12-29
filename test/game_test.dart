@@ -239,7 +239,9 @@ void main() {
   });
 
   test('background grading fills in the hand record, in order', () async {
-    final game = Game(random: Random(4), pace: 0)..sitDown();
+    final game = Game(random: Random(4), pace: 0)
+      ..setGradeLive(false)
+      ..sitDown();
     var acted = 0;
     while (game.handRunning) {
       await until(() => game.heroToAct || !game.handRunning);

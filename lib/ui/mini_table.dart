@@ -4,7 +4,6 @@ import '../bots/coach.dart';
 import '../engine/holdem.dart';
 import '../game/game.dart';
 import '../game/hand_record.dart';
-import '../l10n.dart';
 import 'chips.dart';
 import 'playing_card.dart';
 import 'tag_chip.dart';
@@ -31,10 +30,11 @@ const _betSpots = [
 
 /// A still picture of the table as it was when a decision was made.
 class MiniTable extends StatelessWidget {
-  const MiniTable(this.hand, this.decision, this.table, {super.key});
+  const MiniTable(this.game, this.hand, this.decision, this.table, {super.key});
 
   static const size = Size(340, 202);
 
+  final Game game;
   final HandRecord hand;
   final Decision decision;
   final TableSnapshot table;
@@ -140,7 +140,8 @@ class MiniTable extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(t(playerNames[seat]),
+                    child: Text(game.nameOf(seat),
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: type == null ? foam : typeColor(type))),

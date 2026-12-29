@@ -9,6 +9,8 @@ import 'theme.dart';
 void openKeys(BuildContext context, Game game) =>
     showDialog<void>(context: context, builder: (_) => KeysDialog(game: game));
 
+const _width = 160.0;
+
 class KeysDialog extends StatefulWidget {
   const KeysDialog({super.key, required this.game});
 
@@ -22,7 +24,7 @@ class _KeysDialogState extends State<KeysDialog> {
   final _focus = FocusNode();
 
   /// Waiting for its new key.
-  KeyAction? _changing;
+  (KeyAction, int)? _changing;
 
   @override
   void dispose() {
@@ -30,20 +32,22 @@ class _KeysDialogState extends State<KeysDialog> {
     super.dispose();
   }
 
-  void _change(KeyAction action) {
+  void _change((KeyAction, int) slot) {
     _focus.requestFocus();
-    setState(() => _changing = _changing == action ? null : action);
+    setState(() => _changing = _changing == slot ? null : slot);
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    final action = _changing;
-    if (action == null) return KeyEventResult.ignored;
+    if (_changing == null) return KeyEventResult.ignored;
+    final (action, slot) = _changing!;
     if (event is KeyDownEvent) {
       if (event.logicalKey == LogicalKeyboardKey.escape) {
         setState(() => _changing = null);
       } else if (KeyBind.of(event) case final bind?) {
-        widget.game.setKey(action, bind);
-        setState(() => _changing = null);
+        // Keeps waiting when the key is the only one of another action.
+        if (widget.game.setKey(action, bind, slot)) {
+          setState(() => _changing = null);
+        }
       }
     }
     return KeyEventResult.handled;
@@ -58,14 +62,23 @@ class _KeysDialogState extends State<KeysDialog> {
           title: Text(t('Keys')),
           scrollable: true,
           content: SizedBox(
-            width: 420,
+            width: 540,
             child: Column(
               children: [
                 for (final a in KeyAction.values) ...[
-                  _row(t(a.label), widget.game.keys.label(a), a),
+                  _row(t(a.label), [
+                    _button(widget.game.keys.label(a), (a, 0)),
+                    _button(widget.game.keys.secondLabel(a), (a, 1)),
+                  ]),
                   // Fixed, but good to know about.
                   if (a == KeyAction.zoomOut)
-                    _row(t('Zoom'), 'Ctrl+${t('Scroll')}', null),
+                    Opacity(
+                      opacity: .4,
+                      child: _row(t('Zoom'), [
+                        _button('Ctrl+${t('Scroll')}', null),
+                        const SizedBox(width: _width),
+                      ]),
+                    ),
                 ],
               ],
             ),
@@ -84,31 +97,30 @@ class _KeysDialogState extends State<KeysDialog> {
         ),
       );
 
-  Widget _row(String label, String keys, KeyAction? action) {
-    final changing = action != null && action == _changing;
-    return Opacity(
-      opacity: action == null ? .4 : 1,
-      child: Padding(
+  Widget _row(String label, List<Widget> keys) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
             Expanded(child: Text(label)),
-            OutlinedButton(
-              key: action == null ? null : ValueKey<KeyAction>(action),
-              style: OutlinedButton.styleFrom(
-                  fixedSize: const Size(200, 40),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  side: BorderSide(color: changing ? foam : line)),
-              onPressed: action == null ? null : () => _change(action),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(changing ? t('Press a key') : keys,
-                    style: TextStyle(color: changing ? mist : foam)),
-              ),
-            ),
+            for (final key in keys) ...[const SizedBox(width: 8), key],
           ],
         ),
+      );
+
+  Widget _button(String keys, (KeyAction, int)? slot) {
+    final changing = slot != null && slot == _changing;
+    return OutlinedButton(
+      key: slot == null ? null : ValueKey(slot),
+      style: OutlinedButton.styleFrom(
+          fixedSize: const Size(_width, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          side: BorderSide(color: changing ? foam : line)),
+      onPressed: slot == null ? null : () => _change(slot),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(changing ? t('Press a key') : keys,
+            style: TextStyle(color: changing ? mist : foam)),
       ),
     );
   }

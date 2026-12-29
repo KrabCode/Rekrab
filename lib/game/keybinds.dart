@@ -139,6 +139,10 @@ class Keybinds {
 
   String label(KeyAction action) => _binds[action]!.first.label;
 
+  /// Empty without a second key.
+  String secondLabel(KeyAction action) =>
+      _binds[action]!.elementAtOrNull(1)?.label ?? '';
+
   /// What [event] does. The printed key wins over its place.
   KeyAction? of(KeyEvent event) {
     final pressed = event is KeyUpEvent ? null : KeyBind.of(event);
@@ -149,17 +153,29 @@ class Keybinds {
   KeyAction? _find(bool Function(KeyBind) test) =>
       KeyAction.values.where((a) => _binds[a]!.any(test)).firstOrNull;
 
-  /// An action that loses its only key to [action] gets the old one instead.
-  void set(KeyAction action, KeyBind bind) {
-    final old = _binds[action]!;
-    for (final other in KeyAction.values) {
-      if (other == action) continue;
-      final left = _binds[other]!
-          .where((b) => b != bind && !b._prints(bind))
-          .toList();
-      _binds[other] = left.isEmpty ? old : left;
+  /// Puts [bind] in the first or second [slot]. An action that loses its only
+  /// key gets the replaced one instead. False when there is none to give.
+  bool set(KeyAction action, KeyBind bind, [int slot = 0]) {
+    bool clashes(KeyBind b) => b == bind || b._prints(bind);
+    final mine = [..._binds[action]!];
+    final old = mine.elementAtOrNull(slot);
+    final had = mine.indexWhere(clashes);
+    if (had >= 0 && had != slot) {
+      if (old == null) return false;
+      mine[had] = old;
     }
-    _binds[action] = [bind];
+    final changed = <KeyAction, List<KeyBind>>{};
+    for (final other in KeyAction.values) {
+      if (other == action || !_binds[other]!.any(clashes)) continue;
+      final left = _binds[other]!.where((b) => !clashes(b)).toList();
+      if (left.isEmpty && old == null) return false;
+      changed[other] = left.isEmpty ? [old!] : left;
+    }
+    old == null ? mine.add(bind) : mine[slot] = bind;
+    _binds
+      ..addAll(changed)
+      ..[action] = mine;
+    return true;
   }
 
   void reset() => _binds.addAll(_defaults);

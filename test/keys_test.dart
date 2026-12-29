@@ -29,6 +29,25 @@ void main() {
     expect(keys.label(KeyAction.zoomIn), 'Ctrl++');
   });
 
+  test('a second key works next to the first', () {
+    const c = KeyBind(PhysicalKeyboardKey.keyC, LogicalKeyboardKey.keyC);
+    const f = KeyBind(PhysicalKeyboardKey.keyF, LogicalKeyboardKey.keyF);
+    final keys = Keybinds();
+    String both(KeyAction a) => '${keys.label(a)} ${keys.secondLabel(a)}';
+    expect(keys.set(KeyAction.fold, c, 1), isFalse);
+    expect(keys.set(KeyAction.fold, f, 1), isFalse);
+    expect(keys.toJson(), isEmpty);
+    expect(keys.set(KeyAction.fold, x, 1), isTrue);
+    expect(both(KeyAction.fold), 'F X');
+    expect(keys.set(KeyAction.fold, x), isTrue);
+    expect(both(KeyAction.fold), 'X F');
+    expect(keys.set(KeyAction.call, f, 1), isTrue);
+    expect(both(KeyAction.call), 'C F');
+    expect(both(KeyAction.fold), 'X ');
+    final again = Keybinds()..load(keys.toJson());
+    expect(again.secondLabel(KeyAction.call), 'F');
+  });
+
   test('changed keys are saved', () {
     final dir = Directory.systemTemp.createTempSync('rekrab');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -64,8 +83,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keys'));
     await tester.pumpAndSettle();
-    Future<void> press(KeyAction action, LogicalKeyboardKey key) async {
-      await tester.tap(find.byKey(ValueKey(action)));
+    Future<void> press(KeyAction action, LogicalKeyboardKey key,
+        [int slot = 0]) async {
+      await tester.tap(find.byKey(ValueKey((action, slot))));
       await tester.pump();
       expect(find.text('Press a key'), findsOneWidget);
       await tester.sendKeyEvent(key);
@@ -87,7 +107,18 @@ void main() {
 
     await press(KeyAction.fold, LogicalKeyboardKey.keyX);
     await press(KeyAction.raise, LogicalKeyboardKey.keyT);
-    await tester.tap(find.byKey(const ValueKey(KeyAction.zoomIn)));
+    await press(KeyAction.fold, LogicalKeyboardKey.keyQ, 1);
+    expect(game.keys.label(KeyAction.fold), 'X');
+    expect(game.keys.secondLabel(KeyAction.fold), 'Q');
+    // The only key of another action cannot be taken for nothing.
+    await tester.tap(find.byKey(const ValueKey((KeyAction.raise, 1))));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.pump();
+    expect(find.text('Press a key'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey((KeyAction.zoomIn, 0))));
     await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     expect(find.text('Press a key'), findsOneWidget);
@@ -121,6 +152,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyY,
         physicalKey: PhysicalKeyboardKey.keyX);
     expect(game.queued?.move, Move.fold);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+    expect(game.queued, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     expect(game.queued?.move, Move.raise);
     game.leave();

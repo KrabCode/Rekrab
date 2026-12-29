@@ -8,6 +8,7 @@ import '../l10n.dart';
 import 'canvas.dart';
 import 'chart_screen.dart';
 import 'crab_button.dart';
+import 'name_field.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
@@ -263,10 +264,7 @@ class LobbyScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           children: [
-            Expanded(
-              child: Text(playerNames[seat],
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
+            Expanded(child: NameField(game, seat)),
             SegmentedButton<PlayerType>(
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(

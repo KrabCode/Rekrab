@@ -1,0 +1,124 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rekrab/bots/coach.dart';
+import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/engine/holdem.dart';
+import 'package:rekrab/game/game.dart';
+import 'package:rekrab/game/keybinds.dart';
+import 'package:rekrab/game/save_file.dart';
+import 'package:rekrab/main.dart';
+
+void main() {
+  test('names are saved, and an empty one brings back the original', () {
+    final dir = Directory.systemTemp.createTempSync('rekrab');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final save = SaveFile('${dir.path}/save.json');
+    Game(save: save)
+      ..setName(1, ' Big Bob ')
+      ..setName(2, 'Al')
+      ..setName(2, ' ');
+    expect(Game(save: save).names,
+        ['You', 'Big Bob', 'Coral', 'Marlow', 'Pearl', 'Oyster']);
+  });
+
+  testWidgets('a click on a name in the lobby renames an opponent',
+      (tester) async {
+    final font = File(r'C:\Windows\Fonts\bahnschrift.ttf');
+    if (font.existsSync()) {
+      final bytes = font.readAsBytesSync();
+      await tester.runAsync(() => (FontLoader('Bahnschrift')
+            ..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load());
+    }
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> shot(String name) async {
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.takeException(), isNull);
+      final shots = Platform.environment['REKRAB_SHOTS'];
+      if (shots == null) return;
+      final view = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('shot')));
+      await tester.runAsync(() async {
+        final png = await (await view.toImage())
+            .toByteData(format: ui.ImageByteFormat.png);
+        File('$shots/50_$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+      });
+    }
+
+    final game = Game(
+        random: Random(5),
+        grader: (view, action, types, random) async =>
+            review(view, action, types, random, rollouts: 5))
+      ..setAllTypes(PlayerType.station)
+      ..setKey(KeyAction.zoomIn,
+          const KeyBind(PhysicalKeyboardKey.keyZ, LogicalKeyboardKey.keyZ));
+    await tester.pumpWidget(RepaintBoundary(
+        key: const ValueKey('shot'), child: RekrabApp(game: game)));
+
+    final before = tester.getTopLeft(find.text('Finn'));
+    final below = tester.getTopLeft(find.text('Coral'));
+    await tester.tap(find.text('Finn'));
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(EditableText)), before);
+    expect(tester.getTopLeft(find.text('Coral')), below);
+    await shot('editing');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    expect(game.zoom, 1);
+    await tester.enterText(find.byType(TextField), 'Big Bobby the Third');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(game.names[1], 'Big Bobby th');
+
+    await tester.tap(find.text('Coral'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Nobody');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('Coral'), findsOneWidget);
+
+    // Going to another name keeps the first.
+    await tester.tap(find.text('Coral'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'WWWWWWWWWWWW');
+    await tester.tap(find.text('Marlow'), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump();
+    expect(game.names[2], 'WWWWWWWWWWWW');
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Good');
+    await tester.tap(find.text('Stakes'), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump();
+    expect(game.names[3], 'Good');
+    await shot('lobby');
+
+    await tester.tap(find.textContaining('Sit down'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 20));
+    await shot('table');
+    while (game.handRunning) {
+      if (game.heroToAct) game.act(const PlayerAction.call());
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await shot('over');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.text('Review hands'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 20));
+    expect(find.textContaining('WWWWWWWWWWWW', findRichText: true),
+        findsWidgets);
+    expect(find.textContaining('Coral', findRichText: true), findsNothing);
+    await shot('review');
+    game.leave();
+    await tester.pump(const Duration(seconds: 6));
+  });
+}

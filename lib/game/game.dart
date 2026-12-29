@@ -27,7 +27,11 @@ class Stakes {
 const allStakes = [Stakes(1, 2), Stakes(2, 5), Stakes(5, 10), Stakes(10, 20)];
 const bankroll = 1000;
 const hero = 0;
+
+/// By seat. Hands are logged with these, and shown with the names in [Game].
 const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
+const maxNameLength = 12;
+
 /// How long the result stands before the pot moves, and how long it moves.
 const winHold = Duration(milliseconds: 1000);
 const winSlide = Duration(milliseconds: 1000);
@@ -68,6 +72,9 @@ class Game extends ChangeNotifier {
 
   /// Bot type by seat. The hero's seat is null.
   List<PlayerType?> types = [null, ...List.filled(5, PlayerType.reg)];
+
+  /// What the player calls everyone, by seat.
+  List<String> names = playerNames;
   final keys = Keybinds();
   bool gradeLive = true;
   bool autoDeal = false;
@@ -121,8 +128,11 @@ class Game extends ChangeNotifier {
   int _button = 0;
   bool _skipping = false;
 
-  /// Done once the grade of a skipped fold has been up long enough to read.
+  /// Done once the last grade has been up long enough to read.
   Future<void> _read = Future.value();
+
+  /// The last grade has not been up long enough yet.
+  bool reading = false;
 
   /// Bumped to make any running hand loop or auto-deal timer stop.
   int _run = 0;
@@ -140,9 +150,11 @@ class Game extends ChangeNotifier {
   bool get heroToAct => hand?.toAct == hero;
   bool get heroFolded => hand?.seats[hero].folded ?? false;
 
-  /// Waiting for a turn that will come, so an action can be chosen early.
-  bool get canQueue =>
-      hand?.toAct != null && !heroToAct && hand!.needsAction(hero);
+  /// Waiting for a turn that will come, so an action can be chosen early. One
+  /// that still waits for the last grade to be read can be changed too.
+  bool get canQueue => heroToAct
+      ? queued != null
+      : hand?.toAct != null && hand!.needsAction(hero);
 
   int get heroStack => handRunning ? hand!.seats[hero].stack : tableStack;
 
@@ -172,6 +184,15 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
+  /// An empty name brings back the original one.
+  void setName(int seat, String name) {
+    final trimmed = name.trim();
+    names = [...names]..[seat] = trimmed.isEmpty ? playerNames[seat] : trimmed;
+    _changed();
+  }
+
+  String nameOf(int seat) => seat == hero ? t('You') : names[seat];
+
   void setGradeLive(bool value) {
     gradeLive = value;
     _changed();
@@ -182,9 +203,10 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
-  void setKey(KeyAction action, KeyBind bind) {
-    keys.set(action, bind);
+  bool setKey(KeyAction action, KeyBind bind, [int slot = 0]) {
+    if (!keys.set(action, bind, slot)) return false;
     _changed();
+    return true;
   }
 
   void resetKeys() {
@@ -334,6 +356,8 @@ class Game extends ChangeNotifier {
     _button = (_button + 1) % 6;
     _handNumber++;
     _skipping = false;
+    _read = Future.value();
+    reading = false;
     queued = null;
     decisions = [];
     hand = HoldemHand(
@@ -352,12 +376,12 @@ class Game extends ChangeNotifier {
 
   /// Acts now, or once it is the hero's turn. Choosing the same again undoes it.
   void choose(PlayerAction action) {
-    if (heroToAct) {
-      if (action.move == Move.fold && hand!.toCall(hero) == 0) return;
-      act(action);
-    } else if (canQueue) {
+    if (canQueue) {
       queued = queued?.move == action.move ? null : action;
       notifyListeners();
+    } else if (heroToAct) {
+      if (action.move == Move.fold && hand!.toCall(hero) == 0) return;
+      act(action);
     }
   }
 
@@ -372,6 +396,8 @@ class Game extends ChangeNotifier {
     queued = null;
     final view = TableView.of(hand!, hero);
     _grading = _grade(_grading, view, action, decisions);
+    unawaited(_keepUp(_read =
+        _grading.then((_) => Future.delayed(_resultPause))));
     hand!.act(action);
     _announce();
     // Without live grades there is nothing to read until the hand is over.
@@ -393,8 +419,16 @@ class Game extends ChangeNotifier {
     recorded ? _changed() : notifyListeners();
   }
 
+  Future<void> _keepUp(Future<void> read) async {
+    reading = true;
+    await read;
+    if (_disposed || !identical(read, _read)) return;
+    reading = false;
+    notifyListeners();
+  }
+
   Future<void> _skipOnceRead(int run) async {
-    await (_read = _grading.then((_) => Future.delayed(_resultPause)));
+    await _read;
     if (run == _run) skipToEnd();
   }
 
@@ -416,6 +450,12 @@ class Game extends ChangeNotifier {
     final h = hand!;
     while (!h.finished) {
       if (h.toAct == hero) {
+        if (queued != null && gradeLive && reading) {
+          final read = _read;
+          await read;
+          // Another action may have been played meanwhile.
+          if (run != _run || !identical(read, _read)) return;
+        }
         final action = queued;
         queued = null;
         if (action != null &&
@@ -426,9 +466,12 @@ class Game extends ChangeNotifier {
         }
         return;
       }
-      await _pause(h.toAct == null
-          ? (h.runningOut ? 1950 : 1050)
-          : 825 + _random.nextInt(675));
+      await Future.wait([
+        _pause(h.toAct == null
+            ? (h.runningOut ? 1950 : 1050)
+            : 825 + _random.nextInt(675)),
+        if (gradeLive && !heroFolded && _mayEnd(h)) _read,
+      ]);
       if (run != _run) return;
       final seat = h.toAct;
       if (seat == null) {
@@ -447,6 +490,10 @@ class Game extends ChangeNotifier {
     await Future<void>.delayed(winHold * _tempo);
     if (run == _run && volume > 0 && !_skipping) onWin?.call();
   }
+
+  /// The next step can end the hand, which takes the last grade off the table.
+  bool _mayEnd(HoldemHand h) =>
+      h.street == Street.river || h.liveSeats.length == 2;
 
   void _announce() {
     if (volume > 0 && !_skipping) onAction?.call(hand!.events.last);
@@ -565,6 +612,7 @@ class Game extends ChangeNotifier {
         'stack': stack,
         'stakes': stakesIndex,
         'levels': [for (final l in types.skip(1)) l!.name],
+        'names': names,
         'gradeLive': gradeLive,
         'autoDeal': autoDeal,
         'skipFolded': skipFolded,
@@ -594,6 +642,7 @@ class Game extends ChangeNotifier {
       null,
       for (final l in j['levels'] as List) PlayerType.values.byName(_oldNames[l] ?? l as String)
     ];
+    names = (j['names'] as List?)?.cast<String>() ?? playerNames;
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;
     skipFolded = j['skipFolded'] as bool? ?? false;
