@@ -89,6 +89,7 @@ void main() {
           }
           await tester.pump(const Duration(milliseconds: 200));
         }
+        if (n == 0) await shot('won');
         await tester.pump(const Duration(seconds: 5));
         if (n == 0) await shot('over');
         if (game.stack < 1000) game.rekrab();

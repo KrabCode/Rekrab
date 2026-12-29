@@ -139,29 +139,10 @@ class TableScreen extends StatelessWidget {
         Positioned(top: 0, left: 0, right: 0, height: at.tall ? 84 : 56, child: at.tall ? _tallTop(context) : _top(context)),
         SettingsButton(game, updater),
         if (h != null) ...[
-          Positioned.fromRect(
-            rect: at.pot,
-            child: Align(
-              alignment:
-                  at.tall ? Alignment.center : Alignment.bottomCenter,
-              child: h.finished
-                  ? FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: at.pot.width),
-                        child: Text(_potText(h),
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium!
-                                .copyWith(fontSize: at.tall ? 15 : null)),
-                      ),
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ChipPiles(h.pot, label: _potText(h))),
-            ),
-          ),
+          if (!h.finished)
+            _inPot(at, ChipPiles(h.pot, label: _potText(h)))
+          else if (!at.tall)
+            _inPot(at, _result(context, h, at)),
           Positioned(
             key: ValueKey((h, 'board')),
             // Where a full board is centred, so dealt cards never move.
@@ -232,9 +213,40 @@ class TableScreen extends StatelessWidget {
                     from: at.pot.topCenter + const Offset(0, 6),
                     speed: game.rate)),
               ),
+        // There is no room next to the chips on their way to the winner.
+        if (h != null && h.finished && at.tall)
+          _inPot(
+            at,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(8)),
+              child: _result(context, h, at),
+            ),
+          ),
       ],
     );
   }
+
+  Widget _result(BuildContext context, HoldemHand h, TableLayout at) =>
+      ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: at.pot.width),
+        child: Text(_potText(h),
+            textAlign: TextAlign.center,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium!
+                .copyWith(fontSize: at.tall ? 15 : null)),
+      );
+
+  Widget _inPot(TableLayout at, Widget child) => Positioned.fromRect(
+        rect: at.pot,
+        child: Align(
+          alignment: at.tall ? Alignment.center : Alignment.bottomCenter,
+          child: FittedBox(fit: BoxFit.scaleDown, child: child),
+        ),
+      );
 
   String _potText(HoldemHand h) {
     if (!h.finished) {
