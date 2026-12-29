@@ -136,7 +136,7 @@ class SettingsScreen extends StatelessWidget {
                           children: [
                             TextButton(
                               style: TextButton.styleFrom(
-                                  foregroundColor: mist,
+                                  foregroundColor: crabRed,
                                   padding: EdgeInsets.zero),
                               onPressed: () => _clear(context),
                               child: Padding(

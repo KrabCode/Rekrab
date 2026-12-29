@@ -36,9 +36,6 @@ const maxNameLength = 12;
 const winHold = Duration(milliseconds: 1000);
 const winSlide = Duration(milliseconds: 1000);
 
-/// What saves from the first version called the player types.
-const _oldNames = {'shrimp': 'station', 'lobster': 'nit', 'shark': 'tag'};
-
 const minOpacity = .3;
 
 const _historyLimit = 500;
@@ -70,8 +67,30 @@ class Game extends ChangeNotifier {
   int tableStack = 0;
   int stakesIndex = 1;
 
-  /// Bot type by seat. The hero's seat is null. Only used with [useTypes].
-  List<PlayerType?> types = _regulars;
+  /// Bot types by stakes and then by seat. The hero's seat is null. Only used
+  /// with [useTypes].
+  List<List<PlayerType?>> _lineups = _defaultLineups;
+  List<PlayerType?> get types => _lineups[stakesIndex];
+
+  /// Higher stakes are harder.
+  static const _defaultLineups = <List<PlayerType?>>[
+    [
+      null, PlayerType.station, PlayerType.nit, PlayerType.station, //
+      PlayerType.lag, PlayerType.station,
+    ],
+    [
+      null, PlayerType.station, PlayerType.nit, PlayerType.tag, //
+      PlayerType.station, PlayerType.lag,
+    ],
+    [
+      null, PlayerType.station, PlayerType.reg, PlayerType.tag, //
+      PlayerType.reg, PlayerType.lag,
+    ],
+    [
+      null, PlayerType.reg, PlayerType.reg, PlayerType.reg, //
+      PlayerType.reg, PlayerType.reg,
+    ],
+  ];
   static final _regulars = List<PlayerType?>.unmodifiable(
       [null, for (var i = 1; i < 6; i++) PlayerType.reg]);
 
@@ -187,12 +206,15 @@ class Game extends ChangeNotifier {
   }
 
   void setType(int seat, PlayerType type) {
-    types = [...types]..[seat] = type;
+    _lineups = [..._lineups]..[stakesIndex] = ([...types]..[seat] = type);
     _changed();
   }
 
-  void setAllTypes(PlayerType type) {
-    types = [null, for (var i = 1; i < 6; i++) type];
+  /// The player changed who sits at these stakes.
+  bool get lineupChanged => !listEquals(types, _defaultLineups[stakesIndex]);
+
+  void resetLineup() {
+    _lineups = [..._lineups]..[stakesIndex] = _defaultLineups[stakesIndex];
     _changed();
   }
 
@@ -640,7 +662,12 @@ class Game extends ChangeNotifier {
   Map<String, dynamic> _toJson() => {
         'stack': stack,
         'stakes': stakesIndex,
+        // Versions before 1.0.35 need this one.
         'levels': [for (final l in types.skip(1)) l!.name],
+        'lineups': [
+          for (final lineup in _lineups)
+            [for (final type in lineup.skip(1)) type!.name]
+        ],
         'useTypes': useTypes,
         'names': names,
         'gradeLive': gradeLive,
@@ -669,12 +696,18 @@ class Game extends ChangeNotifier {
   void _fromJson(Map<String, dynamic> j) {
     stack = j['stack'] as int;
     stakesIndex = j['stakes'] as int;
-    types = [
-      null,
-      for (final l in j['levels'] as List) PlayerType.values.byName(_oldNames[l] ?? l as String)
-    ];
+    if (j['lineups'] case final List saved) {
+      _lineups = [
+        for (final lineup in saved)
+          [
+            null,
+            for (final name in lineup as List)
+              PlayerType.values.byName(name as String)
+          ]
+      ];
+    }
     useTypes = j['useTypes'] as bool? ??
-        types.skip(1).any((type) => type != PlayerType.reg);
+        (j['levels'] as List).any((name) => name != PlayerType.reg.name);
     names = (j['names'] as List?)?.cast<String>() ?? playerNames;
     // What the hero was called before 1.0.31.
     if (names[hero] == 'You') names = [...names]..[hero] = playerNames[hero];

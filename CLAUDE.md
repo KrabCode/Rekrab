@@ -24,6 +24,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   When a colour already says it, there are no words for it.
 - Opponent types are a setting, off for new players: everyone is then a Reg and
   nothing shows types. The coach always grades against who is really playing.
+- With types on, every stake has its own line-up, and higher stakes are harder.
+  Names belong to the seats and never change with it.
 - Player types use cool colours. Grades use green to red, and crab red is for
   the crab and warnings. Keep the groups apart. The PFR chip is a darker red.
 - Fold, call and raise look the same, so nothing hints at an answer.

@@ -12,6 +12,8 @@ import 'package:rekrab/game/game.dart';
 import 'package:rekrab/ui/table_screen.dart';
 import 'package:rekrab/ui/theme.dart';
 
+import 'lineup.dart';
+
 void main() {
   testWidgets('a grade fades in over "Grading"', (tester) async {
     // The default test font is too tall for the cards.

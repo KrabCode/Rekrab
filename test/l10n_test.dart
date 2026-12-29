@@ -21,6 +21,8 @@ import 'package:rekrab/ui/review_screen.dart';
 import 'package:rekrab/ui/stats_screen.dart';
 import 'package:rekrab/ui/types_dialog.dart';
 
+import 'lineup.dart';
+
 /// English words that are not poker terms, so none may be left over.
 final _english = RegExp(
     r'\b(the|is|from|facing|over|and|around|enough|needed|free|wins?|shows?|'

@@ -73,7 +73,6 @@ const words = <String, (String, String)>{
     'Hraje skoro podle teorie: vyváženě, a blufovat ho je těžký.',
     'Грає майже за теорією: збалансовано, і його важко блефувати.'
   ),
-  'Set all to': ('Všem dát', 'Усім дати'),
   'Out of chips': ('Došly žetony', 'Фішки скінчились'),
   'Sit down at {} with {}': ('Hrát na {} s {}', 'Сісти на {} з {}'),
   'Winnings': ('Výhry', 'Виграш'),

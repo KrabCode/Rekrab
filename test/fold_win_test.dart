@@ -11,6 +11,8 @@ import 'package:rekrab/ui/playing_card.dart';
 import 'package:rekrab/ui/table_screen.dart';
 import 'package:rekrab/ui/theme.dart';
 
+import 'lineup.dart';
+
 void main() {
   testWidgets('a win by folding names the folder and hides the cards',
       (tester) async {

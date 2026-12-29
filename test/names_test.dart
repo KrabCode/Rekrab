@@ -16,6 +16,8 @@ import 'package:rekrab/game/save_file.dart';
 import 'package:rekrab/l10n.dart';
 import 'package:rekrab/main.dart';
 
+import 'lineup.dart';
+
 void main() {
   test('names are saved, and an empty one brings back the original', () {
     final dir = Directory.systemTemp.createTempSync('rekrab');
@@ -122,6 +124,16 @@ void main() {
     await tester.pump();
     expect(game.names[3], 'Good');
     await shot('lobby');
+
+    // Only there while the line-up is not the usual one, and nothing moves.
+    final row = tester.getTopLeft(find.text('Pearl'));
+    await tester.tap(find.text('Reset'));
+    await tester.pump();
+    expect(find.text('Reset'), findsNothing);
+    expect(tester.getTopLeft(find.text('Pearl')), row);
+    expect(game.names[3], 'Good');
+    game.setAllTypes(PlayerType.station);
+    await tester.pump();
 
     expect(find.text('Rekrab'), findsOneWidget);
     await tester.tap(find.text('Settings'));

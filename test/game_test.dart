@@ -11,6 +11,8 @@ import 'package:rekrab/game/game.dart';
 import 'package:rekrab/game/save_file.dart';
 import 'package:rekrab/game/sounds.dart';
 
+import 'lineup.dart';
+
 Future<void> until(bool Function() done) async {
   for (var i = 0; i < 5000 && !done(); i++) {
     await Future<void>.delayed(Duration.zero);
@@ -191,6 +193,7 @@ void main() {
     final json = SaveFile(path).read()!
       ..remove('volume')
       ..remove('useTypes')
+      ..remove('lineups')
       ..['sound'] = false
       ..['levels'] = ['shrimp', 'lobster', 'shark', 'lobster', 'shark'];
     SaveFile(path).write(json);
@@ -200,9 +203,40 @@ void main() {
     game.setVolume(.8);
     game.saveVolume();
     expect(Game(save: SaveFile(path)).volume, .8);
-    expect(game.types[1], PlayerType.station);
-    expect(game.types[3], PlayerType.tag);
     expect(game.useTypes, isTrue);
+  });
+
+  test('every stake has its own opponents, and names stay', () {
+    final path = '${dir.path}/save.json';
+    int count(Game game, int stakes, PlayerType type) {
+      game.setStakes(stakes);
+      return game.types.where((t) => t == type).length;
+    }
+
+    final game = Game(save: SaveFile(path))..setName(1, 'Humr');
+    expect([for (var i = 0; i < 4; i++) count(game, i, PlayerType.station)],
+        [3, 2, 1, 0]);
+    expect([for (var i = 0; i < 4; i++) count(game, i, PlayerType.reg)],
+        [0, 0, 2, 5]);
+    game
+      ..setStakes(0)
+      ..setAllTypes(PlayerType.nit)
+      ..setStakes(2)
+      ..setType(1, PlayerType.lag);
+    final again = Game(save: SaveFile(path));
+    expect(again.types[1], PlayerType.lag);
+    expect(count(again, 0, PlayerType.nit), 5);
+    expect(count(again, 1, PlayerType.station), 2);
+    expect(count(again, 3, PlayerType.reg), 5);
+    expect(again.names[1], 'Humr');
+
+    expect(again.lineupChanged, isFalse);
+    again.setStakes(2);
+    expect(again.lineupChanged, isTrue);
+    again.resetLineup();
+    expect(again.lineupChanged, isFalse);
+    expect(again.types[1], PlayerType.station);
+    expect(count(again, 0, PlayerType.nit), 5);
   });
 
   test('everyone is a regular until types are turned on', () async {

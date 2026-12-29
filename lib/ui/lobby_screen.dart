@@ -160,32 +160,18 @@ class LobbyScreen extends StatelessWidget {
         const SizedBox(height: 28),
         Row(
           children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(t('Opponents'),
-                        maxLines: 1, style: text.headlineSmall),
-                  ),
-                  if (game.useTypes)
-                    IconButton(
-                      color: mist,
-                      onPressed: () => openTypes(context),
-                      icon: Icon(Icons.help_outline,
-                          semanticLabel: t('Player types')),
-                    ),
-                ],
+            Text(t('Opponents'), maxLines: 1, style: text.headlineSmall),
+            if (game.useTypes)
+              IconButton(
+                color: mist,
+                onPressed: () => openTypes(context),
+                icon: Icon(Icons.help_outline,
+                    semanticLabel: t('Player types')),
               ),
-            ),
-            if (game.useTypes) ...[
-              Text(t('Set all to')),
-              for (final type in PlayerType.values)
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: typeColor(type)),
-                  onPressed: () => game.setAllTypes(type),
-                  child: Text(typeName(type)),
-                ),
-            ],
+            const Spacer(),
+            if (game.useTypes && game.lineupChanged)
+              TextButton(
+                  onPressed: game.resetLineup, child: Text(t('Reset'))),
           ],
         ),
         const SizedBox(height: 8),
