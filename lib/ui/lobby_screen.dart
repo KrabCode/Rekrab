@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../bots/reads.dart';
+import '../game/browser.dart'
+    if (dart.library.js_interop) '../game/browser_web.dart';
 import '../game/game.dart';
 import '../game/updater.dart';
 import '../l10n.dart';
@@ -98,6 +100,7 @@ class LobbyScreen extends StatelessWidget {
                     ],
                     const SizedBox(height: 16),
                     _history(context),
+                    _install(),
                     if (updater case final updater?
                         when updater.newVersion != null) ...[
                       const SizedBox(height: 12),
@@ -210,9 +213,22 @@ class LobbyScreen extends StatelessWidget {
         ],
         const Spacer(),
         _history(context),
+        _install(),
       ],
     );
   }
+
+  /// Only there while the browser offers it.
+  Widget _install() => ValueListenableBuilder(
+        valueListenable: canInstall,
+        builder: (context, can, _) => can
+            ? Container(
+                width: double.infinity,
+                padding: const EdgeInsets.only(top: 12),
+                child: _button(t('Install'), install),
+              )
+            : const SizedBox.shrink(),
+      );
 
   Widget _history(BuildContext context) => Row(
           children: [

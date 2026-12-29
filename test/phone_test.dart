@@ -34,8 +34,8 @@ void main() {
         ..physicalSize = size
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      canFillScreen = true;
-      addTearDown(() => canFillScreen = false);
+      canFillScreen = canInstall.value = true;
+      addTearDown(() => canFillScreen = canInstall.value = false);
       addTearDown(() => language = Language.en);
       await tester.runAsync(() async {
         await _font('Bahnschrift',

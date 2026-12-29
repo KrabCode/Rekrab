@@ -15,7 +15,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Browser version: `pwsh tool/web.ps1` builds it into `docs/`, next to the
   screenshots, for GitHub Pages. It has no isolates, so `grading.dart` works in
   small pieces there. It uses Roboto, since Bahnschrift may not be shared.
-  `browser.dart` has its full screen button, which iPhones do not allow.
+  `web/sw.js` makes it installable and saves what it loaded, to start offline. Online
+  it always asks for the newest files. The menu has an Install button while the
+  browser offers it (`beforeinstallprompt`), which Firefox and iPhones never do. `browser.dart` has its full screen button, which iPhones do not allow.
 - Release: bump `version` in `pubspec.yaml` (both parts), check, build, run
   `pwsh tool/package.ps1`, push, then `gh release create vX.Y.Z` with the zip.
 - Pushing and releasing need the owner's go-ahead.
@@ -74,7 +76,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   (`solverDoubt`), or it marks down too many calls on PokerBench, where players
   have other ranges. Check changes against both GTOpen's spots and PokerBench.
 - "Good bluff" needs a Good bet that beats not betting, under 70% of a fair
-  share of equity, and enough folds to pay for it without any equity.
+  share of equity, and enough folds to pay for it without any equity. Any other Good
+  bet that weak says "Bluff", so the player knows the coach noticed.
 - The solved data assumes 100 big blinds. A call of 25% of the stack or more is played
   out with the real stacks instead. At 40 big blinds small pairs still earn.
 - `tool/tune_coach.dart` compares it with the solver. Harsher grading marks down

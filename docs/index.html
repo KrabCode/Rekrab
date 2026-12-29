@@ -6,10 +6,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="No-limit hold'em cash game trainer. Play chips only.">
   <title>Rekrab</title>
+  <meta name="theme-color" content="#0E1214">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rekrab">
   <link rel="icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="icon-apple.png">
+  <link rel="manifest" href="manifest.json">
   <style>body { background: #0E1214; }</style>
 </head>
 <body>
+  <script>
+    window.installOffer = null;
+    function offerInstall(offer) {
+      window.installOffer = offer;
+      if (window.onInstallOffer) window.onInstallOffer();
+    }
+    addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      offerInstall(e);
+    });
+    addEventListener('appinstalled', () => offerInstall(null));
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

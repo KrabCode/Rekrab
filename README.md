@@ -5,6 +5,9 @@ A 6-max no-limit hold'em cash game trainer that grades every decision you make. 
 **[Play it in the browser](https://krabcode.github.io/Rekrab/)**, on a computer or a phone, or [download it for Windows](#download)
 and play offline.
 
+The browser version can be installed too, and then it also starts offline: use **Install** in the main menu, or
+**Add to Home screen** in the browser's own menu if the button is not there.
+
 ![At the table, with a grade for the last decision](docs/screenshots/table.png)
 
 ## Screenshots
@@ -86,7 +89,7 @@ from how a Reg plays them, and finds balanced play for all of them at once, in a
 does not count there, because those hands are still a guess.
 
 A bet with a weak hand is called a good bluff when it earns at least as much as not betting, and opponents fold
-often enough to pay for it.
+often enough to pay for it. Other weak bets that are graded Good are just called a bluff.
 
 Clear mistakes are reliable, close spots are not. Apart from that river, this is not a solver: it finds what works against these opponents,
 not balanced play that nobody could exploit.

@@ -73,6 +73,16 @@ void main() {
     expect(options[values.indexOf(values.reduce(max))].move, Move.raise);
   });
 
+  test('a fine bet with nothing is named a bluff even when it does not pay', () {
+    final view =
+        TableView.of(river('6s 5s', 'Ah Kd Qc 9h 2c', seat: 0)..act(call), 0);
+    final small = review(view, const PlayerAction.raise(10), regs, Random(1));
+    expect(small.grade, Grade.good);
+    expect(small.reason, matches(r' Bluff: \d+% folds, \d+% needed\.$'));
+    final big = review(view, const PlayerAction.raise(20), regs, Random(1));
+    expect(big.reason, matches(r' Good bluff: \d+% folds, \d+% needed\.$'));
+  });
+
   test('more rounds hardly change the answer', () {
     final view = TableView.of(river('Ks Jd', '2c 7d Qs 9h 3c', seat: 2), 2);
     final options = optionsFor(view, call);

@@ -520,8 +520,9 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     grade: grade,
     reason: _explain(view, action, options[best], grade, eq,
         callValue: values[options.indexWhere((o) => o.move == Move.call)],
-        bluff: grade == Grade.good && _beatsNotBetting(options, values, chosen)
-            ? _bluff(view, action, eq, types, random)
+        bluff: grade == Grade.good && action.move == Move.raise
+            ? _bluff(view, action, eq, types, random,
+                best: _beatsNotBetting(options, values, chosen))
             : null,
         cbet: _cbet(view, options, rollouts, types, random)),
     cost: grade == Grade.good ? 0 : cost,
@@ -622,16 +623,16 @@ double boardShift(TableView view, List<PlayerType?> types, Random random,
   return against(view.board) - against(const []);
 }
 
-/// Names a bet with a weak hand that enough folds pay for.
+/// Names a bet with a weak hand. It is a good bluff when it is the [best] move
+/// and enough folds pay for it.
 String? _bluff(TableView view, PlayerAction action, double eq,
-    List<PlayerType?> types, Random random) {
+    List<PlayerType?> types, Random random, {required bool best}) {
   final fair = 1 / (view.opponents.length + 1);
   if (view.street == Street.preflop || eq > fair * .7) return null;
   final risk = action.to - view.bets[view.seat];
   final need = risk / (risk + view.pot);
   final folds = foldsTo(view, action, types, random);
-  if (folds < need) return null;
-  return 'Good bluff: ${(folds * 100).round()}% folds, '
+  return '${best && folds >= need ? 'Good bluff' : 'Bluff'}: ${(folds * 100).round()}% folds, '
       '${(need * 100).round()}% needed.';
 }
 

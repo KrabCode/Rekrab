@@ -173,6 +173,7 @@ const words = <String, (String, String)>{
   'Zoom in': ('Přiblížit', 'Збільшити'),
   'Zoom out': ('Oddálit', 'Зменшити'),
   'Reset zoom': ('Původní velikost', 'Звичайний розмір'),
+  'Install': ('Nainstalovat', 'Встановити'),
   'Full screen': ('Celá obrazovka', 'На весь екран'),
   'undo': ('zrušit', 'назад'),
   'Raise to {}': ('Raise na {}', 'Raise до {}'),
@@ -372,6 +373,11 @@ final _reasons = <_Rule>[
     RegExp(r'^Good bluff: (\d+%) folds, (\d+%) needed\.$'),
     (m) => 'Dobrej bluff: fold v ${m[1]}, stačí ${m[2]}.',
     (m) => 'Гарний bluff: fold у ${m[1]}, вистачить ${m[2]}.'
+  ),
+  (
+    RegExp(r'^Bluff: (\d+%) folds, (\d+%) needed\.$'),
+    (m) => 'Bluff: fold v ${m[1]}, potřebuješ ${m[2]}.',
+    (m) => 'Bluff: fold у ${m[1]}, треба ${m[2]}.'
   ),
 ];
 

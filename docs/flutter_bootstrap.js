@@ -9,8 +9,18 @@ if (!window._flutter) {
 _flutter.buildConfig = {"engineRevision":"e672b006cb34c921db85b8e2f482ed3144a4574b","builds":[{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"}]};
 
 
-_flutter.loader.load({
-  serviceWorkerSettings: {
-    serviceWorkerVersion: "2548858729"
-  }
-});
+// The app does without its own service worker, since sw.js does more.
+_flutter.loader.load();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+  window.addEventListener('load', async () => {
+    const worker = await navigator.serviceWorker.ready;
+    // Time for the fonts and sounds.
+    setTimeout(() => worker.active.postMessage([
+      location.href.split('#')[0],
+      ...performance.getEntriesByType('resource')
+          .map((r) => r.name).filter((url) => url.startsWith('http')),
+    ]), 5000);
+  });
+}
