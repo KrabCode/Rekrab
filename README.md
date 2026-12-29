@@ -1,26 +1,28 @@
 # Rekrab
 
-Offline 6-max no-limit hold'em cash game trainer for Windows. Play chips only.
+A 6-max no-limit hold'em cash game trainer that grades every decision you make. Play chips only.
 
-**[Play it in the browser](https://krabcode.github.io/Rekrab/)**, or download it for Windows below.
+**[Play it in the browser](https://krabcode.github.io/Rekrab/)**, on a computer or a phone, or [download it for Windows](#download)
+and play offline.
 
 ![At the table, with a grade for the last decision](docs/screenshots/table.png)
 
 ## Screenshots
 
-**Main menu:** stakes, opponents and your winnings. The crab refills your bankroll.
+**Main menu:** pick your stakes and opponents. Rekrab refills your bankroll up to 1000 chips. Anything over that is
+your personal achievement.
 
 ![Main menu](docs/screenshots/menu.png)
 
-**Review:** every hand you played, with what each option was worth.
+**Review:** go back over your hands and see what every option was worth, including the one you should have picked.
 
 ![Review](docs/screenshots/review.png)
 
-**Stats:** your style, and what your mistakes have in common.
+**Stats:** find out what kind of player you are, and which mistakes you keep making.
 
 ![Stats](docs/screenshots/stats.png)
 
-**Settings**
+**Settings:** set the pace, and how long the coach thinks.
 
 ![Settings](docs/screenshots/settings.png)
 
