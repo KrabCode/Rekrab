@@ -24,7 +24,7 @@ import 'package:rekrab/ui/types_dialog.dart';
 /// English words that are not poker terms, so none may be left over.
 final _english = RegExp(
     r'\b(the|is|from|facing|over|and|around|enough|needed|free|wins?|shows?|'
-    r'posts?|folds|raises|calls|checks|bets|with|left|of|good|big)\b',
+    r'posts?|folds|raises|calls|checks|bets|with|left|of|good|big|board suits|small)\b',
     caseSensitive: false);
 
 void main() {
@@ -104,6 +104,10 @@ void main() {
       made.add(describe(evaluate(deck.take(7).toList())));
     }
     expect(notes.length, greaterThan(50));
+    notes.addAll([
+      'Dry board, bet small.', 'Wet board, bet big.', //
+      'This board suits the raiser.', 'This board suits the caller.',
+    ]);
     for (final l in [Language.cs, Language.uk]) {
       language = l;
       for (final note in notes) {

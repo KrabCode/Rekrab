@@ -354,4 +354,66 @@ void main() {
             'Raising gets enough folds.'));
     expect(d.reason, isNot(contains('price')));
   });
+
+  group('continuation bets', () {
+    TableView flop(String board) {
+      final h = deal('As Qd', board)..act(const PlayerAction.raise(25));
+      for (var i = 0; i < 4; i++) {
+        h.act(fold);
+      }
+      h
+        ..act(call)
+        ..advance()
+        ..act(call);
+      return TableView.of(h, 3);
+    }
+
+    /// The note when each option is certain to win this much.
+    String note(String board, PlayerType type,
+        {required double check,
+        required double small,
+        required double big,
+        double? bet}) {
+      final view = flop(board);
+      final action =
+          bet == null ? call : PlayerAction.raise(view.potRaiseTo(bet));
+      final options = optionsFor(view, action);
+      return judge(view, action, options, [
+        for (final o in options)
+          List.filled(
+              100,
+              o.move == Move.call
+                  ? check
+                  : o.to == view.potRaiseTo(.33)
+                      ? small
+                      : big)
+      ], [null, ...List.filled(5, type)], Random(1))
+          .reason;
+    }
+
+    test('the size is explained by a dry or a wet board', () {
+      String bet(String board, double small, double big, double size,
+              [PlayerType type = PlayerType.reg]) =>
+          note(board, type, check: 0, small: small, big: big, bet: size);
+      const dry = 'Kh 7d 2c', wet = '9h 8h 4c';
+      expect(bet(dry, 30, 5, .33), contains('Dry board, bet small.'));
+      expect(bet(dry, 30, 5, .67), endsWith('equity. Dry board, bet small.'));
+      expect(bet(wet, 5, 30, .33), endsWith('equity. Wet board, bet big.'));
+      // Not when playing it out says otherwise, or stations are the reason.
+      expect(bet(dry, 5, 30, .67), isNot(contains('board, bet')));
+      expect(bet(wet, 30, 5, .33), isNot(contains('board, bet')));
+      expect(bet(wet, 5, 30, .67, PlayerType.station),
+          isNot(contains('board, bet')));
+    });
+
+    test('the board suits someone only when the best move agrees', () {
+      const low = '7h 6h 5c';
+      expect(boardShift(flop(low), List.filled(6, PlayerType.reg), Random(1)),
+          lessThan(0));
+      expect(note(low, PlayerType.reg, check: 30, small: 0, big: 0),
+          contains('This board suits the caller.'));
+      expect(note(low, PlayerType.reg, check: 0, small: 30, big: 30),
+          isNot(contains('suits')));
+    });
+  });
 }

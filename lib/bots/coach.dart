@@ -5,6 +5,7 @@ import 'bot.dart';
 import 'charts.dart';
 import 'ranges.dart';
 import 'reads.dart';
+import 'reg.dart';
 import 'table_view.dart';
 
 enum Grade { good, close, mistake, blunder }
@@ -376,9 +377,7 @@ List<PlayerAction> optionsFor(TableView view, PlayerAction action) {
 Rollouts playOut(TableView view, List<PlayerAction> options,
     List<PlayerType?> types, int seed, int count,
     {PlayerType? self}) {
-  self ??= view.opponents.every((s) => types[s] == PlayerType.reg)
-      ? PlayerType.reg
-      : PlayerType.tag;
+  self ??= _selfAgainst(view, types);
   final random = Random(seed);
   final known = {...view.hole, ...view.board};
   final reads = {
@@ -404,6 +403,11 @@ Rollouts playOut(TableView view, List<PlayerAction> options,
   }
   return results;
 }
+
+PlayerType _selfAgainst(TableView view, List<PlayerType?> types) =>
+    view.opponents.every((s) => types[s] == PlayerType.reg)
+        ? PlayerType.reg
+        : PlayerType.tag;
 
 double _playOnce(TableView view, PlayerAction first, Map<int, List<int>> holes,
     List<int> deck, List<PlayerType?> types, PlayerType self, Random random) {
@@ -473,7 +477,8 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
         callValue: values[options.indexWhere((o) => o.move == Move.call)],
         bluff: grade == Grade.good && _beatsNotBetting(options, values, chosen)
             ? _bluff(view, action, eq, types, random)
-            : null),
+            : null,
+        cbet: _cbet(view, options, rollouts, types, random)),
     cost: grade == Grade.good ? 0 : cost,
     equity: eq,
     options: [
@@ -492,6 +497,84 @@ bool _beatsNotBetting(
     }
   }
   return true;
+}
+
+const _betSmall = 'Dry board, bet small.';
+const _betBig = 'Wet board, bet big.';
+
+/// What the board says about a continuation bet against one opponent, and only
+/// when playing it out agrees beyond chance.
+({String? size, String? suits}) _cbet(
+    TableView view,
+    List<PlayerAction> options,
+    Rollouts rollouts,
+    List<PlayerType?> types,
+    Random random) {
+  const nothing = (size: null, suits: null);
+  if (view.street != Street.flop ||
+      view.toCall > 0 ||
+      !view.canRaise ||
+      view.opponents.length != 1 ||
+      view.lastAggressor != view.seat) {
+    return nothing;
+  }
+  List<double> after(PlayerAction action) => rollouts[options
+      .indexWhere((o) => o.move == action.move && o.to == action.to)];
+  final check = after(const PlayerAction.call());
+  final small = after(PlayerAction.raise(view.potRaiseTo(.33)));
+  final big = after(PlayerAction.raise(view.potRaiseTo(.67)));
+
+  if (_beats(check, small) && _beats(check, big)) {
+    return boardShift(view, types, random) < -_shifted
+        ? (size: null, suits: 'This board suits the caller.')
+        : nothing;
+  }
+  if (!_beats(small, check) && !_beats(big, check)) return nothing;
+  // Stations pay big bets on any board, so the board is not the reason.
+  final station = types[view.opponents.single] == PlayerType.station;
+  return (
+    size: station
+        ? null
+        : isDry(view.board) && _beats(small, big)
+            ? _betSmall
+            : isWet(view.board) && _beats(big, small)
+                ? _betBig
+                : null,
+    suits: boardShift(view, types, random) > _shifted
+        ? 'This board suits the raiser.'
+        : null,
+  );
+}
+
+bool _beats(List<double> a, List<double> b) {
+  final gaps = [for (var n = 0; n < a.length; n++) a[n] - b[n]];
+  return _mean(gaps) > 2 * _standardError(gaps);
+}
+
+/// Three times what chance does to [boardShift]. Even 7-6-5 only shifts .03.
+const _shifted = .018;
+
+/// How much equity the flop gave to all the hands the player could have,
+/// against all those of the one opponent.
+double boardShift(TableView view, List<PlayerType?> types, Random random,
+    {int count = 12000}) {
+  final own = readOpponent(view, view.seat,
+      types: [...types]..[view.seat] = _selfAgainst(view, types));
+  final other = readOpponent(view, view.opponents.single, types: types);
+  double against(List<int> board) {
+    var total = 0.0;
+    for (var n = 0; n < count; n++) {
+      final used = {...board};
+      final mine = own.sample(used, board, random);
+      used.addAll(mine);
+      final theirs = other.sample(used, board, random);
+      used.addAll(theirs);
+      total += potShare(mine, [theirs], runOut(board, used, random));
+    }
+    return total / count;
+  }
+
+  return against(view.board) - against(const []);
 }
 
 /// Names a bet with a weak hand that enough folds pay for.
@@ -547,13 +630,18 @@ double _standardError(List<double> values) {
 
 String _explain(TableView view, PlayerAction action, PlayerAction best,
     Grade grade, double eq,
-    {String? bluff, required double callValue}) {
+    {String? bluff,
+    required double callValue,
+    required ({String? size, String? suits}) cbet}) {
   final win = '${(eq * 100).round()}%';
   final need = '${(view.potOdds * 100).round()}%';
   final facts = view.toCall > 0
       ? '$win equity, $need needed to call.'
       : '$win equity.';
-  if (grade == Grade.good) return bluff == null ? facts : '$facts $bluff';
+  if (grade == Grade.good) {
+    final size = action.move == Move.raise ? cbet.size : null;
+    return [facts, bluff, size ?? cbet.suits].nonNulls.join(' ');
+  }
 
   final advice = switch ((action.move, best.move)) {
     (Move.fold, _) when view.toCall == 0 =>
@@ -573,12 +661,17 @@ String _explain(TableView view, PlayerAction action, PlayerAction best,
         ? 'Bet for value.'
         : 'Raising gets enough folds.',
     (Move.raise, Move.raise) => action.to > best.to
-        ? 'Smaller keeps worse hands in.'
-        : 'Bigger earns more.',
+        ? cbet.size == _betSmall
+            ? _betSmall
+            : 'Smaller keeps worse hands in.'
+        : cbet.size == _betBig
+            ? _betBig
+            : 'Bigger earns more.',
     (Move.raise, Move.call) =>
       'Worse hands fold, better ones call.',
     (Move.raise, _) => 'Not enough folds for a bluff.',
     _ => '',
   };
-  return '$facts $advice'.trim();
+  final suits = action.move != best.move ? cbet.suits : null;
+  return [facts, advice, suits].nonNulls.join(' ').trim();
 }

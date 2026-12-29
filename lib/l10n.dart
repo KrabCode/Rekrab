@@ -398,6 +398,22 @@ const _advice = <String, (String, String)>{
     'Horší ruce daj fold, lepší call.',
     'Слабші руки дадуть fold, сильніші — call.'
   ),
+  'Dry board, bet small.': (
+    'Suchej board, betuj málo.',
+    'Сухий board, став мало.'
+  ),
+  'Wet board, bet big.': (
+    'Mokrej board, betuj hodně.',
+    'Мокрий board, став багато.'
+  ),
+  'This board suits the raiser.': (
+    'Tenhle board sedí raiserovi.',
+    'Цей board пасує рейзеру.'
+  ),
+  'This board suits the caller.': (
+    'Tenhle board sedí callerovi.',
+    'Цей board пасує колеру.'
+  ),
   'Not enough folds for a bluff.': (
     'Na bluff je málo foldů.',
     'Для bluff замало fold.'

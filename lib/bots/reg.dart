@@ -287,7 +287,7 @@ PlayerAction _bet(TableView view, RegSpot spot, Random random) {
   if (_waits(view, view.street)) return check;
   final river = view.street == Street.river;
   final size = switch (view.street) {
-    Street.flop => regStyle.flopSize ?? (_wet(view.board) ? .67 : .33),
+    Street.flop => regStyle.flopSize ?? (isWet(view.board) ? .67 : .33),
     Street.turn => regStyle.turnSize,
     _ => regStyle.riverSize,
   };
@@ -322,8 +322,16 @@ bool _waits(TableView view, Street street) {
       last.street.index == street.index - 1;
 }
 
+/// Three suits and no two cards close together.
+bool isDry(List<int> board) {
+  final ranks = {for (final c in board) rankOf(c)}.toList()..sort();
+  return {for (final c in board) suitOf(c)}.length == 3 &&
+      [for (var i = 1; i < ranks.length; i++) ranks[i] - ranks[i - 1]]
+          .every((gap) => gap > 2);
+}
+
 /// Two of a suit or cards close together, so draws are about.
-bool _wet(List<int> board) {
+bool isWet(List<int> board) {
   final suits = {for (final c in board) suitOf(c)};
   final ranks = [for (final c in board) rankOf(c)]..sort();
   return suits.length < 3 && board.length == 3 && ranks.last - ranks.first < 7 ||
