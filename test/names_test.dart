@@ -146,12 +146,17 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Hero'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.info_outline));
+    await tester.tap(find.byIcon(Icons.info_outline).first);
     await tester.pump();
     expect(find.textContaining('at the cost of battery'), findsOneWidget);
     await shot('bluetooth');
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.textContaining('at the cost of battery'), findsNothing);
+    await tester.tap(find.byIcon(Icons.info_outline).last);
+    await tester.pump();
+    expect(find.textContaining('Accurate 93%'), findsOneWidget);
+    await shot('coach');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
     await tester.tap(find.text('Keys'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

@@ -151,9 +151,10 @@ Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
 }
 
 Decision reviewRiver(TableView view, PlayerAction action,
-    List<PlayerType?> types, Random random, {RiverSolution? solution}) {
+    List<PlayerType?> types, Random random,
+    {RiverSolution? solution, int rounds = riverRounds}) {
   final options = optionsFor(view, action);
-  final solved = solution ?? solveRiver(view, options);
+  final solved = solution ?? solveRiver(view, options, iterations: rounds);
   return judge(view, action, options, [for (final v in solved.values) [v]],
       types, random,
       knownEquity: solved.equity);
@@ -361,7 +362,7 @@ String _width(int raiser, int? charted) =>
 
 // ---- By playing it out ----
 
-/// How many times each option is played out in a full review.
+/// How many times each option is played out unless asked otherwise.
 const fullRollouts = 2400;
 
 /// Chips won from here, by option and then by rollout. The same rollout uses

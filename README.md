@@ -73,8 +73,9 @@ raises from a Nit who re-raises, use simple charts or a ranking of all starting 
 1. The options are folding, checking or calling, betting 33%, 67% or 100% of the pot, all in when that is not far above
    the pot, and the size you chose.
 2. Opponents are dealt hands that fit their type and what they have done so far.
-3. The rest of the hand is played 2400 times for each option, with the same cards for every option. Opponents play like
-   the bots, and you carry on as a solid tight-aggressive player, or as a Reg when only Regs are left.
+3. The rest of the hand is played up to 800, 2400 or 8000 times for each option, depending on **Coach** in the settings,
+   with the same cards for every option. It stops early once the grade is clear. Opponents play like the bots, and you
+   carry on as a solid tight-aggressive player, or as a Reg when only Regs are left.
 4. The grade is how many chips your choice loses on average against the best option, as a share of the pot: up to 5% is
    Good, up to 15% Close, up to 40% a Mistake, and more is a Blunder. A gap that could be chance does not count.
 

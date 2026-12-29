@@ -27,7 +27,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 ## Decisions
 
 - Dark, minimal UI. Labels only: no taglines, hints, tooltips or disclaimers.
-  The one exception is the info tooltip on "Keep Bluetooth awake".
+  The exceptions are the info tooltips on "Keep Bluetooth awake" and "Coach".
   When a colour already says it, there are no words for it.
 - Opponent types are a switch in the main menu, off for new players: everyone is
   then a Reg, nothing shows types and the menu draws a table with the names. The
@@ -52,6 +52,10 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Coach
 
+- The Coach slider sets how long it thinks (`Effort` in `grading.dart`): up to 800,
+  2400 or 8000 hands per option, stopping from a quarter on once the grade is clear.
+  Browsers start on Fast, Windows on Accurate. The percentages in its tooltip were
+  measured on 185 decisions against 16000 hands, so measure again if the counts change.
 - It only uses what the player could see, plus the opponents' types. Never
   their cards or the result.
 - Preflop: graded by the big blinds lost in the solved data, `solved.dart`.

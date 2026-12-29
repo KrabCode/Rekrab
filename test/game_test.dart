@@ -8,6 +8,7 @@ import 'package:rekrab/bots/reads.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
+import 'package:rekrab/game/grading.dart';
 import 'package:rekrab/game/save_file.dart';
 import 'package:rekrab/game/sounds.dart';
 
@@ -440,6 +441,7 @@ void main() {
       ..setOpacity(0)
       ..setAutoUpdate(true)..setKeepAwake(true)
       ..setOpenSize(2.5)
+      ..setEffort(Effort.medium)
       ..setStakes(2)
       ..stack = 700
       ..rekrab()
@@ -458,6 +460,7 @@ void main() {
       expect([...g.history, ...g.nets, ...g.rekrabs], isEmpty);
       expect(g.results, isEmpty);
       expect(g.speed, 2);
+      expect(g.effort, Effort.medium);
       expect(g.alwaysOnTop, isTrue);
       expect(g.opacity, minOpacity);
       expect(g.autoUpdate, isTrue);

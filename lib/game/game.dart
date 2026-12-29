@@ -42,7 +42,7 @@ const _historyLimit = 500;
 
 class Game extends ChangeNotifier {
   Game({this.save, Random? random, this.pace = 1, this.onAction, this.onWin, this.onRefill,
-      this.grader = gradeInBackground}) : _random = random ?? Random() {
+      this.grader}) : _random = random ?? Random() {
     _load();
   }
 
@@ -61,7 +61,8 @@ class Game extends ChangeNotifier {
   /// Told when chips are brought to the table, unless muted.
   final void Function()? onRefill;
 
-  final Grader grader;
+  /// Instead of the coach, for tests.
+  final Grader? grader;
 
   /// Everything the hero owns, at the table or not, as of the last hand.
   int stack = bankroll;
@@ -119,6 +120,8 @@ class Game extends ChangeNotifier {
   /// Of the whole window. Never so low that it cannot be found again.
   double opacity = 1;
   bool autoUpdate = false;
+
+  Effort effort = Effort.standard;
 
   /// Keeps Bluetooth headphones from dozing off at the table.
   bool keepAwake = false;
@@ -294,6 +297,11 @@ class Game extends ChangeNotifier {
 
   void setKeepAwake(bool value) {
     keepAwake = value;
+    _changed();
+  }
+
+  void setEffort(Effort value) {
+    effort = value;
     _changed();
   }
 
@@ -487,7 +495,8 @@ class Game extends ChangeNotifier {
   Future<void> _grade(Future<void> previous, TableView view,
       PlayerAction action, List<Decision> into) async {
     _ungraded++;
-    final result = grader(view, action, _playing, _random);
+    final result = grader?.call(view, action, _playing, _random) ??
+        gradeInBackground(view, action, _playing, _random, effort: effort);
     await previous;
     into.add(await result);
     _ungraded--;
@@ -706,6 +715,7 @@ class Game extends ChangeNotifier {
         'alwaysOnTop': alwaysOnTop,
         'opacity': opacity,
         'autoUpdate': autoUpdate,
+        'effort': effort.name,
         'keepAwake': keepAwake,
         'openSize': openSize,
         'gameSpeed': speed,
@@ -747,6 +757,7 @@ class Game extends ChangeNotifier {
     alwaysOnTop = j['alwaysOnTop'] as bool? ?? false;
     opacity = (j['opacity'] as num? ?? 1).toDouble().clamp(minOpacity, 1);
     autoUpdate = j['autoUpdate'] as bool? ?? false;
+    effort = Effort.values.asNameMap()[j['effort']] ?? Effort.standard;
     keepAwake = j['keepAwake'] as bool? ?? false;
     openSize = (j['openSize'] as num? ?? 3).toDouble();
     // Until 1.0.39 the usual speed was called 1.5, and 1 was the default.

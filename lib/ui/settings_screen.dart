@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../game/browser.dart'
     if (dart.library.js_interop) '../game/browser_web.dart';
 import '../game/game.dart';
+import '../game/grading.dart';
 import '../game/updater.dart';
 import '../l10n.dart';
 import 'back_link.dart';
@@ -147,6 +148,15 @@ class SettingsScreen extends StatelessWidget {
                           '${game.resultPause} s',
                           game.setResultPause,
                         ),
+                        _slider(
+                          t('Coach'),
+                          game.effort.index.toDouble(),
+                          (max: 2, divisions: 2, min: 0),
+                          t(game.effort.label),
+                          (v) => game.setEffort(Effort.values[v.round()]),
+                          info: t(
+                              'Fast gets 77% of the grades right, Medium 88% and Accurate 93%, compared to a very long count. Medium takes about 3 times as long, Accurate 8 times.'),
+                        ),
                         _toggle(t('Grade as I play'), game.gradeLive,
                             game.setGradeLive),
                         _toggle(t('Deal next hand automatically'), game.autoDeal,
@@ -247,7 +257,8 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _slider(String label, double value,
           ({double min, double max, int divisions}) range, String text,
-          ValueChanged<double> onChanged, {VoidCallback? onEnd}) =>
+          ValueChanged<double> onChanged,
+          {VoidCallback? onEnd, String? info}) =>
       _row(
         label,
         [
@@ -266,8 +277,14 @@ class SettingsScreen extends StatelessWidget {
             ),
             ),
           ),
-          SizedBox(width: 52, child: Text(text, textAlign: TextAlign.end)),
+          SizedBox(
+              width: 52,
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(text))),
         ],
+        info: info,
       );
 
   Widget _toggle(String label, bool value, ValueChanged<bool> onChanged,

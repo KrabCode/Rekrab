@@ -100,6 +100,14 @@ const words = <String, (String, String)>{
     'Може покращити звук навушників, що засинають, але їсть батарею. (Якщо що, Краб має зарядку)'
   ),
   'Keep Bluetooth awake': ('Neuspávat Bluetooth', 'Не присипляти Bluetooth'),
+  'Coach': ('Kouč', 'Тренер'),
+  'Fast': ('Rychlej', 'Швидкий'),
+  'Medium': ('Střední', 'Середній'),
+  'Accurate': ('Přesnej', 'Точний'),
+  'Fast gets 77% of the grades right, Medium 88% and Accurate 93%, compared to a very long count. Medium takes about 3 times as long, Accurate 8 times.': (
+    'Rychlej trefí 77 % hodnocení, střední 88 % a přesnej 93 %, oproti hodně dlouhýmu počítání. Střední trvá asi 3x dýl, přesnej 8x.',
+    'Швидкий вгадує 77 % оцінок, середній 88 %, а точний 93 %, якщо порівняти з дуже довгим підрахунком. Середній думає десь у 3 рази довше, точний у 8.'
+  ),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
   'Result pause': ('Pauza na výsledek', 'Пауза на результат'),
   'Opponent types': ('Typy soupeřů', 'Типи суперників'),
