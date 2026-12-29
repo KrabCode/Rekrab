@@ -48,8 +48,8 @@ class LobbyScreen extends StatelessWidget {
                         valueListenable: fullscreen,
                         builder: (_, full, __) => full
                             ? Positioned(
-                                top: 6,
-                                right: 6,
+                                top: 4,
+                                right: 54,
                                 child: IconButton(
                                   color: mist,
                                   onPressed: closeWindow,
@@ -59,6 +59,7 @@ class LobbyScreen extends StatelessWidget {
                               )
                             : const SizedBox.shrink(),
                       ),
+                      SettingsButton(game, updater),
                     ],
                   ),
                 ),
@@ -107,12 +108,6 @@ class LobbyScreen extends StatelessWidget {
                   game.history.isEmpty ? null : () => openStats(context, game)),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: _button(
-              t('Settings'), () => openSettings(context, game, updater)),
         ),
       ],
     );

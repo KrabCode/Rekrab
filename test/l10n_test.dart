@@ -188,7 +188,7 @@ void main() {
       await tester.pumpWidget(RepaintBoundary(
           key: const ValueKey('shot'),
           child: RekrabApp(game: game, updater: updater)));
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.byIcon(Icons.settings));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.label));
       await tester.pump();

@@ -157,6 +157,7 @@ class TableScreen extends StatelessWidget {
                   (game.grading || game.decisions.isNotEmpty)),
         ),
         Positioned(top: 0, left: 0, right: 0, height: 56, child: _top(context)),
+        SettingsButton(game, updater),
         if (h != null) ...[
           Positioned(
             left: 390,
@@ -210,6 +211,16 @@ class TableScreen extends StatelessWidget {
               left: _seatSpots[seat].dx - 78,
               top: _seatSpots[seat].dy + 20,
               child: const PfrChip()),
+        if (h != null)
+          for (final MapEntry(key: seat, value: amount) in game.refills.entries)
+            Positioned.fill(
+              key: ValueKey((identityHashCode(game.refills), 'refill', seat)),
+              child: IgnorePointer(
+                  child: RefillSlide(
+                      amount: amount,
+                      to: _seatSpots[seat],
+                      speed: game.speed)),
+            ),
         if (h != null && h.finished)
           for (var i = 0; i < 6; i++)
             if (h.seats[i].won > 0)
@@ -268,16 +279,13 @@ class TableScreen extends StatelessWidget {
                 onOpen: (hand) => openReview(context, game, hand: hand)),
             const SizedBox(width: 16),
             TextButton(
-              onPressed: () => openSettings(context, game, updater),
-              child: Text(t('Settings')),
-            ),
-            const SizedBox(width: 8),
-            TextButton(
               onPressed: game.history.isEmpty
                   ? null
                   : () => openReview(context, game),
               child: Text(t('Review hands')),
             ),
+            // The settings are in the corner.
+            const SizedBox(width: 38),
           ],
         ),
       );
@@ -740,6 +748,53 @@ class _PotSlide extends StatelessWidget {
       top: at.dy - _size / 2,
       child: Opacity(
         opacity: 1 - const Interval(.88, 1).transform(t),
+        child: PokerChip(value, size: _size),
+      ),
+    );
+  }
+}
+
+/// A few chips from behind a player into their stack.
+class RefillSlide extends StatelessWidget {
+  const RefillSlide(
+      {super.key, required this.amount, required this.to, required this.speed});
+
+  final int amount;
+  final Offset to;
+  final double speed;
+
+  static const _middle = Offset(640, 300);
+  static const _size = 20.0;
+  static const _most = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return const SizedBox();
+    final chips = chipsFor(amount).take(_most).toList();
+    final from = to + Offset.fromDirection((to - _middle).direction, 110);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 800) * (1 / speed),
+      builder: (_, t, __) => Stack(
+        children: [
+          if (t < 1)
+            for (final (i, value) in chips.indexed) _chip(value, i, t, from),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(int value, int i, double t, Offset from) {
+    final start = i * .08;
+    final moved = Interval(start, start + .6, curve: Curves.easeInOutCubic)
+        .transform(t);
+    final at = Offset.lerp(from, to, moved)!;
+    return Positioned(
+      left: at.dx - _size / 2,
+      top: at.dy - _size / 2,
+      child: Opacity(
+        opacity: Interval(start, start + .15).transform(t) *
+            (1 - Interval(start + .5, start + .65).transform(t)),
         child: PokerChip(value, size: _size),
       ),
     );

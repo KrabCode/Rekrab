@@ -136,7 +136,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Rekrab'), findsOneWidget);
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hero'));
     await tester.pump();
@@ -157,7 +157,7 @@ void main() {
     expect(find.text('Hero'), findsNothing);
     expect(find.text('Stakes'), findsOneWidget);
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hero'));
     await tester.pump();
@@ -171,7 +171,7 @@ void main() {
     await tester.tap(find.textContaining('Sit down'));
     await tester.pumpAndSettle(const Duration(milliseconds: 20));
     await shot('table');
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle(const Duration(milliseconds: 20));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle(const Duration(milliseconds: 20));

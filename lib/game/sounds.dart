@@ -75,6 +75,8 @@ class ActionSounds {
 
   void playWin() => unawaited(_play('win'));
 
+  void playRefill() => unawaited(_play('call2'));
+
   Future<AudioPlayer> _open(String clip, int i,
       [ReleaseMode mode = ReleaseMode.stop]) async {
     final player = AudioPlayer(playerId: '$clip-$i');

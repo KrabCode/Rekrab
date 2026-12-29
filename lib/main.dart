@@ -21,6 +21,7 @@ Future<void> main(List<String> args) async {
     save: SaveFile.standard(),
     onAction: sounds.play,
     onWin: sounds.playWin,
+    onRefill: sounds.playRefill,
   );
   void apply() {
     sounds

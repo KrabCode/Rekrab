@@ -41,7 +41,7 @@ const minOpacity = .3;
 const _historyLimit = 500;
 
 class Game extends ChangeNotifier {
-  Game({this.save, Random? random, this.pace = 1, this.onAction, this.onWin,
+  Game({this.save, Random? random, this.pace = 1, this.onAction, this.onWin, this.onRefill,
       this.grader = gradeInBackground}) : _random = random ?? Random() {
     _load();
   }
@@ -57,6 +57,9 @@ class Game extends ChangeNotifier {
 
   /// Told when the pot goes to its winners, unless muted or skipping.
   final void Function()? onWin;
+
+  /// Told when chips are brought to the table, unless muted.
+  final void Function()? onRefill;
 
   final Grader grader;
 
@@ -156,6 +159,9 @@ class Game extends ChangeNotifier {
   /// when someone bets or raises first. A fold checks when that is free.
   PlayerAction? queued;
   List<int> _botStacks = [];
+
+  /// The chips last brought to the table, by seat.
+  Map<int, int> refills = const {};
   int _button = 0;
   bool _skipping = false;
 
@@ -358,7 +364,18 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
-  void _topUp() => tableStack = max(tableStack, fullBuyIn);
+  void _topUp() {
+    final added = fullBuyIn - tableStack;
+    if (added <= 0) return;
+    tableStack = fullBuyIn;
+    _showRefills({hero: added});
+  }
+
+  void _showRefills(Map<int, int> added) {
+    if (added.isEmpty) return;
+    refills = added;
+    if (volume > 0) onRefill?.call();
+  }
 
   void _refill() {
     stack = bankroll;
@@ -371,6 +388,7 @@ class Game extends ChangeNotifier {
   void sitDown() {
     _botStacks = List.filled(6, stakes.buyIn);
     tableStack = fullBuyIn;
+    refills = const {};
     _button = _random.nextInt(6);
     sessionHands = 0;
     sessionNet = 0;
@@ -411,6 +429,11 @@ class Game extends ChangeNotifier {
     decisions = [];
     _typesKnown = useTypes;
     _playing = useTypes ? types : _regulars;
+    // Bots top up before every hand, but it only shows once they lost everything.
+    _showRefills({
+      for (var i = 1; i < 6; i++)
+        if (_botStacks[i] == 0) i: stakes.buyIn,
+    });
     hand = HoldemHand(
       stacks: [
         tableStack,

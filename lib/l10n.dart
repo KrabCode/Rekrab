@@ -176,6 +176,8 @@ const words = <String, (String, String)>{
   '{}. Better: {}': ('{}. Lepší: {}', '{}. Краще: {}'),
   '{} (better: {})': ('{} (lepší: {})', '{} (краще: {})'),
   'Mistakes only': ('Jen chyby', 'Лише помилки'),
+  'Big hands only': ('Jen velký handy', 'Лише великі роздачі'),
+  'No hands': ('Žádný handy', 'Роздач нема'),
   'No mistakes': ('Žádný chyby', 'Помилок нема'),
   'No decision': ('Bez rozhodnutí', 'Без рішень'),
   'No decisions': ('Bez rozhodnutí', 'Без рішень'),

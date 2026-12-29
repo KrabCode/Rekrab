@@ -109,7 +109,7 @@ void main() {
     await tester.pump();
     expect(find.text('Update failed, retry'), findsOneWidget);
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     expect(game.autoUpdate, isFalse);
     await tester.tap(find.byType(Switch).last);
@@ -132,7 +132,7 @@ void main() {
     // Clearing from the table counts too.
     await tester.tap(find.textContaining('Sit down'));
     await tester.pumpAndSettle(const Duration(milliseconds: 20));
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear data'));
     await tester.pumpAndSettle();
@@ -231,7 +231,7 @@ void main() {
     await _shot(tester, '11_pot_slide');
     await tester.pump(const Duration(seconds: 1));
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     await _shot(tester, '9_settings');
     await tester.drag(find.byType(Slider).first, const Offset(-400, 0));
@@ -258,14 +258,14 @@ void main() {
     expect(find.byType(MiniTable),
         findsNWidgets(game.history.first.decisions.length));
     await _shot(tester, '6_review');
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     await _shot(tester, '7_mistakes');
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
 
     // Space must still deal after clicking around in the settings.
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(Slider).first, const Offset(400, 0));
     await tester.pump();
@@ -313,7 +313,7 @@ void main() {
     expect(find.byType(WinningsChart), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear data'));
     await tester.pumpAndSettle();

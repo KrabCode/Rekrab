@@ -53,12 +53,20 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   bool _mistakesOnly = false;
+  bool _bigOnly = false;
   late HandRecord? _selected = widget.hand ?? widget.hands.firstOrNull;
   final _target = GlobalKey();
 
-  List<HandRecord> get _shown => _mistakesOnly
-      ? widget.hands.where((h) => h.hasMistake).toList()
-      : widget.hands;
+  List<HandRecord> get _shown => [
+        for (final h in widget.hands)
+          if (switch ((_mistakesOnly, _bigOnly)) {
+            (true, true) => h.hasCostlyMistake,
+            (true, false) => h.hasMistake,
+            (false, true) => h.isBig,
+            _ => true,
+          })
+            h
+      ];
 
   @override
   void initState() {
@@ -115,29 +123,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Widget _list(List<HandRecord> hands) => Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Expanded(child: Text(t('Mistakes only'))),
-                Transform.scale(
-                  scale: .75,
-                  child: Switch(
-                    value: _mistakesOnly,
-                    onChanged: (v) => setState(() {
-                      _mistakesOnly = v;
-                      if (!_shown.contains(_selected)) {
-                        _selected = _shown.firstOrNull;
-                      }
-                    }),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const SizedBox(height: 12),
+          _filter(t('Mistakes only'), _mistakesOnly, (v) => _mistakesOnly = v),
+          _filter(t('Big hands only'), _bigOnly, (v) => _bigOnly = v),
+          const SizedBox(height: 4),
           Expanded(
             child: hands.isEmpty
-                ? Center(child: Text(t('No mistakes')))
+                ? Center(child: Text(t(_mistakesOnly ? 'No mistakes' : 'No hands')))
                 : ListView.builder(
                     itemCount: hands.length,
                     itemExtent: 58,
@@ -145,6 +137,30 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
           ),
         ],
+      );
+
+  Widget _filter(String label, bool value, ValueChanged<bool> set) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            children: [
+              Expanded(child: Text(label)),
+              Transform.scale(
+                scale: .75,
+                child: Switch(
+                  value: value,
+                  onChanged: (v) => setState(() {
+                    set(v);
+                    if (!_shown.contains(_selected)) {
+                      _selected = _shown.firstOrNull;
+                    }
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
       );
 
   Widget _row(HandRecord hand) {

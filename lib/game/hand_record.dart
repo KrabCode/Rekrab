@@ -32,6 +32,15 @@ class HandRecord {
       ? null
       : decisions.map((d) => d.grade).reduce((a, b) => a.index > b.index ? a : b);
 
+  int get _bigBlind => int.parse(stakes.split('/').last);
+
+  /// Won or lost at least 20 big blinds.
+  bool get isBig => net.abs() >= 20 * _bigBlind;
+
+  /// One mistake gave up at least 5 big blinds, however the hand ended.
+  bool get hasCostlyMistake => decisions.any((d) =>
+      d.grade.index >= Grade.mistake.index && d.cost >= 5 * _bigBlind);
+
   bool get hasMistake => (worst?.index ?? 0) >= Grade.mistake.index;
 
   Map<String, dynamic> toJson() => {

@@ -17,6 +17,25 @@ void openSettings(BuildContext context, Game game, [Updater? updater]) =>
         MaterialPageRoute<void>(
             builder: (_) => SettingsScreen(game: game, updater: updater)));
 
+/// In the same corner of every screen that has it.
+class SettingsButton extends StatelessWidget {
+  const SettingsButton(this.game, this.updater, {super.key});
+
+  final Game game;
+  final Updater? updater;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+        top: 4,
+        right: 6,
+        child: IconButton(
+          color: mist,
+          onPressed: () => openSettings(context, game, updater),
+          icon: Icon(Icons.settings, semanticLabel: t('Settings')),
+        ),
+      );
+}
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.game, this.updater});
 
