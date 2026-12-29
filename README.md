@@ -99,16 +99,17 @@ not balanced play that nobody could exploit.
 Solved with [GTOpen](https://github.com/MatthewPDingle/GTOpen) by `tool/solve_preflop.dart`, without rake, for opens to
 2.5 and 3 big blinds. GTOpen estimates how hands play after the flop, so very close choices are not certain.
 
-## How the Reg and the coach were trained
+## Where the Reg and the coach get their knowledge
 
 [GTOpen](https://github.com/MatthewPDingle/GTOpen) finds balanced play, but it needs a graphics card and several seconds
 per flop. Rekrab has to be instant and offline. So the solver does the slow work once, during development, and the app
-only ships what was learned from it.
+only ships what was learned from it. Nothing learns while you play.
 
 **Before the flop** there are few enough spots to store the answers. `tool/solve_preflop.dart` solves the game twice, and
 saves how often each of the 169 kinds of hands calls and raises in 140 spots, and what that is worth.
 
-**After the flop** there are far too many boards for that, so the Reg learns habits instead:
+**After the flop** there are far too many boards for that, so the Reg was given habits instead, copied from
+the solver during development:
 
 1. `tool/solve_postflop.dart` solves flops in common heads-up pots, with the hands a Reg would really have there. It
    follows lines through each one and saves what the solver does with thousands of hands: 89 flops so far.
@@ -129,10 +130,17 @@ and still use rules written by hand.
   only this check noticed.
 - `tool/duel.dart` plays the types against each other.
 
-**The coach** is not trained. `tool/tune_coach.dart` measures it: the solver knows what every option is worth, so it counts
-how often the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. In 611
-flop and turn decisions it let through about 1 in 12 clearly bad moves and marked down about 1 in 20 fine ones. In 552 river
-decisions, where it solves the hand itself, it was about 1 in 5 and 1 in 16. Playing those out was worse at both.
+**The coach** does not follow habits like the Reg. It finds out what each of your options is worth:
+
+- Before the flop it looks up the solver's stored answers. A few rare spots, such as limped pots, use charts made by hand.
+- After the flop it plays your hand out hundreds or thousands of times. It knows how each type of opponent plays, so it
+  can see which option earns the most.
+- On the river against one Reg it solves the hand itself.
+
+`tool/tune_coach.dart` checks how good that is: the solver knows what every option is worth, so it counts how often
+the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. In 611 flop and turn
+decisions it let through about 1 in 12 clearly bad moves and marked down about 1 in 20 fine ones. In 552 river decisions,
+where it solves the hand itself, it was about 1 in 5 and 1 in 16. Playing those out was worse at both.
 
 ## Development
 
