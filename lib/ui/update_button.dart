@@ -15,6 +15,7 @@ class UpdateButton extends StatelessWidget {
         listenable: updater,
         builder: (context, _) {
           final version = updater.newVersion;
+          if (updater.waiting) return Text(t('Leave the table to update'));
           if (updater.progress case final progress?) {
             return Row(
               mainAxisSize: MainAxisSize.min,

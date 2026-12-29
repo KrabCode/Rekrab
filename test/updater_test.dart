@@ -169,12 +169,15 @@ void main() {
     ready = game.untilLeft;
     final u = await updater();
     final done = u.install();
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    expect(u.progress, 1);
+    for (var i = 0; i < 100 && !u.waiting; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect((u.waiting, u.closing, u.progress), (true, false, 1));
     expect(file('data\\app.so').readAsStringSync(), 'old');
     game.leave();
     await done;
-    expect(u.failed, isFalse);
+    expect((u.waiting, u.failed), (false, false));
     expect(file('data\\app.so').readAsStringSync(), 'new');
   });
 

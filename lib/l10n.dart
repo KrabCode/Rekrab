@@ -69,9 +69,9 @@ const words = <String, (String, String)>{
     'Loose a agresivní. Hodně hraje a blufuje, tak ho callni i se slabší rukou.',
     'Loose і агресивний. Багато грає й блефує, тож роби call і зі слабшою рукою.'
   ),
-  'Plays close to theory: balanced, hard to bluff and never adjusts to you.': (
-    'Hraje skoro podle teorie: vyváženě, blufovat ho je těžký a nikdy se ti nepřizpůsobí.',
-    'Грає майже за теорією: збалансовано, його важко блефувати, і він ніколи не підлаштовується під тебе.'
+  'Plays close to theory: balanced and hard to bluff.': (
+    'Hraje skoro podle teorie: vyváženě, a blufovat ho je těžký.',
+    'Грає майже за теорією: збалансовано, і його важко блефувати.'
   ),
   'Set all to': ('Všem dát', 'Усім дати'),
   'Out of chips': ('Došly žetony', 'Фішки скінчились'),
@@ -81,6 +81,10 @@ const words = <String, (String, String)>{
 
   // Updates
   'Updating to {}': ('Aktualizuju na {}', 'Оновлюю до {}'),
+  'Leave the table to update': (
+    'Pro aktualizaci odejdi od stolu',
+    'Щоб оновити, встань з-за столу'
+  ),
   'Update to {}': ('Aktualizovat na {}', 'Оновити до {}'),
   'Update failed, retry': ('Nepovedlo se, zkusit znovu', 'Не вийшло, ще раз'),
   'Check for updates': ('Zkontrolovat aktualizace', 'Перевірити оновлення'),

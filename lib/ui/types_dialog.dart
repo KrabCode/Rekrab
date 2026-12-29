@@ -14,7 +14,7 @@ String typeText(PlayerType type) => switch (type) {
       PlayerType.lag => t(
           'Loose and aggressive. Plays and bluffs a lot, so call down lighter.'),
       PlayerType.reg => t(
-          'Plays close to theory: balanced, hard to bluff and never adjusts to you.'),
+          'Plays close to theory: balanced and hard to bluff.'),
     };
 
 void openTypes(BuildContext context) => showDialog<void>(

@@ -49,6 +49,8 @@ class _FakeUpdater extends Updater {
   @override
   String? newVersion;
   @override
+  bool waiting = false;
+  @override
   double? progress;
   @override
   bool failed = false;
@@ -115,7 +117,15 @@ void main() {
     expect(game.autoUpdate, isTrue);
     updater.set(progress: .45);
     await _shot(tester, '19_settings_update');
-    updater.set();
+    updater
+      ..waiting = true
+      ..set(progress: 1);
+    await _shot(tester, '19_settings_waiting');
+    expect(find.text('Leave the table to update'), findsOneWidget);
+    expect(find.textContaining('Updating to'), findsNothing);
+    updater
+      ..waiting = false
+      ..set();
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
 

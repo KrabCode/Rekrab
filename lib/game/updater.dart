@@ -37,6 +37,7 @@ class Updater extends ChangeNotifier {
   CheckStatus _status = CheckStatus.none;
   double? _progress;
   bool _failed;
+  bool _waiting = false;
   bool _closing = false;
 
   /// The version waiting to be installed, if there is one.
@@ -45,6 +46,9 @@ class Updater extends ChangeNotifier {
   /// How much is downloaded while an update runs, from 0 to 1.
   double? get progress => _progress;
   bool get failed => _failed;
+
+  /// Ready to install once the player leaves the table.
+  bool get waiting => _waiting;
 
   /// The app is about to close, so nothing new should start.
   bool get closing => _closing;
@@ -109,7 +113,10 @@ class Updater extends ChangeNotifier {
       await _download(File('${work.path}\\update.zip'));
       await File('${work.path}\\install.ps1').writeAsString(_script);
       await _run('unpack', work);
+      _waiting = true;
+      notifyListeners();
       await readyToClose?.call();
+      _waiting = false;
       _closing = true;
       notifyListeners();
       await _run('swap', work);
@@ -122,6 +129,7 @@ class Updater extends ChangeNotifier {
     } on FileSystemException {
       // The script already removed it.
     }
+    _waiting = false;
     _closing = false;
     _setProgress(null);
   }
