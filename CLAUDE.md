@@ -21,6 +21,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 ## Decisions
 
 - Dark, minimal UI. Labels only: no taglines, hints, tooltips or disclaimers.
+  The one exception is the info tooltip on "Keep Bluetooth awake".
   When a colour already says it, there are no words for it.
 - Opponent types are a setting, off for new players: everyone is then a Reg and
   nothing shows types. The coach always grades against who is really playing.

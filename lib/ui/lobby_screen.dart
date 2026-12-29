@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../bots/reads.dart';
 import '../game/game.dart';
 import '../game/updater.dart';
-import '../game/window.dart';
 import '../l10n.dart';
 import 'canvas.dart';
 import 'crab_button.dart';
@@ -43,21 +42,6 @@ class LobbyScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(56, 48, 56, 48),
                         child: _tableSetup(context),
-                      ),
-                      ValueListenableBuilder(
-                        valueListenable: fullscreen,
-                        builder: (_, full, __) => full
-                            ? Positioned(
-                                top: 4,
-                                right: 54,
-                                child: IconButton(
-                                  color: mist,
-                                  onPressed: closeWindow,
-                                  icon: Icon(Icons.close,
-                                      semanticLabel: t('Exit')),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
                       ),
                       SettingsButton(game, updater),
                     ],

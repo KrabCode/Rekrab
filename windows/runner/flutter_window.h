@@ -29,7 +29,6 @@ class FlutterWindow : public Win32Window {
  private:
   void SetOpacity(double opacity);
   void EnterFullscreen();
-  void ReportFullscreen();
 
   bool fullscreen_ = false;
 

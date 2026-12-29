@@ -39,6 +39,9 @@ class MiniTable extends StatelessWidget {
   final Decision decision;
   final TableSnapshot table;
 
+  /// Still in the hand, or folded with chips in front of them.
+  bool _shown(int seat) => table.live[seat] || table.bets[seat] > 0;
+
   @override
   Widget build(BuildContext context) => SizedBox.fromSize(
         size: size,
@@ -68,11 +71,11 @@ class MiniTable extends StatelessWidget {
                 left: 109, top: 76, child: CardRow(decision.board, width: 22)),
             for (var i = 0; i < table.stacks.length; i++) ...[
               if (table.bets[i] > 0) _centered(_betSpots[i], _bet(i)),
-              _centered(_seatSpots[i], _pod(i)),
+              if (_shown(i)) _centered(_seatSpots[i], _pod(i)),
             ],
             Positioned(
                 left: 145, top: 128, child: CardRow(hand.hole, width: 24)),
-            if (table.pfr case final pfr?)
+            if (table.pfr case final pfr? when _shown(pfr))
               _centered(_seatSpots[pfr] + const Offset(-22, 16),
                   const PfrChip(small: true)),
             _centered(

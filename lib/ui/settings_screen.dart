@@ -106,7 +106,9 @@ class SettingsScreen extends StatelessWidget {
                           onEnd: game.saveVolume,
                         ),
                         _toggle(t('Keep Bluetooth awake'), game.keepAwake,
-                            game.setKeepAwake),
+                            game.setKeepAwake,
+                            info: t(
+                                'May improve the sound of headphones that fall asleep, at the cost of battery.')),
                         _slider(
                           t('Game speed'),
                           game.speed,
@@ -170,7 +172,13 @@ class SettingsScreen extends StatelessWidget {
                               child: Padding(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 12),
-                                child: Text(t('Keys')),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.keyboard, size: 20),
+                                    const SizedBox(width: 8),
+                                    Text(t('Keys')),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
@@ -233,18 +241,36 @@ class SettingsScreen extends StatelessWidget {
         ],
       );
 
-  Widget _toggle(String label, bool value, ValueChanged<bool> onChanged) =>
+  Widget _toggle(String label, bool value, ValueChanged<bool> onChanged,
+          {String? info}) =>
       MergeSemantics(
-        child: _row(label, [Switch(value: value, onChanged: onChanged)]),
+        child: _row(label, [Switch(value: value, onChanged: onChanged)],
+            info: info),
       );
 
-  Widget _row(String label, List<Widget> control) => Container(
+  Widget _row(String label, List<Widget> control, {String? info}) => Container(
         height: 35,
         decoration:
             const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(
           children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                      child: Text(label, style: const TextStyle(fontSize: 16))),
+                  if (info != null)
+                    Tooltip(
+                      message: info,
+                      triggerMode: TooltipTriggerMode.tap,
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(Icons.info_outline, size: 18, color: mist),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             ...control,
           ],
         ),

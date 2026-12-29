@@ -29,7 +29,6 @@ String t(String english, [List<Object> values = const []]) {
 /// English to Czech and Ukrainian.
 const words = <String, (String, String)>{
   // Lobby
-  'Exit': ('Zavřít', 'Закрити'),
   'Back to {}': ('Zpátky na {}', 'Назад до {}'),
   'Review': ('Rozbor', 'Розбір'),
   'Settings': ('Nastavení', 'Налаштування'),
@@ -96,6 +95,10 @@ const words = <String, (String, String)>{
   'Name': ('Jméno', "Ім'я"),
   'Master volume': ('Hlasitost', 'Гучність'),
   'Play': ('Hra', 'Гра'),
+  'May improve the sound of headphones that fall asleep, at the cost of battery.': (
+    'Může zlepšit zvuk sluchátek, který usínají, ale žere baterku.',
+    'Може покращити звук навушників, що засинають, але їсть батарею.'
+  ),
   'Keep Bluetooth awake': ('Neuspávat Bluetooth', 'Не присипляти Bluetooth'),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
   'Result pause': ('Pauza na výsledek', 'Пауза на результат'),
