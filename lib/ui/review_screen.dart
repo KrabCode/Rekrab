@@ -57,6 +57,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
   late HandRecord? _selected = widget.hand ?? widget.hands.firstOrNull;
   final _target = GlobalKey();
 
+  /// On a portrait screen, the list and the hand take turns.
+  late bool _open = widget.hand != null;
+
   List<HandRecord> get _shown => [
         for (final h in widget.hands)
           if (switch ((_mistakesOnly, _bigOnly)) {
@@ -84,7 +87,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final hands = _shown;
     return Scaffold(
       body: ScaledCanvas(
-        child: Column(
+        builder: (context, shape, _) => shape == CanvasShape.tall
+            ? _tall(hands)
+            : Column(
           children: [
             Container(
               color: panel,
@@ -117,6 +122,50 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _tall(List<HandRecord> hands) {
+    final selected = _open ? _selected : null;
+    // Opened on one hand, there is no list to go back to.
+    final toList = selected != null && widget.hand == null;
+    void back() => setState(() => _open = false);
+    return PopScope(
+      canPop: !toList,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) back();
+      },
+      child: Column(
+        children: [
+          Container(
+            color: panel,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                BackLink(onPressed: toList ? back : null),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: selected == null
+                      ? _Summary(widget.hands)
+                      : Text(t('Hand {}', [selected.number]),
+                          style: Theme.of(context).textTheme.titleMedium),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: selected == null
+                ? _list(hands)
+                : _HandReview(widget.game, selected,
+                    tall: true,
+                    target: selected == widget.hands.firstOrNull ||
+                            widget.hand != null
+                        ? widget.decision
+                        : -1,
+                    targetKey: _target),
+          ),
+        ],
       ),
     );
   }
@@ -168,7 +217,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
     return Material(
       color: hand == _selected ? raised : Colors.transparent,
       child: InkWell(
-        onTap: () => setState(() => _selected = hand),
+        onTap: () => setState(() {
+          _selected = hand;
+          _open = true;
+        }),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
@@ -204,16 +256,16 @@ class _Summary extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 22,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
                 decisionCount(all.length, hands.length),
                 style: Theme.of(context).textTheme.titleMedium),
-            for (final g in Grade.values) ...[
-              const SizedBox(width: 22),
+            for (final g in Grade.values)
               Text('${gradeName(g)} ${count(g)}',
                   style: TextStyle(color: gradeColor(g))),
-            ],
           ],
         ),
         if (_leak(all) case final leak when leak.isNotEmpty) ...[
@@ -249,31 +301,35 @@ class _Summary extends StatelessWidget {
 }
 
 class _HandReview extends StatelessWidget {
-  const _HandReview(this.game, this.hand, {required this.target, required this.targetKey});
+  const _HandReview(this.game, this.hand,
+      {required this.target, required this.targetKey, this.tall = false});
 
   final Game game;
   final HandRecord hand;
   final int target;
   final Key targetKey;
+  final bool tall;
 
   @override
   Widget build(BuildContext context) {
     final date = hand.date.toIso8601String();
+    final played = '${hand.stakes}, ${date.substring(0, 10)} '
+        '${date.substring(11, 16)}';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: SingleChildScrollView(
             key: ValueKey(hand),
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(tall ? 16 : 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    CardRow(hand.hole, width: 48),
+                    CardRow(hand.hole, width: tall ? 36 : 48),
                     const SizedBox(width: 16),
-                    CardRow(hand.board, width: 40),
+                    CardRow(hand.board, width: tall ? 30 : 40),
                     const Spacer(),
                     Text(signed(hand.net),
                         style: TextStyle(
@@ -287,12 +343,18 @@ class _HandReview extends StatelessWidget {
                   Text(t('No decisions')),
                 for (var i = 0; i < hand.decisions.length; i++)
                   _DecisionView(game, hand, hand.decisions[i],
-                      key: i == target ? targetKey : null),
+                      tall: tall, key: i == target ? targetKey : null),
+                if (tall) ...[
+                  Text(played),
+                  const SizedBox(height: 8),
+                  HandLog(game, hand),
+                ],
               ],
             ),
           ),
         ),
-        Container(
+        if (!tall)
+          Container(
           width: 270,
           color: panel,
           child: ListView(
@@ -300,8 +362,7 @@ class _HandReview extends StatelessWidget {
             children: [
               Text(t('Hand {}', [hand.number]),
                   style: Theme.of(context).textTheme.titleMedium),
-              Text('${hand.stakes}, ${date.substring(0, 10)} '
-                  '${date.substring(11, 16)}'),
+              Text(played),
               const SizedBox(height: 12),
               HandLog(game, hand),
             ],
@@ -313,7 +374,11 @@ class _HandReview extends StatelessWidget {
 }
 
 class _DecisionView extends StatelessWidget {
-  const _DecisionView(this.game, this.hand, this.decision, {super.key});
+  const _DecisionView(this.game, this.hand, this.decision,
+      {super.key, this.tall = false});
+
+  /// The table under the verdict instead of next to it.
+  final bool tall;
   final Game game;
   final HandRecord hand;
   final Decision decision;
@@ -327,12 +392,17 @@ class _DecisionView extends StatelessWidget {
       padding: const EdgeInsets.only(left: 16),
       decoration:
           BoxDecoration(border: Border(left: BorderSide(color: color, width: 5))),
-      child: Row(
+      child: Flex(
+        direction: tall ? Axis.vertical : Axis.horizontal,
+        mainAxisSize: tall ? MainAxisSize.min : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: _verdict(context, color)),
+          if (tall)
+            _verdict(context, color)
+          else
+            Expanded(child: _verdict(context, color)),
           if (d.table case final table?) ...[
-            const SizedBox(width: 16),
+            const SizedBox(width: 16, height: 16),
             MiniTable(game, hand, d, table),
           ],
         ],

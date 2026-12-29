@@ -29,7 +29,7 @@ class StatsScreen extends StatelessWidget {
         builder: (context, _) {
           final stats = PlayerStats(game.history);
           return ScaledCanvas(
-            child: Column(
+            builder: (context, shape, _) => Column(
               children: [
                 Container(
                   color: panel,
@@ -47,12 +47,9 @@ class StatsScreen extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _card(
+                  child: _cards(
+                    shape == CanvasShape.tall,
+                          _card(
                             context,
                             t('Style'),
                             Column(
@@ -70,14 +67,8 @@ class StatsScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 28),
-                        Expanded(
-                          child: _card(
+                          _card(
                               context, t('Mistakes'), _LeakWeb(game, stats)),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ],
@@ -87,6 +78,26 @@ class StatsScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _cards(bool tall, Widget style, Widget mistakes) => tall
+      ? ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            SizedBox(height: 460, child: style),
+            const SizedBox(height: 12),
+            SizedBox(height: 420, child: mistakes),
+          ],
+        )
+      : Padding(
+          padding: const EdgeInsets.all(28),
+          child: Row(
+            children: [
+              Expanded(child: style),
+              const SizedBox(width: 28),
+              Expanded(child: mistakes),
+            ],
+          ),
+        );
 
   Widget _card(BuildContext context, String title, Widget child) => Container(
         padding: const EdgeInsets.all(24),
@@ -210,7 +221,8 @@ class _LeakWeb extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) {
           final center = box.biggest.center(Offset.zero);
-          const radius = 158.0;
+          final narrow = box.maxWidth < 450;
+          final radius = narrow ? 112.0 : 158.0;
           final ways = [
             for (var i = 0; i < Leak.values.length; i++)
               Offset.fromDirection(-pi / 2 + 2 * pi * i / Leak.values.length)
@@ -228,14 +240,16 @@ class _LeakWeb extends StatelessWidget {
               for (final leak in Leak.values)
                 _label(context, leak,
                     center + ways[leak.index] * (radius + 28) +
-                        Offset(ways[leak.index].dx * 42, 0)),
+                        Offset(ways[leak.index].dx * (narrow ? 12 : 42), 0),
+                    width: narrow ? 88 : 128),
             ],
           );
         },
       );
 
-  Widget _label(BuildContext context, Leak leak, Offset at) {
-    const width = 128.0, height = 60.0;
+  Widget _label(BuildContext context, Leak leak, Offset at,
+      {required double width}) {
+    const height = 60.0;
     final count = stats.leaks[leak]!.length;
     return Positioned(
       left: at.dx - width / 2,

@@ -129,6 +129,9 @@ class Game extends ChangeNotifier {
   /// How many times faster than normal the table plays.
   double speed = 1;
 
+  /// For animations, which are timed for a slower table.
+  double get rate => speed * 1.5;
+
   /// How long a result stays up before the table moves on by itself, in
   /// seconds. The speed does not change it.
   double resultPause = 2.5;
@@ -174,7 +177,7 @@ class Game extends ChangeNotifier {
   /// Bumped to make any running hand loop or auto-deal timer stop.
   int _run = 0;
 
-  double get _tempo => pace / speed;
+  double get _tempo => pace / rate;
   Duration get _resultPause =>
       Duration(milliseconds: (resultPause * 1000 * pace).round());
   Stakes get stakes => allStakes[stakesIndex];
@@ -705,7 +708,7 @@ class Game extends ChangeNotifier {
         'autoUpdate': autoUpdate,
         'keepAwake': keepAwake,
         'openSize': openSize,
-        'speed': speed,
+        'gameSpeed': speed,
         'resultPause': resultPause,
         'handNumber': _handNumber,
         'results': {
@@ -746,7 +749,10 @@ class Game extends ChangeNotifier {
     autoUpdate = j['autoUpdate'] as bool? ?? false;
     keepAwake = j['keepAwake'] as bool? ?? false;
     openSize = (j['openSize'] as num? ?? 3).toDouble();
-    speed = (j['speed'] as num? ?? 1).toDouble();
+    // Until 1.0.39 the usual speed was called 1.5, and 1 was the default.
+    final old = (j['speed'] as num? ?? 1).toDouble();
+    speed = (j['gameSpeed'] as num?)?.toDouble() ??
+        (old == 1 ? 1 : (old / 1.5 * 4).round() / 4).clamp(.5, 2).toDouble();
     resultPause = (j['resultPause'] as num? ?? 2.5).toDouble();
     _handNumber = j['handNumber'] as int;
     (j['results'] as Map<String, dynamic>).forEach((k, v) {

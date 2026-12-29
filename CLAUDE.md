@@ -15,6 +15,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Browser version: `pwsh tool/web.ps1` builds it into `docs/`, next to the
   screenshots, for GitHub Pages. It has no isolates, so `grading.dart` works in
   small pieces there. It uses Roboto, since Bahnschrift may not be shared.
+  `browser.dart` has its full screen button, which iPhones do not allow.
 - Release: bump `version` in `pubspec.yaml` (both parts), check, build, run
   `pwsh tool/package.ps1`, push, then `gh release create vX.Y.Z` with the zip.
 - Pushing and releasing need the owner's go-ahead.
@@ -28,12 +29,17 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Dark, minimal UI. Labels only: no taglines, hints, tooltips or disclaimers.
   The one exception is the info tooltip on "Keep Bluetooth awake".
   When a colour already says it, there are no words for it.
-- Opponent types are a setting, off for new players: everyone is then a Reg and
-  nothing shows types. The coach always grades against who is really playing.
+- Opponent types are a switch in the main menu, off for new players: everyone is
+  then a Reg, nothing shows types and the menu draws a table with the names. The
+  coach always grades against who is really playing.
 - With types on, every stake has its own line-up, and higher stakes are harder.
   Names belong to the seats and never change with it.
 - Player types use cool colours. Grades use green to red, and crab red is for
   the crab and warnings. Keep the groups apart. The PFR chip is a darker red.
+- Screens are laid out at 1280x720 and scaled (`canvas.dart`). Portrait windows get
+  their own layouts, 440 wide, and the table also has one for a phone on its side.
+  Places at the table are in `table_layout.dart`. `test/phone_test.dart` walks every
+  screen at four sizes.
 - Fold, call and raise look the same, so nothing hints at an answer.
 - Folded cards are never shown. Pocket cards go high to low.
 - Buy-in is 100 big blinds, or the whole bankroll if that is less. The crab

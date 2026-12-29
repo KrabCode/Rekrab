@@ -8,6 +8,7 @@ import '../engine/holdem.dart';
 import '../game/game.dart';
 import '../game/keybinds.dart';
 import '../l10n.dart';
+import 'canvas.dart';
 import 'theme.dart';
 
 const _openSizes = <num>[2.5, 3, 4, 5];
@@ -71,6 +72,8 @@ class ActionBar extends StatefulWidget {
     this.waiting = false,
     this.queued,
     this.onCancel,
+    this.stacked = false,
+    this.sized = true,
   });
 
   final HoldemHand hand;
@@ -88,6 +91,12 @@ class ActionBar extends StatefulWidget {
   final bool waiting;
   final PlayerAction? queued;
   final VoidCallback? onCancel;
+
+  /// The slider under the sizes instead of next to them.
+  final bool stacked;
+
+  /// Whether to show the sizes, or leave their place empty.
+  final bool sized;
 
   @override
   State<ActionBar> createState() => _ActionBarState();
@@ -237,9 +246,12 @@ class _ActionBarState extends State<ActionBar> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            _dim(
-                IgnorePointer(ignoring: !_now.canRaise, child: _sizing()),
-                usable: _now.canRaise),
+            Visibility.maintain(
+              visible: widget.sized,
+              child: _dim(
+                  IgnorePointer(ignoring: !_now.canRaise, child: _sizing()),
+                  usable: _now.canRaise),
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -286,7 +298,12 @@ class _ActionBarState extends State<ActionBar> {
     final chosen = widget.enabled && widget.queued?.move == action.move;
     return Expanded(
       child: _dim(
-          ActionButton('$label (${chosen ? t('undo') : widget.keys.label(key)})',
+          ActionButton(
+              chosen
+                  ? '$label (${t('undo')})'
+                  : onPhone
+                      ? label
+                      : '$label (${widget.keys.label(key)})',
               chosen: chosen, onPressed: usable ? () => _act(action) : null),
           usable: usable,
           chosen: chosen),
@@ -337,23 +354,22 @@ class _ActionBarState extends State<ActionBar> {
   Widget _sizing() {
     final bb = _now.bigBlind;
     final range = max(1, _now.high - _now.low);
-    return Row(
+    final presets = [
+      for (final (label, to) in _now.presets) _preset(label, to, _now.fits(to)),
+      _preset('All in', _now.high, true),
+    ];
+    final slider = Row(
       children: [
-        SizedBox(
-          // Fits both sets of labels, so the slider stays where it is.
-          width: 256,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              children: [
-                for (final (label, to) in _now.presets)
-                  _preset(label, to, _now.fits(to)),
-                _preset('All in', _now.high, true),
-              ],
+        if (!widget.stacked)
+          SizedBox(
+            // Fits both sets of labels, so the slider stays where it is.
+            width: 256,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(children: presets),
             ),
           ),
-        ),
         Expanded(child: _slider(range)),
         IconButton(
             onPressed: () => _set(_to - bb),
@@ -362,6 +378,14 @@ class _ActionBarState extends State<ActionBar> {
         IconButton(
             onPressed: () => _set(_to + bb),
             icon: Icon(Icons.add, semanticLabel: t('One big blind more'))),
+      ],
+    );
+    if (!widget.stacked) return slider;
+    return Column(
+      children: [
+        Row(children: [for (final p in presets) Expanded(child: p)]),
+        const SizedBox(height: 8),
+        slider,
       ],
     );
   }

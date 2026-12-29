@@ -82,7 +82,10 @@ class ActionSounds {
     final player = AudioPlayer(playerId: '$clip-$i');
     try {
       await player.setReleaseMode(mode);
-      await player.setSource(AssetSource('sounds/$clip.wav'));
+      // In browsers on Android, AssetSource fails for the second player.
+      await player.setSource(kIsWeb
+          ? UrlSource('assets/assets/sounds/$clip.wav')
+          : AssetSource('sounds/$clip.wav'));
     } on Object catch (e) {
       debugPrint('Could not load $clip: $e');
     }

@@ -20,30 +20,10 @@ import 'playing_card.dart';
 import 'reveal_card.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
+import 'table_layout.dart';
 import 'tag_chip.dart';
 import 'theme.dart';
 import 'thinking.dart';
-
-/// Pod centres by seat, clockwise from the hero.
-const _seatSpots = [
-  Offset(640, 500),
-  Offset(196, 392),
-  Offset(226, 176),
-  Offset(640, 146),
-  Offset(1054, 176),
-  Offset(1084, 392),
-];
-
-const _betSpots = [
-  Offset(796, 420),
-  Offset(376, 350),
-  Offset(396, 222),
-  Offset(806, 190),
-  Offset(884, 222),
-  Offset(904, 350),
-];
-
-const _panel = Rect.fromLTWH(0, 552, 1280, 168);
 
 class TableScreen extends StatelessWidget {
   const TableScreen({super.key, required this.game, this.updater});
@@ -63,7 +43,10 @@ class TableScreen extends StatelessWidget {
             onKeyEvent: _onKey,
             child: ListenableBuilder(
               listenable: game,
-              builder: (context, _) => ScaledCanvas(child: _canvas(context)),
+              builder: (context, _) => ScaledCanvas(
+                  hasShort: true,
+                  builder: (context, shape, size) =>
+                      _canvas(context, TableLayout(shape, size))),
             ),
           ),
         ),
@@ -129,15 +112,12 @@ class TableScreen extends StatelessWidget {
         .reduce((a, b) => b.grade.index > a.grade.index ? b : a);
   }
 
-  Widget _canvas(BuildContext context) {
+  Widget _canvas(BuildContext context, TableLayout at) {
     final h = game.hand;
     return Stack(
       children: [
-        Positioned(
-          left: 180,
-          top: 104,
-          width: 920,
-          height: 392,
+        Positioned.fromRect(
+          rect: at.felt,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: felt,
@@ -147,56 +127,75 @@ class TableScreen extends StatelessWidget {
           ),
         ),
         Positioned.fromRect(
-            rect: _panel, child: const ColoredBox(color: panel)),
+            rect: at.panel, child: const ColoredBox(color: panel)),
         Positioned.fromRect(
-          rect: _panel,
+          rect: at.panel,
           child: GradeGlow(_lit,
               grading: _showGrading,
               held: game.gradeLive &&
                   (game.handRunning || game.reading) &&
                   (game.grading || game.decisions.isNotEmpty)),
         ),
-        Positioned(top: 0, left: 0, right: 0, height: 56, child: _top(context)),
+        Positioned(top: 0, left: 0, right: 0, height: at.tall ? 84 : 56, child: at.tall ? _tallTop(context) : _top(context)),
         SettingsButton(game, updater),
         if (h != null) ...[
-          Positioned(
-            left: 390,
-            width: 500,
-            top: 186,
-            height: 50,
+          Positioned.fromRect(
+            rect: at.pot,
             child: Align(
-              alignment: Alignment.bottomCenter,
+              alignment:
+                  at.tall ? Alignment.center : Alignment.bottomCenter,
               child: h.finished
-                  ? Text(_potText(h),
-                      style: Theme.of(context).textTheme.titleMedium)
-                  : ChipPiles(h.pot, label: _potText(h)),
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: at.pot.width),
+                        child: Text(_potText(h),
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium!
+                                .copyWith(fontSize: at.tall ? 15 : null)),
+                      ),
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ChipPiles(h.pot, label: _potText(h))),
             ),
           ),
           Positioned(
             key: ValueKey((h, 'board')),
             // Where a full board is centred, so dealt cards never move.
-            left: 465,
-            top: 244,
+            left: at.board.dx,
+            top: at.board.dy,
             child: Row(
               children: [
                 for (final (i, card) in h.board.indexed)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: EdgeInsets.symmetric(horizontal: at.boardGap / 2),
                     child: RevealCard(card,
-                        width: 62, order: i < 3 ? i : 0, speed: game.speed),
+                        width: at.boardCard, order: i < 3 ? i : 0, speed: game.rate),
                   ),
               ],
             ),
           ),
-          for (var i = 0; i < 6; i++) ..._seat(h, i),
+          for (var i = 0; i < 6; i++) ..._seat(h, i, at),
         ],
         Positioned.fromRect(
           // Cards and chips come and go before it, and it has animations to keep.
           key: const ValueKey('bottom'),
-          rect: _panel,
-          child: _bottom(context, h),
+          rect: at.panel,
+          child: _bottom(context, h, at),
         ),
-        if (h != null)
+        if (h != null && at.stacked)
+          Positioned(
+            key: const ValueKey('onward'),
+            left: at.panel.left + 12,
+            right: 12,
+            bottom: 88,
+            height: 52,
+            child: Center(child: _onward(size: Size(at.panel.width - 24, 52))),
+          )
+        else if (h != null)
           Positioned(
             key: const ValueKey('onward'),
             right: 24,
@@ -205,11 +204,11 @@ class TableScreen extends StatelessWidget {
             height: 40,
             child: Center(child: _onward()),
           ),
-        if (h != null) ..._hero(h),
+        if (h != null) ..._hero(h, at),
         if (preflopRaiser(h?.events ?? const []) case final seat?)
           Positioned(
-              left: _seatSpots[seat].dx - 78,
-              top: _seatSpots[seat].dy + 20,
+              left: at.seats[seat].dx + at.pfrAt.dx,
+              top: at.seats[seat].dy + at.pfrAt.dy,
               child: const PfrChip()),
         if (h != null)
           for (final MapEntry(key: seat, value: amount) in game.refills.entries)
@@ -218,8 +217,9 @@ class TableScreen extends StatelessWidget {
               child: IgnorePointer(
                   child: RefillSlide(
                       amount: amount,
-                      to: _seatSpots[seat],
-                      speed: game.speed)),
+                      to: at.seats[seat],
+                      middle: at.felt.center,
+                      speed: game.rate)),
             ),
         if (h != null && h.finished)
           for (var i = 0; i < 6; i++)
@@ -228,8 +228,9 @@ class TableScreen extends StatelessWidget {
                 key: ValueKey((h, i)),
                 child: IgnorePointer(child: _PotSlide(
                     amount: h.seats[i].won,
-                    to: _seatSpots[i],
-                    speed: game.speed)),
+                    to: at.seats[i],
+                    from: at.pot.topCenter + const Offset(0, 6),
+                    speed: game.rate)),
               ),
       ],
     );
@@ -285,52 +286,109 @@ class TableScreen extends StatelessWidget {
               child: Text(t('Review hands')),
             ),
             // The settings are in the corner.
-            const SizedBox(width: 38),
+            SizedBox(width: SettingsButton.width - 8),
           ],
         ),
       );
 
-  List<Widget> _seat(HoldemHand h, int seat) {
+  /// Two lines, for a portrait screen.
+  Widget _tallTop(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  TextButton(
+                      onPressed: () => _leave(context),
+                      child: Text(t('Leave table'))),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Bankroll ${game.stack}',
+                          style: const TextStyle(color: mist)),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: game.history.isEmpty
+                        ? null
+                        : () => openReview(context, game),
+                    child: Text(t('Review')),
+                  ),
+                  SizedBox(width: SettingsButton.width - 6),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 32,
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Text(game.stakes.name),
+                  const SizedBox(width: 12),
+                  Text(signed(game.sessionNet),
+                      style: TextStyle(color: netColor(game.sessionNet))),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: HandBricks(game.history,
+                          playing: game.handRunning,
+                          onOpen: (hand) =>
+                              openReview(context, game, hand: hand)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  List<Widget> _seat(HoldemHand h, int seat, TableLayout at) {
     final s = h.seats[seat];
-    final spot = _seatSpots[seat];
+    final spot = at.seats[seat];
+    final button = spot + (seat == hero ? at.heroButtonAt : at.buttonAt);
     final showing = !s.folded && (h.runningOut || h.showdown);
     return [
       if (seat != hero && !s.folded)
         Positioned(
-          left: spot.dx - 48,
-          top: spot.dy - 88,
+          left: spot.dx - at.card - 4,
+          top: spot.dy - at.pod.height / 2 - (at.card * 60 / 44).round(),
           child: Row(
             children: [
               for (final card in s.hole)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: PlayingCard(showing ? card : null, width: 44),
+                  child: PlayingCard(showing ? card : null, width: at.card),
                 ),
             ],
           ),
         ),
       if (seat != hero)
         Positioned(
-          left: spot.dx - 86,
-          top: spot.dy - 28,
-          child: _Pod(game: game, hand: h, seat: seat),
+          left: spot.dx - at.pod.width / 2,
+          top: spot.dy - at.pod.height / 2,
+          child: _Pod(game: game, hand: h, seat: seat, size: at.pod),
         ),
       if (s.streetBet > 0 && !h.finished)
-        _centered(_betSpots[seat], ChipPiles(s.streetBet)),
+        _centered(at.bets[seat], ChipPiles(s.streetBet)),
       if (h.button == seat)
         Positioned(
-          left: spot.dx + (seat == hero ? -134 : 70),
-          top: spot.dy - (seat == hero ? 19 : 58),
+          left: button.dx - at.button / 2,
+          top: button.dy - at.button / 2,
           child: Container(
-            width: 38,
-            height: 38,
+            width: at.button,
+            height: at.button,
             alignment: Alignment.center,
             decoration:
                 const BoxDecoration(color: foam, shape: BoxShape.circle),
-            child: const Text('D',
+            child: Text('D',
                 style: TextStyle(
                     color: ink,
-                    fontSize: 22,
+                    fontSize: at.button * 22 / 38,
                     fontWeight: FontWeight.w700,
                     height: 1)),
           ),
@@ -338,27 +396,27 @@ class TableScreen extends StatelessWidget {
     ];
   }
 
-  List<Widget> _hero(HoldemHand h) {
-    final spot = _seatSpots[hero];
+  List<Widget> _hero(HoldemHand h, TableLayout at) {
+    final spot = at.seats[hero];
     return [
       Positioned(
-        left: spot.dx - 72,
-        top: spot.dy - 122,
+        left: spot.dx - at.heroCard - 6,
+        top: spot.dy - at.pod.height / 2 - (at.heroCard * 94 / 66).round(),
         child: Row(
           children: [
             for (final card in h.seats[hero].hole)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
                 child: PlayingCard(card,
-                    width: 66, dim: h.seats[hero].folded),
+                    width: at.heroCard, dim: h.seats[hero].folded),
               ),
           ],
         ),
       ),
       Positioned(
-        left: spot.dx - 86,
-        top: spot.dy - 28,
-        child: _Pod(game: game, hand: h, seat: hero),
+        left: spot.dx - at.pod.width / 2,
+        top: spot.dy - at.pod.height / 2,
+        child: _Pod(game: game, hand: h, seat: hero, size: at.pod),
       ),
     ];
   }
@@ -371,60 +429,31 @@ class TableScreen extends StatelessWidget {
         child: Center(child: child),
       );
 
-  Widget _bottom(BuildContext context, HoldemHand? h) =>
+  Widget _bottom(BuildContext context, HoldemHand? h, TableLayout at) =>
       TweenAnimationBuilder<double>(
         tween: Tween(end: game.canRekrab || game.canRebuy ? 1 : 0),
         duration: Duration(
             milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 900),
-        builder: (context, shown, _) => _bottomRow(context, h, shown),
+        builder: (context, shown, _) => at.stacked
+            ? _bottomColumn(context, h, shown)
+            : _bottomRow(context, h, shown),
       );
 
   /// Room is made for the refill button first, then it fades in.
   Widget _bottomRow(BuildContext context, HoldemHand? h, double shown) {
     final room = const Interval(0, .5, curve: Curves.easeInOut).transform(shown);
-    final still = MediaQuery.disableAnimationsOf(context);
-    final fade = const Interval(.4, 1, curve: Curves.easeInOut).transform(shown);
     return Row(
         children: [
           SizedBox(
             width: 226 * room,
-            child: shown == 0
-                ? null
-                : IgnorePointer(
-                    ignoring: !game.canRekrab && !game.canRebuy,
-                    child: Opacity(
-                      opacity: fade,
-                      child: OverflowBox(
-                        maxWidth: 226,
-                        child: _Refill(game),
-                      ),
-                    ),
-                  ),
+            child: _refill(shown, 226),
           ),
           SizedBox(
             width: 626 - 226 * room,
             child: Padding(
               padding:
                   EdgeInsets.fromLTRB(28 * (1 - room), 34, 16, 10),
-              child: AnimatedSwitcher(
-                duration: Duration(milliseconds: still ? 0 : 450),
-                reverseDuration: Duration(milliseconds: still ? 0 : 150),
-                // The old text is gone before the new one shows.
-                switchInCurve: const Interval(.3, 1, curve: Curves.easeOut),
-                layoutBuilder: (current, previous) => Stack(
-                    fit: StackFit.expand, children: [...previous, if (current != null) current]),
-                transitionBuilder: (child, shown) => FadeTransition(
-                  opacity: shown,
-                  child: AnimatedBuilder(
-                    animation: shown,
-                    builder: (_, child) => Transform.translate(
-                        offset: Offset(0, 5 * (1 - shown.value)),
-                        child: child),
-                    child: child,
-                  ),
-                ),
-                child: _feedback(context, h),
-              ),
+              child: _verdict(context, h),
             ),
           ),
           Expanded(
@@ -435,6 +464,79 @@ class TableScreen extends StatelessWidget {
           ),
         ],
       );
+  }
+
+  /// The grade above the controls.
+  Widget _bottomColumn(BuildContext context, HoldemHand? h, double shown) {
+    final room = const Interval(0, .5, curve: Curves.easeInOut).transform(shown);
+    return Stack(
+      children: [
+        Positioned.fill(
+          // The sizes make room once the hand is over.
+          bottom: h?.finished ?? false ? 142 : 180,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: Row(
+              children: [
+                SizedBox(width: 134 * room, child: _refill(shown, 134)),
+                SizedBox(width: 12 * room),
+                Expanded(child: _verdict(context, h)),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 180,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
+            child: _controls(h, stacked: true),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget? _refill(double shown, double width) => shown == 0
+      ? null
+      : IgnorePointer(
+          ignoring: !game.canRekrab && !game.canRebuy,
+          child: Opacity(
+            opacity: const Interval(.4, 1, curve: Curves.easeInOut)
+                .transform(shown),
+            child: OverflowBox(
+              maxWidth: width,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(width: 226, child: _Refill(game)),
+              ),
+            ),
+          ),
+        );
+
+  Widget _verdict(BuildContext context, HoldemHand? h) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSwitcher(
+    duration: Duration(milliseconds: still ? 0 : 450),
+    reverseDuration: Duration(milliseconds: still ? 0 : 150),
+    // The old text is gone before the new one shows.
+    switchInCurve: const Interval(.3, 1, curve: Curves.easeOut),
+    layoutBuilder: (current, previous) => Stack(
+        fit: StackFit.expand, children: [...previous, if (current != null) current]),
+    transitionBuilder: (child, shown) => FadeTransition(
+      opacity: shown,
+      child: AnimatedBuilder(
+        animation: shown,
+        builder: (_, child) => Transform.translate(
+            offset: Offset(0, 5 * (1 - shown.value)),
+            child: child),
+        child: child,
+      ),
+    ),
+    child: _feedback(context, h),
+  );
   }
 
   Widget _feedback(BuildContext context, HoldemHand? h) {
@@ -450,7 +552,8 @@ class TableScreen extends StatelessWidget {
       return _HandGrades(
         key: ObjectKey(h),
         decisions: game.decisions,
-        onOpen: (i) => openReview(context, game, decision: i),
+        onOpen: (i) => openReview(context, game,
+            hand: game.history.firstOrNull, decision: i),
       );
     }
     if (!game.gradeLive) return nothing;
@@ -489,7 +592,7 @@ class TableScreen extends StatelessWidget {
   }
 
   /// Always there, so nothing jumps around. It fades when there is no choice.
-  Widget _controls(HoldemHand? h) {
+  Widget _controls(HoldemHand? h, {bool stacked = false}) {
     if (h == null) return const SizedBox();
     final seat = game.heroFolded || h.toAct == hero ? null : h.toAct;
     return Stack(
@@ -505,10 +608,13 @@ class TableScreen extends StatelessWidget {
           waiting: !game.heroToAct || game.queued != null,
           queued: game.queued,
           onCancel: game.unqueue,
+          stacked: stacked,
+          // Dealing and skipping take their place.
+          sized: !stacked || game.handRunning && !game.heroFolded,
         ),
         Positioned(
           right: 4,
-          top: -24,
+          top: stacked ? -20 : -24,
           child: Thinking(seat == null ? null : game.nameOf(seat)),
         ),
       ],
@@ -516,28 +622,30 @@ class TableScreen extends StatelessWidget {
   }
 
   /// Skipping the rest of a hand, then dealing the next.
-  Widget _onward() {
+  Widget _onward({Size size = const Size(220, 40)}) {
     final key = game.keys.label(KeyAction.next);
-    final (label, onPressed) = !game.handRunning
+    String label(String text) => onPhone
+        ? t(text).replaceFirst(' ({})', '')
+        : t(text, [key]);
+    final (text, onPressed) = !game.handRunning
         ? game.tableStack == 0
             ? (t('Out of chips'), null)
-            : (t('Deal next hand ({})', [key]), game.deal)
+            : (label('Deal next hand ({})'), game.deal)
         : game.heroFolded
-            ? (t('Skip to the end ({})', [key]), game.skipToEnd)
+            ? (label('Skip to the end ({})'), game.skipToEnd)
             : (null, null);
-    const size = Size(220, 40);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
-      child: label == null
+      child: text == null
           ? const SizedBox()
           : onPressed == null
-              ? Text(label)
+              ? Text(text)
               // No keys: one that comes back mid-fade would clash with itself.
               : game.handRunning
                   ? OutlinedButton(
                       style: OutlinedButton.styleFrom(fixedSize: size),
                       onPressed: onPressed,
-                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)))
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(text)))
                   : FilledButton(
                       style: FilledButton.styleFrom(
                         fixedSize: size,
@@ -546,7 +654,7 @@ class TableScreen extends StatelessWidget {
                         side: const BorderSide(color: line),
                       ),
                       onPressed: onPressed,
-                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(text))),
     );
   }
 }
@@ -602,11 +710,16 @@ class _RefillState extends State<_Refill> {
 }
 
 class _Pod extends StatelessWidget {
-  const _Pod({required this.game, required this.hand, required this.seat});
+  const _Pod(
+      {required this.game,
+      required this.hand,
+      required this.seat,
+      required this.size});
 
   final Game game;
   final HoldemHand hand;
   final int seat;
+  final Size size;
 
   @override
   Widget build(BuildContext context) {
@@ -615,10 +728,12 @@ class _Pod extends StatelessWidget {
     final won = hand.finished && s.won > 0;
     final type = game.useTypes ? game.types[seat] : null;
     final stack = seat == hero ? game.heroStack : s.stack;
+    // Too narrow to spell out the type, so the name takes its colour.
+    final narrow = size.width < 150;
     return Container(
-      width: 172,
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      width: size.width,
+      height: size.height,
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12),
       decoration: BoxDecoration(
         color: won ? foam : raised,
         borderRadius: BorderRadius.circular(10),
@@ -648,10 +763,13 @@ class _Pod extends StatelessWidget {
                         child: Text(game.nameOf(seat),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: narrow && type != null && !won
+                                    ? typeColor(type)
+                                    : null)),
                       ),
-                      if (type != null)
+                      if (type != null && !narrow)
                         Text('  ${typeName(type)} ',
                             style: TextStyle(
                                 fontSize: 12,
@@ -706,13 +824,16 @@ class _Pod extends StatelessWidget {
 /// matches the win sound.
 class _PotSlide extends StatelessWidget {
   const _PotSlide(
-      {required this.amount, required this.to, required this.speed});
+      {required this.amount,
+      required this.from,
+      required this.to,
+      required this.speed});
 
   final int amount;
+  final Offset from;
   final Offset to;
   final double speed;
 
-  static const _pot = Offset(640, 192);
   static const _size = 22.0;
   static const _most = 10;
 
@@ -740,7 +861,7 @@ class _PotSlide extends StatelessWidget {
     final scatter = Offset.fromDirection(i * 2.4, 5 * sqrt(i));
     final moved =
         Interval(start, start + .5, curve: Curves.easeInOutCubic).transform(t);
-    final at = Offset.lerp(_pot + scatter, to + scatter * .5, moved)!;
+    final at = Offset.lerp(from + scatter, to + scatter * .5, moved)!;
     return Positioned(
       left: at.dx - _size / 2,
       top: at.dy - _size / 2,
@@ -755,13 +876,19 @@ class _PotSlide extends StatelessWidget {
 /// A few chips from behind a player into their stack.
 class RefillSlide extends StatelessWidget {
   const RefillSlide(
-      {super.key, required this.amount, required this.to, required this.speed});
+      {super.key,
+      required this.amount,
+      required this.to,
+      required this.middle,
+      required this.speed});
 
   final int amount;
   final Offset to;
+
+  /// Of the table.
+  final Offset middle;
   final double speed;
 
-  static const _middle = Offset(640, 300);
   static const _size = 20.0;
   static const _most = 5;
 
@@ -769,7 +896,7 @@ class RefillSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return const SizedBox();
     final chips = chipsFor(amount).take(_most).toList();
-    final from = to + Offset.fromDirection((to - _middle).direction, 110);
+    final from = to + Offset.fromDirection((to - middle).direction, 110);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 800) * (1 / speed),

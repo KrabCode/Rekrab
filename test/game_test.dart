@@ -422,6 +422,15 @@ void main() {
     expect(game.tableStack, 500);
   });
 
+  test('speeds saved before 1.0.40 keep their pace', () {
+    final save = SaveFile('${dir.path}/save.json');
+    final json = (Game(save: save)..setVolume(.4)..saveVolume()).save!.read()!;
+    for (final (old, now) in [(1.0, 1.0), (1.5, 1.0), (3.0, 2.0), (.5, .5)]) {
+      save.write({...json, 'speed': old}..remove('gameSpeed'));
+      expect(Game(save: save).speed, now);
+    }
+  });
+
   test('clearing data starts over but keeps settings', () async {
     final path = '${dir.path}/save.json';
     final game = Game(

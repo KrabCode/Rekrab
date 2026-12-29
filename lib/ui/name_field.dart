@@ -5,13 +5,12 @@ import '../game/game.dart';
 
 /// Someone's name. Click it to type another one.
 class NameField extends StatefulWidget {
-  const NameField(this.game, this.seat, {this.atEnd = false, super.key});
+  const NameField(this.game, this.seat, {this.align = TextAlign.start, super.key});
 
   final Game game;
   final int seat;
 
-  /// Lined up on the right.
-  final bool atEnd;
+  final TextAlign align;
 
   @override
   State<NameField> createState() => _NameFieldState();
@@ -66,12 +65,13 @@ class _NameFieldState extends State<NameField> {
           if (!focused) _save();
         },
         child: Padding(
-          padding: EdgeInsets.only(right: widget.atEnd ? 0 : 16),
+          padding: EdgeInsets.only(
+              right: widget.align == TextAlign.start ? 16 : 0),
           child: TextField(
             controller: _text,
             autofocus: true,
             style: style,
-            textAlign: widget.atEnd ? TextAlign.end : TextAlign.start,
+            textAlign: widget.align,
             decoration: const InputDecoration.collapsed(hintText: null),
             inputFormatters: [LengthLimitingTextInputFormatter(maxNameLength)],
             onSubmitted: (_) => _save(),
@@ -80,13 +80,19 @@ class _NameFieldState extends State<NameField> {
       );
     }
     return Align(
-      alignment:
-          widget.atEnd ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: switch (widget.align) {
+        TextAlign.end => Alignment.centerRight,
+        TextAlign.center => Alignment.center,
+        _ => Alignment.centerLeft,
+      },
       child: InkWell(
         borderRadius: BorderRadius.circular(4),
         onTap: _edit,
-        child: Text(widget.game.nameOf(widget.seat),
-            maxLines: 1, style: style),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(widget.game.nameOf(widget.seat),
+              maxLines: 1, style: style),
+        ),
       ),
     );
   }

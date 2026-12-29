@@ -1,17 +1,43 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'zoom.dart';
 
 const _size = Size(1280, 720);
 
-/// Lays its child out at 1280x720 and scales it to fit the window, times the
-/// zoom. Scrolls when that no longer fits.
-class ScaledCanvas extends StatefulWidget {
-  const ScaledCanvas({super.key, required this.child});
+/// The least room a portrait screen is laid out for.
+const tallWidth = 440.0;
+const tallHeight = 800.0;
+const _shortHeight = 540.0;
 
-  final Widget child;
+/// Phones have no keys to show.
+final bool onPhone = kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+/// Unlike the room for the body, this ignores an open keyboard.
+bool isTall(BuildContext context) {
+  final screen = MediaQuery.sizeOf(context);
+  return screen.width < screen.height * .9;
+}
+
+/// Short is for a phone on its side, tall for one held upright.
+enum CanvasShape { wide, short, tall }
+
+/// Lays its child out at 1280x720 and scales it to fit the window, times the
+/// zoom. Scrolls when that no longer fits. Portrait windows get a layout of
+/// their own, as tall as the window.
+class ScaledCanvas extends StatefulWidget {
+  const ScaledCanvas(
+      {super.key, required this.builder, this.hasShort = false});
+
+  final Widget Function(BuildContext context, CanvasShape shape, Size size)
+      builder;
+
+  /// Otherwise a short window gets the wide layout.
+  final bool hasShort;
 
   @override
   State<ScaledCanvas> createState() => _ScaledCanvasState();
@@ -52,10 +78,28 @@ class _ScaledCanvasState extends State<ScaledCanvas> {
   @override
   Widget build(BuildContext context) {
     final behavior = ScrollConfiguration.of(context);
+    final screen = MediaQuery.sizeOf(context);
+    final shape = isTall(context)
+        ? CanvasShape.tall
+        : widget.hasShort && screen.width > screen.height * 2.3
+            ? CanvasShape.short
+            : CanvasShape.wide;
     return LayoutBuilder(builder: (context, window) {
-      final scale = _zoom *
-          min(window.maxWidth / _size.width, window.maxHeight / _size.height);
-      final canvas = _size * scale;
+      final double fit;
+      final Size size;
+      switch (shape) {
+        case CanvasShape.wide:
+          size = _size;
+          fit = min(window.maxWidth / size.width, window.maxHeight / size.height);
+        case CanvasShape.short:
+          fit = window.maxHeight / _shortHeight;
+          size = Size(window.maxWidth / fit, _shortHeight);
+        case CanvasShape.tall:
+          fit = min(screen.width / tallWidth, screen.height / tallHeight);
+          size = Size(tallWidth, max(tallHeight, screen.height / fit));
+      }
+      final scale = _zoom * fit;
+      final canvas = size * scale;
       return ScrollConfiguration(
         behavior: behavior.copyWith(scrollbars: false),
         child: Scrollbar(
@@ -77,9 +121,10 @@ class _ScaledCanvasState extends State<ScaledCanvas> {
                         size: canvas,
                         child: FittedBox(
                           child: SizedBox.fromSize(
-                            size: _size,
+                            size: size,
                             child: ScrollConfiguration(
-                                behavior: behavior, child: widget.child),
+                                behavior: behavior,
+                                child: widget.builder(context, shape, size)),
                           ),
                         ),
                       ),

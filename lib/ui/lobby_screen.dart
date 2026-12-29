@@ -8,6 +8,7 @@ import 'canvas.dart';
 import 'crab_button.dart';
 import 'name_field.dart';
 import 'review_screen.dart';
+import 'seats_table.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'table_screen.dart';
@@ -27,7 +28,9 @@ class LobbyScreen extends StatelessWidget {
         body: ListenableBuilder(
           listenable: Listenable.merge([game, updater]),
           builder: (context, _) => ScaledCanvas(
-            child: Row(
+            builder: (context, shape, _) => shape == CanvasShape.tall
+                ? _tall(context)
+                : Row(
               children: [
                 Container(
                   width: 400,
@@ -53,16 +56,146 @@ class LobbyScreen extends StatelessWidget {
         ),
       );
 
+  /// Everything under each other, with the button to play always in reach.
+  Widget _tall(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Stack(
+      children: [
+        Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(right: SettingsButton.width),
+                      child: _title(text),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Bankroll'),
+                              Text('${game.stack}',
+                                  style: text.displayLarge!.copyWith(
+                                      fontSize: 48,
+                                      fontWeight: FontWeight.w300)),
+                            ],
+                          ),
+                        ),
+                        if (game.canRekrab)
+                          SizedBox(
+                              width: 160, child: FittedBox(child: _crab())),
+                      ],
+                    ),
+                    if (game.nets.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      WinningsChart(game.nets, rekrabs: game.rekrabs),
+                    ],
+                    const SizedBox(height: 16),
+                    _history(context),
+                    if (updater case final updater?
+                        when updater.newVersion != null) ...[
+                      const SizedBox(height: 12),
+                      UpdateButton(updater),
+                    ],
+                    const SizedBox(height: 20),
+                    Text('Stakes', style: text.headlineSmall),
+                    const SizedBox(height: 8),
+                    for (final row in const [(0, 1), (2, 3)])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Expanded(child: _stakes(context, row.$1)),
+                            const SizedBox(width: 8),
+                            Expanded(child: _stakes(context, row.$2)),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 48,
+                      child: Row(
+                        children: [
+                          Text(t('Opponents'),
+                              maxLines: 1, style: text.headlineSmall),
+                          ..._typesHelp(context),
+                          const Spacer(),
+                          ..._reset(),
+                        ],
+                      ),
+                    ),
+                    MergeSemantics(
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(t('Opponent types'))),
+                          Switch(
+                              value: game.useTypes,
+                              onChanged: game.setUseTypes),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (game.useTypes)
+                      for (var seat = 1; seat < 6; seat++) ...[
+                        SizedBox(height: 40, child: NameField(game, seat)),
+                        _types(seat, 64),
+                        const SizedBox(height: 8),
+                      ]
+                    else
+                      SeatsTable(game, tall: true),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: _sitDown(context),
+            ),
+          ],
+        ),
+        SettingsButton(game, updater),
+      ],
+    );
+  }
+
+  Widget _title(TextTheme text) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(game.heroNamed ? game.nameOf(hero) : 'Rekrab',
+            maxLines: 1, style: text.displayLarge),
+      );
+
+  Widget _crab() => CrabButton(
+        caption: t('Back to {}', [bankroll]),
+        urgent: game.stack == 0,
+        onPressed: game.rekrab,
+      );
+
+  List<Widget> _typesHelp(BuildContext context) => [
+        if (game.useTypes)
+          IconButton(
+            color: mist,
+            onPressed: () => openTypes(context),
+            icon: Icon(Icons.help_outline, semanticLabel: t('Player types')),
+          ),
+      ];
+
+  List<Widget> _reset() => [
+        if (game.useTypes && game.lineupChanged)
+          TextButton(onPressed: game.resetLineup, child: Text(t('Reset'))),
+      ];
+
   Widget _you(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(game.heroNamed ? game.nameOf(hero) : 'Rekrab',
-              maxLines: 1, style: text.displayLarge),
-        ),
+        _title(text),
         if (game.nets.isNotEmpty) ...[
           const SizedBox(height: 20),
           WinningsChart(game.nets, rekrabs: game.rekrabs),
@@ -73,14 +206,15 @@ class LobbyScreen extends StatelessWidget {
             style: text.displayLarge!.copyWith(fontWeight: FontWeight.w300)),
         if (game.canRekrab) ...[
           const SizedBox(height: 6),
-          CrabButton(
-            caption: t('Back to {}', [bankroll]),
-            urgent: game.stack == 0,
-            onPressed: game.rekrab,
-          ),
+          _crab(),
         ],
         const Spacer(),
-        Row(
+        _history(context),
+      ],
+    );
+  }
+
+  Widget _history(BuildContext context) => Row(
           children: [
             Expanded(
               child: _button(t('Review'),
@@ -92,10 +226,7 @@ class LobbyScreen extends StatelessWidget {
                   game.history.isEmpty ? null : () => openStats(context, game)),
             ),
           ],
-        ),
-      ],
-    );
-  }
+        );
 
   Widget _button(String label, VoidCallback? onPressed) => OutlinedButton(
         style: OutlinedButton.styleFrom(
@@ -136,27 +267,41 @@ class LobbyScreen extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 28),
-        Row(
-          children: [
-            Text(t('Opponents'), maxLines: 1, style: text.headlineSmall),
-            if (game.useTypes)
-              IconButton(
-                color: mist,
-                onPressed: () => openTypes(context),
-                icon: Icon(Icons.help_outline,
-                    semanticLabel: t('Player types')),
+        const SizedBox(height: 20),
+        SizedBox(
+          height: 48,
+          child: Row(
+            children: [
+              Text(t('Opponents'), maxLines: 1, style: text.headlineSmall),
+              ..._typesHelp(context),
+              const Spacer(),
+              ..._reset(),
+              const SizedBox(width: 12),
+              MergeSemantics(
+                child: Row(
+                  children: [
+                    Text(t('Opponent types')),
+                    const SizedBox(width: 8),
+                    Switch(
+                        value: game.useTypes, onChanged: game.setUseTypes),
+                  ],
+                ),
               ),
-            const Spacer(),
-            if (game.useTypes && game.lineupChanged)
-              TextButton(
-                  onPressed: game.resetLineup, child: Text(t('Reset'))),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 8),
-        for (var seat = 1; seat < 6; seat++) _opponent(context, seat),
+        if (game.useTypes)
+          for (var seat = 1; seat < 6; seat++) _opponent(context, seat)
+        else
+          SeatsTable(game),
         const Spacer(),
-        SizedBox(
+        _sitDown(context),
+      ],
+    );
+  }
+
+  Widget _sitDown(BuildContext context) => SizedBox(
           width: double.infinity,
           height: 60,
           child: FilledButton(
@@ -178,10 +323,7 @@ class LobbyScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 20),
             ),
           ),
-        ),
-      ],
-    );
-  }
+        );
 
   Widget _stakes(BuildContext context, int index) {
     final stakes = allStakes[index];
@@ -231,29 +373,32 @@ class LobbyScreen extends StatelessWidget {
           children: [
             const SizedBox(height: 48),
             Expanded(child: NameField(game, seat)),
-            if (game.useTypes)
-              SegmentedButton<PlayerType>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  foregroundColor: foam,
-                  selectedForegroundColor: ink,
-                  selectedBackgroundColor: typeColor(game.types[seat]!),
-                  side: const BorderSide(color: line),
-                ),
-                segments: [
-                  for (final type in PlayerType.values)
-                    ButtonSegment(
-                      value: type,
-                      label: SizedBox(
-                          width: 76,
-                          child: Text(typeName(type),
-                              textAlign: TextAlign.center)),
-                    ),
-                ],
-                selected: {game.types[seat]!},
-                onSelectionChanged: (s) => game.setType(seat, s.first),
-              ),
+            _types(seat, 76),
           ],
         ),
       );
+
+  Widget _types(int seat, double labels) => SegmentedButton<PlayerType>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            foregroundColor: foam,
+            selectedForegroundColor: ink,
+            selectedBackgroundColor: typeColor(game.types[seat]!),
+            side: const BorderSide(color: line),
+          padding: labels < 76 ? EdgeInsets.zero : null,
+          ),
+          segments: [
+            for (final type in PlayerType.values)
+              ButtonSegment(
+                value: type,
+                label: SizedBox(
+                    width: labels,
+                    child: Text(typeName(type),
+                        maxLines: 1,
+                      textAlign: TextAlign.center)),
+              ),
+          ],
+          selected: {game.types[seat]!},
+          onSelectionChanged: (s) => game.setType(seat, s.first),
+        );
 }

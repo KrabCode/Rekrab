@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../game/browser.dart'
+    if (dart.library.js_interop) '../game/browser_web.dart';
 import '../game/game.dart';
 import '../game/updater.dart';
 import '../l10n.dart';
@@ -18,9 +20,12 @@ void openSettings(BuildContext context, Game game, [Updater? updater]) =>
         MaterialPageRoute<void>(
             builder: (_) => SettingsScreen(game: game, updater: updater)));
 
-/// In the same corner of every screen that has it.
+/// In the same corner of every screen that has it, next to the button for full
+/// screen in browsers.
 class SettingsButton extends StatelessWidget {
   const SettingsButton(this.game, this.updater, {super.key});
+
+  static double get width => canFillScreen ? 86 : 46;
 
   final Game game;
   final Updater? updater;
@@ -29,12 +34,28 @@ class SettingsButton extends StatelessWidget {
   Widget build(BuildContext context) => Positioned(
         top: 4,
         right: 6,
-        child: IconButton(
-          color: mist,
-          onPressed: () => openSettings(context, game, updater),
-          icon: Icon(Icons.settings, semanticLabel: t('Settings')),
+        child: Row(
+          children: [
+            if (canFillScreen) _fullscreen(context),
+            IconButton(
+              color: mist,
+              onPressed: () => openSettings(context, game, updater),
+              icon: Icon(Icons.settings, semanticLabel: t('Settings')),
+            ),
+          ],
         ),
       );
+
+  Widget _fullscreen(BuildContext context) {
+    // Filling the screen changes its size, which brings the other icon.
+    MediaQuery.sizeOf(context);
+    return IconButton(
+      color: mist,
+      onPressed: toggleFillScreen,
+      icon: Icon(fillsScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+          semanticLabel: t('Full screen')),
+    );
+  }
 }
 
 class SettingsScreen extends StatelessWidget {
@@ -60,7 +81,7 @@ class SettingsScreen extends StatelessWidget {
         child: ListenableBuilder(
         listenable: game,
         builder: (context, _) => ScaledCanvas(
-            child: Column(
+            builder: (context, shape, _) => Column(
           children: [
             Container(
               color: panel,
@@ -69,8 +90,10 @@ class SettingsScreen extends StatelessWidget {
               child: Row(
                 children: [
                   BackLink(),
-                  const SizedBox(width: 24),
-                  Text(t('Settings'), style: text.titleMedium),
+                  if (shape != CanvasShape.tall) ...[
+                    const SizedBox(width: 24),
+                    Text(t('Settings'), style: text.titleMedium),
+                  ],
                   const Spacer(),
                   for (final l in Language.values)
                     TextButton(
@@ -83,10 +106,10 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
+              child: SingleChildScrollView(
+                child: Center(
                 child: Container(
-                  width: 560,
+                  width: shape == CanvasShape.tall ? 408 : 560,
                   padding: const EdgeInsets.only(top: 8),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,8 +118,8 @@ class SettingsScreen extends StatelessWidget {
                         const SizedBox(height: 4),
                         _row(t('Name'), [
                           SizedBox(
-                              width: 300,
-                              child: NameField(game, hero, atEnd: true)),
+                              width: 200,
+                              child: NameField(game, hero, align: TextAlign.end)),
                         ]),
                         _slider(
                           t('Master volume'),
@@ -113,7 +136,7 @@ class SettingsScreen extends StatelessWidget {
                         _slider(
                           t('Game speed'),
                           game.speed,
-                          (max: 3, divisions: 10, min: .5),
+                          (max: 2, divisions: 6, min: .5),
                           '${game.speed}x',
                           game.setSpeed,
                         ),
@@ -130,8 +153,6 @@ class SettingsScreen extends StatelessWidget {
                             game.setAutoDeal),
                         _toggle(t('Skip hands folded preflop'), game.skipFolded,
                             game.setSkipFolded),
-                        _toggle(t('Opponent types'), game.useTypes,
-                            game.setUseTypes),
                         if (!kIsWeb) ...[
                           const SizedBox(height: 10),
                           Text(t('Window'), style: text.headlineSmall),
@@ -170,7 +191,8 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ),
                             const Spacer(),
-                            OutlinedButton(
+                            if (!onPhone)
+                              OutlinedButton(
                               onPressed: () => openKeys(context, game),
                               child: Padding(
                                 padding:
@@ -189,6 +211,7 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                 ),
+              ),
               ),
             ),
           ],
@@ -228,9 +251,11 @@ class SettingsScreen extends StatelessWidget {
       _row(
         label,
         [
-          SizedBox(
-            width: 300,
-            child: Slider(
+          Flexible(
+            flex: 3,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 300),
+              child: Slider(
               value: value,
               min: range.min,
               max: range.max,
@@ -238,6 +263,7 @@ class SettingsScreen extends StatelessWidget {
               semanticFormatterCallback: (_) => text,
               onChanged: onChanged,
               onChangeEnd: (_) => onEnd?.call(),
+            ),
             ),
           ),
           SizedBox(width: 52, child: Text(text, textAlign: TextAlign.end)),
@@ -251,17 +277,23 @@ class SettingsScreen extends StatelessWidget {
             info: info),
       );
 
-  Widget _row(String label, List<Widget> control, {String? info}) => Container(
-        height: 35,
+  Widget _row(String label, List<Widget> control, {String? info}) => Builder(
+      builder: (context) => Container(
+        // Room for a finger on a phone.
+        height: isTall(context) ? 46 : 35,
         decoration:
             const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(
           children: [
             Expanded(
+              flex: 2,
               child: Row(
                 children: [
                   Flexible(
-                      child: Text(label, style: const TextStyle(fontSize: 16))),
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(label,
+                              style: const TextStyle(fontSize: 16)))),
                   if (info != null)
                     Tooltip(
                       message: info,
@@ -277,5 +309,5 @@ class SettingsScreen extends StatelessWidget {
             ...control,
           ],
         ),
-      );
+      ));
 }

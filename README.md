@@ -44,7 +44,7 @@ Your bankroll and history are kept in `%APPDATA%\Rekrab`, so updating or moving 
 
 ## Player types
 
-Everyone at the table is a Reg until you turn on **Settings > Opponent types**. Then higher stakes have harder opponents,
+Everyone at the table is a Reg until you turn on **Opponent types** in the main menu. Then higher stakes have harder opponents,
 from mostly Stations at 1/2 to five Regs at 10/20. You can pick other types for each stake, and the coach grades you
 against the types you are playing.
 
