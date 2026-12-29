@@ -6,7 +6,7 @@ import 'package:rekrab/game/keybinds.dart';
 import 'package:rekrab/ui/action_bar.dart';
 
 void main() {
-  testWidgets('scrolling changes the raise by a big blind', (tester) async {
+  testWidgets('scrolling goes from one round raise to the next', (tester) async {
     final hand = HoldemHand(
         stacks: List.filled(6, 1000), button: 3, smallBlind: 2, bigBlind: 5);
     PlayerAction? taken;
@@ -50,6 +50,79 @@ void main() {
     await tester.tap(find.text('All in 1000 (R)'));
     expect(taken!.to, 1000);
     expect(opened, isNull);
+  });
+
+  testWidgets('round sizes are further apart in bigger pots', (tester) async {
+    Future<List<int>> sizes(int bb, int start, int notches) async {
+      final hand = HoldemHand(
+          stacks: List.filled(6, 2000),
+          button: 3,
+          smallBlind: bb ~/ 2,
+          bigBlind: bb);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ActionBar(
+              key: ValueKey(hand),
+              keys: Keybinds(),
+              hand: hand,
+              onAction: (_) {},
+              openSize: start / bb,
+              onOpenSize: (_) {}),
+        ),
+      ));
+      final mouse = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(tester.getCenter(find.byType(Slider)));
+      final seen = <int>[];
+      for (var i = 0; i < notches.abs(); i++) {
+        await tester.sendEventToBinding(
+            mouse.scroll(Offset(0, notches > 0 ? -100 : 100)));
+        await tester.pump();
+        final label = tester
+            .widgetList<Text>(find.textContaining('Raise to '))
+            .single
+            .data!;
+        seen.add(int.parse(RegExp(r'\d+').firstMatch(label)![0]!));
+      }
+      return seen;
+    }
+
+    expect(await sizes(2, 5, 3), [6, 7, 8]);
+    expect(await sizes(2, 18, 4), [19, 20, 25, 30]);
+    expect(await sizes(2, 25, -3), [20, 19, 18]);
+    expect(await sizes(5, 13, 3), [15, 20, 25]);
+    expect(await sizes(5, 13, -2), [10, 10]);
+    expect(await sizes(10, 93, 4), [95, 100, 110, 120]);
+    expect(await sizes(20, 50, 2), [60, 70]);
+    expect(await sizes(10, 480, 3), [500, 550, 600]);
+    expect(await sizes(10, 210, -3), [200, 190, 180]);
+  });
+
+  testWidgets('dragging the slider lands on round sizes', (tester) async {
+    final hand = HoldemHand(
+        stacks: List.filled(6, 487), button: 3, smallBlind: 2, bigBlind: 5);
+    PlayerAction? taken;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ActionBar(
+            keys: Keybinds(),
+            hand: hand,
+            onAction: (a) => taken = a,
+            openSize: 3,
+            onOpenSize: (_) {}),
+      ),
+    ));
+    final slider = tester.getRect(find.byType(Slider));
+    for (var part = .15; part < .9; part += .07) {
+      await tester.tapAt(
+          Offset(slider.left + slider.width * part, slider.center.dy));
+      await tester.pump();
+      await tester.tap(find.textContaining('Raise to '));
+      expect(taken!.to % 5, 0);
+    }
+    await tester.tapAt(slider.centerRight - const Offset(2, 0));
+    await tester.pump();
+    await tester.tap(find.textContaining('All in '));
+    expect(taken!.to, 487);
   });
 
   testWidgets('the last opening size is remembered', (tester) async {

@@ -75,7 +75,7 @@ const words = <String, (String, String)>{
   ),
   'Set all to': ('Všem dát', 'Усім дати'),
   'Out of chips': ('Došly žetony', 'Фішки скінчились'),
-  'Sit down at {} with {}': ('Sednout na {} s {}', 'Сісти на {} з {}'),
+  'Sit down at {} with {}': ('Hrát na {} s {}', 'Сісти на {} з {}'),
   'Winnings': ('Výhry', 'Виграш'),
   'Hand {}': ('Handa {}', 'Роздача {}'),
 

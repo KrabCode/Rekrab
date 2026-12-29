@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../game/game.dart';
 import '../game/updater.dart';
@@ -26,7 +27,17 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      body: ListenableBuilder(
+      body: FocusScope(
+        autofocus: true,
+        onKeyEvent: (_, event) {
+          if (event is! KeyDownEvent ||
+              event.logicalKey != LogicalKeyboardKey.escape) {
+            return KeyEventResult.ignored;
+          }
+          Navigator.pop(context);
+          return KeyEventResult.handled;
+        },
+        child: ListenableBuilder(
         listenable: game,
         builder: (context, _) => ScaledCanvas(
             child: Column(
@@ -150,7 +161,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
         )),
-      ),
+      )),
     );
   }
 

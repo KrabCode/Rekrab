@@ -130,6 +130,26 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'MWMWMWMWMWMW');
     await shot('hero_editing');
+    // Escape gives up the name first, and only then leaves.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Hero'), findsOneWidget);
+    await tester.tap(find.text('Keys'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing);
+    expect(find.text('Hero'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Hero'), findsNothing);
+    expect(find.text('Stakes'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hero'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'MWMWMWMWMWMW');
     await tester.tap(find.text('Back'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(find.text('Rekrab'), findsNothing);
@@ -139,6 +159,11 @@ void main() {
     await tester.tap(find.textContaining('Sit down'));
     await tester.pumpAndSettle(const Duration(milliseconds: 20));
     await shot('table');
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 20));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle(const Duration(milliseconds: 20));
+    expect(find.text('Leave table'), findsOneWidget);
     while (game.handRunning) {
       if (game.heroToAct) game.act(const PlayerAction.call());
       await tester.pump(const Duration(milliseconds: 200));

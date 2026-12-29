@@ -12,6 +12,21 @@ import 'theme.dart';
 
 const _openSizes = <num>[2.5, 3, 4, 5];
 
+/// How far apart round sizes are around [to]. Single chips only matter in the
+/// smallest pots.
+int _stepAt(int to, int bigBlind) {
+  final least = bigBlind >= 20 ? 10 : (bigBlind >= 5 ? 5 : 1);
+  return max(
+      least,
+      switch (to) {
+        < 20 => 1,
+        < 100 => 5,
+        < 200 => 10,
+        < 500 => 25,
+        _ => 50,
+      });
+}
+
 class ActionButton extends StatelessWidget {
   const ActionButton(this.label,
       {super.key, this.onPressed, this.chosen = false});
@@ -151,11 +166,25 @@ class _ActionBarState extends State<ActionBar> {
     if (widget.queued?.move == Move.raise) widget.onCancel?.call();
   }
 
-  /// One big blind per notch, up for more.
+  /// To the next round size, up for more.
   void _onScroll(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
     GestureBinding.instance.pointerSignalResolver.register(event,
-        (_) => _set(_to - event.scrollDelta.dy.sign.toInt() * _now.bigBlind));
+        (_) => _set(_next(event.scrollDelta.dy < 0)));
+  }
+
+  int _next(bool more) {
+    final from = more ? _to : _to - 1;
+    final step = _stepAt(from, _now.bigBlind);
+    return (from ~/ step + (more ? 1 : 0)) * step;
+  }
+
+  /// The slider only stops at round sizes and at both ends.
+  void _slide(double value) {
+    final to = _now.low + (value * value * (_now.high - _now.low)).round();
+    if (to <= _now.low || to >= _now.high) return _set(to);
+    final step = _stepAt(to, _now.bigBlind);
+    _set((to / step).round() * step);
   }
 
   void _act(PlayerAction action) {
@@ -275,7 +304,7 @@ class _ActionBarState extends State<ActionBar> {
         children: [
           Slider(
             value: value,
-            onChanged: (v) => _set(_now.low + (v * v * range).round()),
+            onChanged: _slide,
           ),
           Positioned(
             top: -8,
