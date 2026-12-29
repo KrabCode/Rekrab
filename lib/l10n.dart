@@ -90,7 +90,7 @@ const words = <String, (String, String)>{
 
   // Settings
   'Back': ('Zpět', 'Назад'),
-  'Audio': ('Zvuk', 'Звук'),
+  'Name': ('Jméno', "Ім'я"),
   'Master volume': ('Hlasitost', 'Гучність'),
   'Play': ('Hra', 'Гра'),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
@@ -120,7 +120,7 @@ const words = <String, (String, String)>{
   'Cancel': ('Zrušit', 'Скасувати'),
 
   // Table
-  'You': ('Ty', 'Ти'),
+  'Hero': ('Hrdina', 'Герой'),
   'Leave table': ('Odejít od stolu', 'Встати з-за столу'),
   'Review hands': ('Rozbor hand', 'Розбір роздач'),
   'Leave during this hand?': ('Odejít uprostřed handy?', 'Піти посеред роздачі?'),
@@ -129,10 +129,8 @@ const words = <String, (String, String)>{
     'Втратиш {}, які вже в pot.'
   ),
   'Keep playing': ('Hrát dál', 'Грати далі'),
-  'You win {}': ('Bereš {}', 'Забираєш {}'),
   '{} wins {}': ('{} bere {}', '{} забирає {}'),
   '{} with {}': ('{}, {}', '{}, {}'),
-  ', you fold': (', tvůj fold', ', твій fold'),
   ', {} folds': (', {} fold', ', {} fold'),
   '{} win a share': ('Split pot: {}', 'Split pot: {}'),
   ' and ': (' a ', ' і '),
@@ -311,27 +309,26 @@ final _log = <_Rule>[
     (m) => '${m[1]}${m[2] ?? ''}'
   ),
   (RegExp(r'^wins (.*)$'), (m) => 'bere ${m[1]}', (m) => 'забирає ${m[1]}'),
-  (RegExp(r'^win (.*)$'), (m) => 'bereš ${m[1]}', (m) => 'забираєш ${m[1]}'),
   (
     RegExp(r'^shows ([^,]*), (.*)$'),
     (m) => 'ukazuje ${m[1]}, ${madeHandText(m[2]!)}',
     (m) => 'показує ${m[1]}, ${madeHandText(m[2]!)}'
   ),
   (
-    RegExp(r'^show ([^,]*), (.*)$'),
-    (m) => 'ukazuješ ${m[1]}, ${madeHandText(m[2]!)}',
-    (m) => 'показуєш ${m[1]}, ${madeHandText(m[2]!)}'
-  ),
-  (
     RegExp(r'^left the table$'),
-    (_) => 'odcházíš od stolu',
-    (_) => 'встаєш з-за столу'
+    (_) => 'odchází od stolu',
+    (_) => 'встає з-за столу'
   ),
 ];
 
 /// What a player did, without the name, like "raises to 15".
-String logText(String text) =>
-    language == Language.en ? text : _apply(_log, text) ?? text;
+String logText(String text) {
+  // Hands saved before 1.0.31 have "raise" for the hero.
+  final third = text.replaceFirstMapped(
+      RegExp(r'^(post|fold|check|call|bet|raise|show|win)\b'),
+      (m) => '${m[1]}s');
+  return language == Language.en ? third : _apply(_log, third) ?? third;
+}
 
 final _reasons = <_Rule>[
   (

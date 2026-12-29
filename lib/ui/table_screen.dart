@@ -237,9 +237,7 @@ class TableScreen extends StatelessWidget {
           [winners.map((i) => game.nameOf(i)).join(t(' and '))]);
     }
     final won = h.seats[winners.first].won;
-    final result = winners.first == hero
-        ? t('You win {}', [won])
-        : t('{} wins {}', [game.nameOf(winners.first), won]);
+    final result = t('{} wins {}', [game.nameOf(winners.first), won]);
     final folder = h.lastFolder;
     if (h.showdown) {
       final made = madeHandText(describe(h.scoreOf(winners.first)));
@@ -247,10 +245,7 @@ class TableScreen extends StatelessWidget {
     }
     return folder == null
         ? result
-        : result +
-            (folder == hero
-                ? t(', you fold')
-                : t(', {} folds', [game.nameOf(folder)]));
+        : result + t(', {} folds', [game.nameOf(folder)]);
   }
 
   Widget _top(BuildContext context) => Padding(

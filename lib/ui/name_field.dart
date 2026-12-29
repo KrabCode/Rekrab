@@ -3,12 +3,15 @@ import 'package:flutter/services.dart';
 
 import '../game/game.dart';
 
-/// An opponent's name. Click it to type another one.
+/// Someone's name. Click it to type another one.
 class NameField extends StatefulWidget {
-  const NameField(this.game, this.seat, {super.key});
+  const NameField(this.game, this.seat, {this.atEnd = false, super.key});
 
   final Game game;
   final int seat;
+
+  /// Lined up on the right.
+  final bool atEnd;
 
   @override
   State<NameField> createState() => _NameFieldState();
@@ -25,7 +28,7 @@ class _NameFieldState extends State<NameField> {
   }
 
   void _edit() {
-    final name = widget.game.names[widget.seat];
+    final name = widget.game.nameOf(widget.seat);
     _text.value = TextEditingValue(
         text: name,
         selection: TextSelection(baseOffset: 0, extentOffset: name.length));
@@ -63,11 +66,12 @@ class _NameFieldState extends State<NameField> {
           if (!focused) _save();
         },
         child: Padding(
-          padding: const EdgeInsets.only(right: 16),
+          padding: EdgeInsets.only(right: widget.atEnd ? 0 : 16),
           child: TextField(
             controller: _text,
             autofocus: true,
             style: style,
+            textAlign: widget.atEnd ? TextAlign.end : TextAlign.start,
             decoration: const InputDecoration.collapsed(hintText: null),
             inputFormatters: [LengthLimitingTextInputFormatter(maxNameLength)],
             onSubmitted: (_) => _save(),
@@ -76,11 +80,13 @@ class _NameFieldState extends State<NameField> {
       );
     }
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment:
+          widget.atEnd ? Alignment.centerRight : Alignment.centerLeft,
       child: InkWell(
         borderRadius: BorderRadius.circular(4),
         onTap: _edit,
-        child: Text(widget.game.names[widget.seat], maxLines: 1, style: style),
+        child: Text(widget.game.nameOf(widget.seat),
+            maxLines: 1, style: style),
       ),
     );
   }

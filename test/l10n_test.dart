@@ -124,6 +124,11 @@ void main() {
         'AQs z UTG je fold proti tight re-raise z BTN.');
     language = Language.uk;
     expect(logText('raises to 15, all in'), 'raise до 15, all in');
+    expect(logText('win 30'), 'забирає 30');
+    language = Language.en;
+    expect(logText('raise to 15'), 'raises to 15');
+    expect(logText('raises to 15'), 'raises to 15');
+    expect(logText('left the table'), 'left the table');
   });
 
   test('the language is saved', () {

@@ -29,7 +29,7 @@ const bankroll = 1000;
 const hero = 0;
 
 /// By seat. Hands are logged with these, and shown with the names in [Game].
-const playerNames = ['You', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
+const playerNames = ['Hero', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
 const maxNameLength = 12;
 
 /// How long the result stands before the pot moves, and how long it moves.
@@ -201,11 +201,16 @@ class Game extends ChangeNotifier {
   /// An empty name brings back the original one.
   void setName(int seat, String name) {
     final trimmed = name.trim();
-    names = [...names]..[seat] = trimmed.isEmpty ? playerNames[seat] : trimmed;
+    final original = trimmed.isEmpty || seat == hero && trimmed == t('Hero');
+    names = [...names]..[seat] = original ? playerNames[seat] : trimmed;
     _changed();
   }
 
-  String nameOf(int seat) => seat == hero ? t('You') : names[seat];
+  String nameOf(int seat) =>
+      seat == hero && !heroNamed ? t('Hero') : names[seat];
+
+  /// The player picked a name of their own.
+  bool get heroNamed => names[hero] != playerNames[hero];
 
   void setGradeLive(bool value) {
     gradeLive = value;
@@ -584,20 +589,20 @@ class Game extends ChangeNotifier {
         street = Street.values[street.index + 1];
         deal(street);
       }
-      lines.add(eventText(e, playerNames[e.seat], you: e.seat == hero));
+      lines.add(eventText(e, playerNames[e.seat]));
     }
     while (street.index < h.street.index) {
       street = Street.values[street.index + 1];
       deal(street);
     }
-    if (!h.finished) return lines..add('You left the table');
+    if (!h.finished) return lines..add('${playerNames[hero]} left the table');
     for (final i in h.showdown ? h.liveSeats : const <int>[]) {
-      lines.add('${playerNames[i]} ${i == hero ? 'show' : 'shows'} '
+      lines.add('${playerNames[i]} shows '
           '${cardsText(h.seats[i].hole)}, ${describe(h.scoreOf(i))}');
     }
     for (var i = 0; i < 6; i++) {
       if (h.seats[i].won > 0) {
-        lines.add('${playerNames[i]} ${i == hero ? 'win' : 'wins'} '
+        lines.add('${playerNames[i]} wins '
             '${h.seats[i].won}');
       }
     }
@@ -662,6 +667,8 @@ class Game extends ChangeNotifier {
     useTypes = j['useTypes'] as bool? ??
         types.skip(1).any((type) => type != PlayerType.reg);
     names = (j['names'] as List?)?.cast<String>() ?? playerNames;
+    // What the hero was called before 1.0.31.
+    if (names[hero] == 'You') names = [...names]..[hero] = playerNames[hero];
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;
     skipFolded = j['skipFolded'] as bool? ?? false;

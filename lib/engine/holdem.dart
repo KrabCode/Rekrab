@@ -327,16 +327,14 @@ int? preflopRaiser(List<HandEvent> events) => events
 String positionName(int position) =>
     const ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'][position];
 
-/// [you] picks "You check" over "Finn checks".
-String eventText(HandEvent e, String name, {bool you = false}) {
-  final s = you ? '' : 's';
+String eventText(HandEvent e, String name) {
   final text = switch (e.kind) {
-    EventKind.blind => '$name post$s ${e.added}',
-    EventKind.fold => '$name fold$s',
-    EventKind.check => '$name check$s',
-    EventKind.call => '$name call$s ${e.added}',
-    EventKind.bet => '$name bet$s ${e.to}',
-    EventKind.raise => '$name raise$s to ${e.to}',
+    EventKind.blind => '$name posts ${e.added}',
+    EventKind.fold => '$name folds',
+    EventKind.check => '$name checks',
+    EventKind.call => '$name calls ${e.added}',
+    EventKind.bet => '$name bets ${e.to}',
+    EventKind.raise => '$name raises to ${e.to}',
   };
   return e.allIn ? '$text, all in' : text;
 }

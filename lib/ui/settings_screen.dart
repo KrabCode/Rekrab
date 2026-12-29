@@ -6,6 +6,7 @@ import '../l10n.dart';
 import 'back_link.dart';
 import 'canvas.dart';
 import 'keys_dialog.dart';
+import 'name_field.dart';
 import 'theme.dart';
 import 'update_button.dart';
 
@@ -59,8 +60,13 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t('Audio'), style: text.headlineSmall),
+                        Text(t('Play'), style: text.headlineSmall),
                         const SizedBox(height: 4),
+                        _row(t('Name'), [
+                          SizedBox(
+                              width: 300,
+                              child: NameField(game, hero, atEnd: true)),
+                        ]),
                         _slider(
                           t('Master volume'),
                           game.volume,
@@ -69,9 +75,6 @@ class SettingsScreen extends StatelessWidget {
                           game.setVolume,
                           onEnd: game.saveVolume,
                         ),
-                        const SizedBox(height: 10),
-                        Text(t('Play'), style: text.headlineSmall),
-                        const SizedBox(height: 4),
                         _slider(
                           t('Game speed'),
                           game.speed,

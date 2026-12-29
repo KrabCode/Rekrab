@@ -13,6 +13,7 @@ import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/game/keybinds.dart';
 import 'package:rekrab/game/save_file.dart';
+import 'package:rekrab/l10n.dart';
 import 'package:rekrab/main.dart';
 
 void main() {
@@ -25,7 +26,25 @@ void main() {
       ..setName(2, 'Al')
       ..setName(2, ' ');
     expect(Game(save: save).names,
-        ['You', 'Big Bob', 'Coral', 'Marlow', 'Pearl', 'Oyster']);
+        ['Hero', 'Big Bob', 'Coral', 'Marlow', 'Pearl', 'Oyster']);
+  });
+
+  test('the player can have a name of their own', () {
+    final dir = Directory.systemTemp.createTempSync('rekrab');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => language = Language.en);
+    final save = SaveFile('${dir.path}/save.json');
+    final game = Game(save: save)..setLanguage(Language.cs);
+    expect(game.nameOf(hero), 'Hrdina');
+    game.setName(hero, 'Hrdina');
+    expect(game.heroNamed, isFalse);
+    game.setName(hero, 'Krab');
+    expect(Game(save: save).nameOf(hero), 'Krab');
+    game.setName(hero, '');
+    expect(Game(save: save).heroNamed, isFalse);
+    // Older saves have the old name of the hero.
+    save.write(save.read()!..['names'] = ['You', ...playerNames.skip(1)]);
+    expect(Game(save: save).heroNamed, isFalse);
   });
 
   testWidgets('a click on a name in the lobby renames an opponent',
@@ -103,6 +122,19 @@ void main() {
     await tester.pump();
     expect(game.names[3], 'Good');
     await shot('lobby');
+
+    expect(find.text('Rekrab'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hero'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'MWMWMWMWMWMW');
+    await shot('hero_editing');
+    await tester.tap(find.text('Back'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Rekrab'), findsNothing);
+    expect(find.text('MWMWMWMWMWMW'), findsOneWidget);
+    await shot('hero_lobby');
 
     await tester.tap(find.textContaining('Sit down'));
     await tester.pumpAndSettle(const Duration(milliseconds: 20));
