@@ -92,6 +92,8 @@ class SettingsScreen extends StatelessWidget {
                             game.setAutoDeal),
                         _toggle(t('Skip hands folded preflop'), game.skipFolded,
                             game.setSkipFolded),
+                        _toggle(t('Opponent types'), game.useTypes,
+                            game.setUseTypes),
                         const SizedBox(height: 10),
                         Text(t('Window'), style: text.headlineSmall),
                         const SizedBox(height: 4),
@@ -202,7 +204,7 @@ class SettingsScreen extends StatelessWidget {
       );
 
   Widget _row(String label, List<Widget> control) => Container(
-        height: 40,
+        height: 37,
         decoration:
             const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(

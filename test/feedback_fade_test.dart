@@ -174,6 +174,7 @@ void main() {
               grade: Grade.good,
               reason: 'Reason ${++graded}',
             ))
+      ..setUseTypes(true)
       ..setAllTypes(PlayerType.station)
       ..setResultPause(60);
     await tester.pumpWidget(MaterialApp(

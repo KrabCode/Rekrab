@@ -1,10 +1,12 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rekrab/bots/bot.dart';
 import 'package:rekrab/bots/charts.dart';
 import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/bots/ranges.dart';
 import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/solved.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/cards.dart';
 import 'package:rekrab/engine/holdem.dart';
@@ -97,7 +99,6 @@ void main() {
       h.act(fold);
     }
     final d = grade(h, fold);
-    expect(d.chart, isNull);
     expect(d.grade, Grade.blunder);
     expect(d.reason, 'AA from UTG is a raise facing a BTN raise.');
   });
@@ -123,20 +124,18 @@ void main() {
     final tag = against(PlayerType.tag, 'As Qs', call);
     expect(tag.grade, Grade.good);
     expect(tag.reason, 'AQs from UTG is a call facing a BTN re-raise.');
-    expect((tag.chart!.kind, tag.chart!.position, tag.chart!.raiser),
-        (ChartKind.vsReraise, 3, 0));
     final nit = against(PlayerType.nit, 'As Qs', fold);
     expect(nit.grade, Grade.good);
     expect(nit.reason, 'AQs from UTG is a fold facing a tight BTN re-raise.');
-    expect(Decision.fromJson(nit.toJson()).chart!.raiser, tightRaiser);
     expect(against(PlayerType.tag, 'As Ad', fold).grade, Grade.blunder);
     expect(against(PlayerType.tag, 'Ks Qd', call).grade, isNot(Grade.good));
 
     final blind = reraised('As Ad');
+    blind.seats[1].hole = parseCards('Kh Kd');
     final cold = reviewPreflop(
         TableView.of(blind, 1), fold, List.filled(6, PlayerType.tag));
-    expect(cold.chart!.kind, ChartKind.cold);
-    expect(Decision.fromJson(cold.toJson()).chart!.kind, ChartKind.cold);
+    expect(cold.grade, Grade.blunder);
+    expect(cold.cost, greaterThan(100));
   });
 
   test('a bet with nothing that gets enough folds is a good bluff', () {
@@ -163,46 +162,114 @@ void main() {
         isNot(contains('bluff')));
   });
 
-  test('saved decisions keep their chart, older raise charts are dropped', () {
-    final h = deal('As Ad')..act(const PlayerAction.raise(25));
-    final json = grade(h, call).toJson();
-    final chart = Decision.fromJson(json).chart!;
-    expect((chart.kind, chart.position, chart.raiser),
-        (ChartKind.vsRaise, 4, 3));
-    Decision saved(List<Object> chart) =>
-        Decision.fromJson({...json, 'chart': chart});
-    expect(saved(['vsTight', 4]).chart, isNull);
-    expect(saved(['open', 5]).chart!.position, 5);
-  });
-
-  test('charts expand and add up', () {
+  test('every spot is solved or has a chart, and adds up', () {
     expect(expandHands('TT+'), {'TT', 'JJ', 'QQ', 'KK', 'AA'});
     expect(expandHands('KTs+'), {'KTs', 'KJs', 'KQs'});
     expect(expandHands('J9s++'), {'J9s', 'QTs', 'KJs', 'AQs'});
     final all = {
       for (var a = 0; a < 52; a++)
-        for (var b = 0; b < a; b++) handName([a, b])
+        for (var b = 0; b < a; b++) handName([a, b]): classOf([a, b])
     };
     expect(all.length, 169);
-    expect(shareOf(all), closeTo(1, 1e-9));
+    all.forEach((name, hand) => expect(nameOfClass(hand), name));
+    expect(shareOf({...all.keys}), closeTo(1, 1e-9));
+
     final spots = [
-      for (var p = 0; p < 6; p++) ...[
-        ChartSpot(ChartKind.open, p),
-        ChartSpot(ChartKind.limped, p),
-        for (final raiser in raisersBefore(p)) ChartSpot.vsRaise(p, raiser),
-        for (final raiser in reraisersAfter(p))
-          ChartSpot.vsReraise(p, raiser),
-      ],
-      const ChartSpot(ChartKind.cold, 0),
+      for (final big in [false, true])
+        for (var p = 0; p < 6; p++) ...[
+          if (p != 2) ChartSpot(ChartKind.open, p, big: big),
+          for (final r in raisersBefore(p)) ...[
+            ChartSpot.vsRaise(p, r, big: big),
+            ChartSpot(ChartKind.vsFourBet, p, raiser: r, big: big),
+            for (final o in raisersBefore(r))
+              ChartSpot(ChartKind.cold, p, raiser: r, opener: o, big: big),
+          ],
+          for (final r in reraisersAfter(p))
+            ChartSpot.vsReraise(p, r, big: big),
+        ],
     ];
-    expect(spots.length, 12 + 15 + 15 + 5 + 1);
-    for (final ChartSpot(:chart) in spots) {
-      expect(all.containsAll({...chart.raise, ...chart.call}), isTrue);
+    expect(spots.length, solvedSpots.length);
+    for (final spot in spots) {
+      final s = spot.solved!;
+      for (var i = 0; i < 169; i++) {
+        expect(s.callShare[i] + s.raiseShare[i], inInclusiveRange(0, 1.021));
+      }
+      final aces = all['AA']!;
+      expect(max(s.callValue[aces], s.raiseValue[aces]), greaterThan(5));
+    }
+    double opens(int p) {
+      final s = ChartSpot(ChartKind.open, p).solved!;
+      return shareOf({
+        for (var i = 0; i < 169; i++)
+          if (s.raiseShare[i] > .5) nameOfClass(i)
+      });
+    }
+
+    expect(opens(3), closeTo(.17, .03));
+    expect(opens(0), closeTo(.44, .04));
+    for (var p = 0; p < 6; p++) {
+      final chart = ChartSpot(ChartKind.limped, p).chart!;
+      expect(all.keys, containsAll({...chart.raise, ...chart.call}));
       expect(chart.raise.intersection(chart.call), isEmpty);
     }
-    expect(percentileOfName('AA'), percentileOf(parseCards('As Ad')));
-    expect(percentileOfName('T9s'), percentileOf(parseCards('Ts 9s')));
-    expect(percentileOfName('T9o'), percentileOf(parseCards('Ts 9d')));
+  });
+
+  test('saved values survive', () {
+    final shares = [for (var i = 0; i < 169; i++) i % 51 / 50];
+    final values = [for (var i = 0; i < 169; i++) i / 3 - 20];
+    final spot = SolvedSpot(encodeSpot(
+        shares, shares, List.filled(169, noValue), values));
+    expect(spot.raiseShare, shares);
+    expect(spot.callValue, everyElement(noValue));
+    for (var i = 0; i < 169; i++) {
+      expect(spot.raiseValue[i], closeTo(values[i], .0051));
+    }
+  });
+
+  test('small pairs may call anyone but a regular', () {
+    // Seat 3 opens and the button raises again.
+    Decision pair(PlayerType type) {
+      final h = deal('2s 2d')
+        ..act(const PlayerAction.raise(25))
+        ..act(fold)
+        ..act(fold)
+        ..act(const PlayerAction.raise(75))
+        ..act(fold)
+        ..act(fold);
+      return reviewPreflop(TableView.of(h, 3), call, List.filled(6, type));
+    }
+
+    expect(pair(PlayerType.station).grade, Grade.good);
+    expect(pair(PlayerType.reg).grade, isNot(Grade.good));
+  });
+
+  test('the regular is read from what it plays', () {
+    final random = Random(1);
+    final real = <bool>[], read = <bool>[];
+    bool strong(List<int> hole) => percentileOf(hole) < .1;
+    while (real.length < 1500) {
+      final h = HoldemHand(
+          stacks: List.filled(6, 1000),
+          button: 0,
+          smallBlind: 5,
+          bigBlind: 10,
+          random: random);
+      for (var i = 0; i < 3; i++) {
+        h.act(fold);
+      }
+      h
+        ..act(const PlayerAction.raise(25))
+        ..act(fold);
+      final reply = decide(TableView.of(h, 2), PlayerType.reg, random);
+      if (reply.move != Move.raise) continue;
+      h.act(reply);
+      final view = TableView.of(h, 0);
+      real.add(strong(h.seats[2].hole));
+      read.add(strong(readOpponent(view, 2, types: List.filled(6, PlayerType.reg))
+          .sample({}, const [], random)));
+    }
+    double share(List<bool> of) => of.where((x) => x).length / of.length;
+    expect(share(read), closeTo(share(real), .06));
   });
 
   test('river: folding the nuts and calling with nothing are blunders', () {

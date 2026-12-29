@@ -73,7 +73,6 @@ class Decision {
     this.equity,
     this.options = const [],
     this.table,
-    this.chart,
   });
 
   final Street street;
@@ -91,9 +90,6 @@ class Decision {
   final List<OptionValue> options;
   final TableSnapshot? table;
 
-  /// The preflop chart behind the grade, if one was used.
-  final ChartSpot? chart;
-
   Map<String, dynamic> toJson() => {
         'street': street.name,
         'pot': pot,
@@ -107,7 +103,6 @@ class Decision {
         'equity': equity,
         'options': [for (final o in options) o.toJson()],
         'table': table?.toJson(),
-        if (chart case final c?) 'chart': [c.kind.name, c.position, c.raiser],
       };
 
   static Decision fromJson(Map<String, dynamic> j) => Decision(
@@ -128,20 +123,6 @@ class Decision {
         table: j['table'] == null
             ? null
             : TableSnapshot.fromJson(j['table'] as Map<String, dynamic>),
-        // Hands saved with the older tight and loose charts go without one.
-        chart: switch (j['chart']) {
-          ['vsRaise', final int position, final int raiser] =>
-            ChartSpot.vsRaise(position, raiser),
-          ['vsReraise', final int position, final int raiser] =>
-            ChartSpot.vsReraise(position, raiser),
-          ['cold', final int position, ...] =>
-            ChartSpot(ChartKind.cold, position),
-          ['open', final int position, ...] =>
-            ChartSpot(ChartKind.open, position),
-          ['limped', final int position, ...] =>
-            ChartSpot(ChartKind.limped, position),
-          _ => null,
-        },
       );
 }
 
@@ -178,24 +159,60 @@ String actionLabel(TableView view, PlayerAction action) =>
 
 // ---- Preflop ----
 
-Decision reviewPreflop(
-    TableView view, PlayerAction action, List<PlayerType?> types) {
+/// By what the solver loses with the move, in big blinds.
+(Grade, Move, double) _bySolver(TableView view, PlayerAction action,
+    SolvedSpot solved, List<PlayerType?> types) {
+  final hand = classOf(view.hole);
+  final values = {
+    Move.fold: 0.0,
+    if (solved.callValue[hand] != noValue) Move.call: solved.callValue[hand],
+    if (view.canRaise) Move.raise: solved.raiseValue[hand],
+  };
+  final best =
+      values.keys.reduce((a, b) => values[b]! > values[a]! ? b : a);
+  final value = values[action.move];
+  // Limping was only solved for the small blind.
+  if (value == null) return (Grade.mistake, best, 0);
+
+  // Small pairs earn more against players who pay off sets too often.
+  if (action.move == Move.call &&
+      hand % 14 == 0 &&
+      types[view.lastAggressor ?? view.seat] != PlayerType.reg &&
+      (view.preflopRaises == 1 || view.preflopRaises == 2 && view.hasRaised)) {
+    return (Grade.good, Move.call, 0);
+  }
+  final cost = values[best]! - value;
+  // The same slip matters less when there is more to win.
+  final scale =
+      sqrt(max(1, (view.pot + view.toCall) / view.bigBlind / 2.5));
+  final grade = cost <= .03 * scale
+      ? Grade.good
+      : cost <= .15 * scale
+          ? Grade.close
+          : cost <= scale
+              ? Grade.mistake
+              : Grade.blunder;
+  // Good hands often have more than one good move.
+  return grade == Grade.good
+      ? (grade, action.move, 0)
+      : (grade, best, cost * view.bigBlind);
+}
+
+/// By how the hand ranks, where nothing was solved. [chart] is made by hand.
+(Grade, Move, double) _byRank(
+    TableView view, PlayerAction action, PreflopChart? chart) {
   final hand = percentileOf(view.hole);
   final name = handName(view.hole);
   final raises = view.preflopRaises;
   final position = view.position;
   final free = view.toCall == 0;
-
-  // Without a chart there is only the share of hands to play.
-  final spot = chartSpot(view, types);
-  final chart = spot?.chart;
-  final raiser =
-      raises == 0 ? null : view.positionOf(view.lastAggressor!);
   final (raiseTop, callTop) = switch (raises) {
     1 => (
         solidRanges.threeBet,
         solidRanges.continueVsOpen(
-            position, raiser!, view.currentBet / view.bigBlind)
+            position,
+            view.positionOf(view.lastAggressor!),
+            view.currentBet / view.bigBlind)
       ),
     2 => (
         solidRanges.fourBet,
@@ -247,6 +264,23 @@ Decision reviewPreflop(
         ? Grade.mistake
         : Grade.close;
   }
+  return (grade0, bestMove, 0);
+}
+
+Decision reviewPreflop(
+    TableView view, PlayerAction action, List<PlayerType?> types) {
+  final name = handName(view.hole);
+  final raises = view.preflopRaises;
+  final position = view.position;
+  final free = view.toCall == 0;
+
+  final spot = chartSpot(view, types);
+  final solved = spot?.solved;
+  final raiser =
+      raises == 0 ? null : view.positionOf(view.lastAggressor!);
+  final (grade0, bestMove, cost) = solved == null
+      ? _byRank(view, action, spot?.chart)
+      : _bySolver(view, action, solved, types);
   var grade = grade0;
 
   final move = switch (bestMove) {
@@ -295,9 +329,9 @@ Decision reviewPreflop(
       Move.call => free ? 'Check' : 'Call ${view.toCall}',
       Move.raise => 'Raise',
     },
-    chart: spot,
     grade: grade,
     reason: reason,
+    cost: cost,
   );
 }
 
@@ -338,10 +372,13 @@ List<PlayerAction> optionsFor(TableView view, PlayerAction action) {
 
 /// Plays every option to the end of the hand [count] times. Opponents hold
 /// cards that fit their actions and play their own style. The player carries
-/// on as [self], for the coach a solid TAG.
+/// on as [self], for the coach a solid TAG, or a regular against regulars.
 Rollouts playOut(TableView view, List<PlayerAction> options,
     List<PlayerType?> types, int seed, int count,
-    {PlayerType self = PlayerType.tag}) {
+    {PlayerType? self}) {
+  self ??= view.opponents.every((s) => types[s] == PlayerType.reg)
+      ? PlayerType.reg
+      : PlayerType.tag;
   final random = Random(seed);
   final known = {...view.hole, ...view.board};
   final reads = {
@@ -384,6 +421,21 @@ double _playOnce(TableView view, PlayerAction first, Map<int, List<int>> holes,
   return (hand.seats[view.seat].stack - view.stack).toDouble();
 }
 
+/// By the share of the pot that [chosen] loses against [best].
+Grade gradeOf(TableView view, List<double> best, List<double> chosen) {
+  // Only count what is unlikely to be luck of the draw.
+  final gaps = [for (var n = 0; n < best.length; n++) best[n] - chosen[n]];
+  final proven = max(0.0, _mean(gaps) - 2 * _standardError(gaps));
+  final share = proven / (view.pot + view.toCall);
+  return share <= .05
+      ? Grade.good
+      : share <= .15
+          ? Grade.close
+          : share <= .40
+              ? Grade.mistake
+              : Grade.blunder;
+}
+
 /// Turns finished [rollouts] of [options] into a graded decision.
 Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     Rollouts rollouts, List<PlayerType?> types, Random random) {
@@ -395,21 +447,7 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     if (values[i] > values[best]) best = i;
   }
   final cost = values[best] - values[chosen];
-
-  // Only count what is unlikely to be luck of the draw.
-  final gaps = [
-    for (var n = 0; n < rollouts[best].length; n++)
-      rollouts[best][n] - rollouts[chosen][n]
-  ];
-  final proven = max(0.0, cost - 2 * _standardError(gaps));
-  final share = proven / (view.pot + view.toCall);
-  final grade = share <= .05
-      ? Grade.good
-      : share <= .15
-          ? Grade.close
-          : share <= .40
-              ? Grade.mistake
-              : Grade.blunder;
+  final grade = gradeOf(view, rollouts[best], rollouts[chosen]);
 
   final contenders = view.street == Street.preflop
       ? view.opponents.where((s) => view.preflop.any((e) =>

@@ -70,8 +70,17 @@ class Game extends ChangeNotifier {
   int tableStack = 0;
   int stakesIndex = 1;
 
-  /// Bot type by seat. The hero's seat is null.
-  List<PlayerType?> types = [null, ...List.filled(5, PlayerType.reg)];
+  /// Bot type by seat. The hero's seat is null. Only used with [useTypes].
+  List<PlayerType?> types = _regulars;
+  static final _regulars = List<PlayerType?>.unmodifiable(
+      [null, for (var i = 1; i < 6; i++) PlayerType.reg]);
+
+  /// Without this everyone is a regular, and types are not shown.
+  bool useTypes = false;
+
+  /// Who is playing this hand, whatever changes in the settings meanwhile.
+  List<PlayerType?> _playing = _regulars;
+  bool _typesKnown = false;
 
   /// What the player calls everyone, by seat.
   List<String> names = playerNames;
@@ -181,6 +190,11 @@ class Game extends ChangeNotifier {
 
   void setAllTypes(PlayerType type) {
     types = [null, for (var i = 1; i < 6; i++) type];
+    _changed();
+  }
+
+  void setUseTypes(bool value) {
+    useTypes = value;
     _changed();
   }
 
@@ -360,6 +374,8 @@ class Game extends ChangeNotifier {
     reading = false;
     queued = null;
     decisions = [];
+    _typesKnown = useTypes;
+    _playing = useTypes ? types : _regulars;
     hand = HoldemHand(
       stacks: [
         tableStack,
@@ -410,7 +426,7 @@ class Game extends ChangeNotifier {
   Future<void> _grade(Future<void> previous, TableView view,
       PlayerAction action, List<Decision> into) async {
     _ungraded++;
-    final result = grader(view, action, types, _random);
+    final result = grader(view, action, _playing, _random);
     await previous;
     into.add(await result);
     _ungraded--;
@@ -478,7 +494,7 @@ class Game extends ChangeNotifier {
         h.advance();
       } else {
         final price = h.currentBet;
-        h.act(decide(TableView.of(h, seat), types[seat]!, _random));
+        h.act(decide(TableView.of(h, seat), _playing[seat]!, _random));
         if (h.currentBet != price && queued?.move != Move.fold) queued = null;
         _announce();
       }
@@ -549,7 +565,7 @@ class Game extends ChangeNotifier {
           net: net,
           log: _log(h),
           decisions: decisions,
-          types: types,
+          types: _typesKnown ? _playing : const [],
         ));
     if (history.length > _historyLimit) history.removeLast();
   }
@@ -612,6 +628,7 @@ class Game extends ChangeNotifier {
         'stack': stack,
         'stakes': stakesIndex,
         'levels': [for (final l in types.skip(1)) l!.name],
+        'useTypes': useTypes,
         'names': names,
         'gradeLive': gradeLive,
         'autoDeal': autoDeal,
@@ -642,6 +659,8 @@ class Game extends ChangeNotifier {
       null,
       for (final l in j['levels'] as List) PlayerType.values.byName(_oldNames[l] ?? l as String)
     ];
+    useTypes = j['useTypes'] as bool? ??
+        types.skip(1).any((type) => type != PlayerType.reg);
     names = (j['names'] as List?)?.cast<String>() ?? playerNames;
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;

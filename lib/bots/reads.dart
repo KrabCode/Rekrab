@@ -12,11 +12,15 @@ enum PlayerType { station, nit, tag, lag, reg }
 
 /// An estimate of what an opponent holds, from their actions alone.
 class Read {
-  const Read(this.from, this.to, this.strength);
+  const Read(this.from, this.to, this.strength, [this.weights]);
 
   /// Preflop percentile band.
   final double from;
   final double to;
+
+  /// How likely each kind of starting hand is, when that is known better than
+  /// a band.
+  final List<double>? weights;
 
   /// How much postflop action points at a made hand. 0 is no information.
   final int strength;
@@ -45,6 +49,10 @@ class Read {
       final a = random.nextInt(52), b = random.nextInt(52);
       if (a == b || used.contains(a) || used.contains(b)) continue;
       hole = [a, b];
+      if (weights case final weights?) {
+        if (random.nextDouble() < weights[classOf(hole)]) return hole;
+        continue;
+      }
       final p = percentileOf(hole);
       if (p >= from && p <= to) return hole;
     }
@@ -135,43 +143,104 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
       if (e.isAggressive && e.added > e.potBefore) strength += 1;
     }
   }
-  return Read(from, to, min(strength.floor(), 5));
+  return Read(from, to, min(strength.floor(), 5),
+      type == PlayerType.reg ? _regWeights(view, seat) : null);
 }
 
-/// Which chart covers this pot, if any. Charts assume a solid raiser, so a
-/// tighter or looser one is looked up as the position that opens as much.
-ChartSpot? chartSpot(TableView view, List<PlayerType?> types) {
-  final position = view.position;
-  if (view.preflopRaises == 0) {
-    return ChartSpot(
-        view.limpers > 0 ? ChartKind.limped : ChartKind.open, position);
+/// The spot [view] is in, if it was solved or has a chart. The solver knows
+/// balanced raisers, so a tighter or looser one is looked up as the position
+/// that opens as much.
+ChartSpot? chartSpot(TableView view, List<PlayerType?> types) =>
+    _spotAt(view, view.seat, view.preflop.toList(), types);
+
+/// Where [seat] was after [events].
+ChartSpot? _spotAt(TableView view, int seat, List<HandEvent> events,
+    List<PlayerType?> types) {
+  final position = view.positionOf(seat);
+  final raises = events.where((e) => e.isAggressive).toList();
+  if (raises.isEmpty) {
+    final limped = events.any((e) => e.kind == EventKind.call);
+    return ChartSpot(limped ? ChartKind.limped : ChartKind.open, position);
   }
-  final raiser = view.positionOf(view.lastAggressor!);
-  if (view.preflopRaises == 2) {
-    if (view.hasRaised) {
-      if (!reraisersAfter(position).contains(raiser)) return null;
-      final tight =
-          readOpponent(view, view.lastAggressor!, types: types).to <= .05;
-      return ChartSpot.vsReraise(position, tight ? tightRaiser : raiser);
+  final big = raises.first.to >= view.bigBlind * 2.75;
+  final opener = view.positionOf(raises.first.seat);
+  final last = raises.last.seat;
+  final raiser = view.positionOf(last);
+  ChartSpot? known(ChartSpot spot) => spot.exists ? spot : null;
+
+  switch (raises.length) {
+    case 1:
+      final before = raisersBefore(position);
+      // Limping and then facing a raise was not solved.
+      if (!before.contains(raiser)) return null;
+      var closest = raiser;
+      if (!_isBalanced(types[last])) {
+        final share = readOpponent(view, last, types: types).to;
+        double gap(int p) => (solidRanges.open[p] - share).abs();
+        for (final p in before) {
+          // Only the SB plays out of position against the BB.
+          if (p != 1 && gap(p) < gap(closest) - .02) closest = p;
+        }
+      }
+      return ChartSpot.vsRaise(position, closest, big: big);
+    case 2 when raises.first.seat == seat:
+      final tight = types[last] == PlayerType.nit;
+      return known(ChartSpot.vsReraise(position, tight ? tightRaiser : raiser,
+          big: big));
+    case 2:
+      final acted =
+          events.any((e) => e.seat == seat && e.kind != EventKind.blind);
+      return acted
+          ? null
+          : known(ChartSpot(ChartKind.cold, position,
+              raiser: raiser, opener: opener, big: big));
+    case 3 when raises[1].seat == seat && raiser == opener:
+      return types[last] == PlayerType.nit
+          ? null
+          : known(ChartSpot(ChartKind.vsFourBet, position,
+              raiser: raiser, big: big));
+  }
+  return null;
+}
+
+/// Raises about as often as the solver.
+bool _isBalanced(PlayerType? type) =>
+    type == null || type == PlayerType.tag || type == PlayerType.reg;
+
+final _balanced = List<PlayerType?>.filled(6, PlayerType.reg);
+
+/// How likely the regular is to have played each kind of hand this way before
+/// the flop. The most likely one counts as 1.
+List<double> _regWeights(TableView view, int seat) {
+  final weights = List.filled(169, 1.0);
+  final before = <HandEvent>[];
+  for (final e in view.preflop) {
+    if (e.seat == seat && e.kind != EventKind.blind) {
+      final spot = _spotAt(view, seat, before, _balanced);
+      final solved = spot?.solved;
+      final chart = spot?.chart;
+      for (var i = 0; i < 169; i++) {
+        final double share;
+        if (solved != null) {
+          share = e.isAggressive ? solved.raiseShare[i] : solved.callShare[i];
+        } else if (chart != null) {
+          final raises = chart.raise.contains(nameOfClass(i));
+          share = e.isAggressive == raises &&
+                  (e.kind != EventKind.call ||
+                      chart.call.contains(nameOfClass(i)))
+              ? 1
+              : 0;
+        } else {
+          share = percentileOfClass(i) <= (e.isAggressive ? .03 : .08) ? 1 : 0;
+        }
+        // Nothing is ever ruled out completely.
+        weights[i] *= max(share, .002);
+      }
     }
-    final acted = view.preflop
-        .any((e) => e.seat == view.seat && e.kind != EventKind.blind);
-    return acted || position == 3 || position == 4
-        ? null
-        : ChartSpot(ChartKind.cold, position);
+    before.add(e);
   }
-  if (view.preflopRaises > 2) return null;
-  final charted = raisersBefore(position);
-  // Limping and then facing a raise has no chart.
-  if (!charted.contains(raiser)) return null;
-  final share = readOpponent(view, view.lastAggressor!, types: types).to;
-  double gap(int p) => (solidRanges.open[p] - share).abs();
-  var closest = raiser;
-  for (final p in charted) {
-    // Only the SB plays out of position against the BB.
-    if (p != 1 && gap(p) < gap(closest) - .02) closest = p;
-  }
-  return ChartSpot.vsRaise(position, closest);
+  final most = weights.reduce(max);
+  return [for (final w in weights) w / most];
 }
 
 /// Share of the pot won on average at showdown against [reads].

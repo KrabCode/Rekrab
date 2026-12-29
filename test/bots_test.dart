@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/bots/bot.dart';
 import 'package:rekrab/bots/ranges.dart';
 import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/reg_solved.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/cards.dart';
 import 'package:rekrab/engine/holdem.dart';
@@ -94,5 +95,52 @@ void main() {
     expect(stationCalls('Kd 8s', 200), lessThan(20));
     expect(stationCalls('7d 5s', 200), greaterThan(80));
     expect(stationCalls('6d 5s', 120), greaterThan(80));
+  });
+
+  test('the trees of the regular are sound', () {
+    expect(regSolved.length, 9);
+    regSolved.forEach((name, tree) {
+      for (var i = 0; i < tree.length; i++) {
+        if (tree[i][0] < 0) {
+          expect(tree[i].skip(1).reduce((a, b) => a + b), closeTo(1, .01));
+        } else {
+          expect(tree[i][2], inExclusiveRange(i + 1, tree.length));
+        }
+      }
+    });
+  });
+
+  test('the regular folds more to bigger bets', () {
+    final random = Random(4);
+    double folds(double pots) {
+      var folded = 0, hands = 0;
+      while (hands < 400) {
+        final h = HoldemHand(
+            stacks: List.filled(6, 1000),
+            button: 0,
+            smallBlind: 5,
+            bigBlind: 10,
+            random: random);
+        while (h.street == Street.preflop && h.toAct != null) {
+          h.act(decide(TableView.of(h, h.toAct!), PlayerType.reg, random));
+        }
+        if (h.finished || h.liveSeats.length != 2) continue;
+        h.advance();
+        while (!h.finished && h.street != Street.river) {
+          h.toAct == null ? h.advance() : h.act(const PlayerAction.call());
+        }
+        if (h.toAct == null) continue;
+        h.act(PlayerAction.raise(TableView.of(h, h.toAct!).potRaiseTo(pots)));
+        hands++;
+        final reply =
+            decide(TableView.of(h, h.toAct!), PlayerType.reg, random);
+        if (reply.move == Move.fold) folded++;
+      }
+      return folded / hands;
+    }
+
+    final small = folds(.33), big = folds(1.2), huge = folds(8);
+    expect(small, lessThan(big));
+    expect(huge, greaterThan(.6));
   });
 }

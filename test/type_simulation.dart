@@ -9,7 +9,7 @@ import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/holdem.dart';
 
 const _workers = 6;
-const _handsPerWorker = 1000;
+const _handsPerWorker = 3000;
 const _gradedPerWorker = 27;
 
 typedef _Totals = ({Map<PlayerType, int> net, Map<PlayerType, List<int>> grades});

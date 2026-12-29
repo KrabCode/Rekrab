@@ -21,6 +21,7 @@ void main() {
     var found = false;
     for (var seed = 0; seed < 40 && !found; seed++) {
       final game = Game(random: Random(seed))
+        ..setUseTypes(true)
         ..setAllTypes(PlayerType.nit)
         ..setGradeLive(false);
       await tester.pumpWidget(MaterialApp(

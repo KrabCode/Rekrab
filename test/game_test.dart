@@ -190,6 +190,7 @@ void main() {
     Game(save: SaveFile(path)).setStakes(2);
     final json = SaveFile(path).read()!
       ..remove('volume')
+      ..remove('useTypes')
       ..['sound'] = false
       ..['levels'] = ['shrimp', 'lobster', 'shark', 'lobster', 'shark'];
     SaveFile(path).write(json);
@@ -201,6 +202,51 @@ void main() {
     expect(Game(save: SaveFile(path)).volume, .8);
     expect(game.types[1], PlayerType.station);
     expect(game.types[3], PlayerType.tag);
+    expect(game.useTypes, isTrue);
+  });
+
+  test('everyone is a regular until types are turned on', () async {
+    final path = '${dir.path}/save.json';
+    final seen = <List<PlayerType?>>[];
+    final game = Game(
+        save: SaveFile(path),
+        random: Random(3),
+        pace: 0,
+        grader: (view, action, types, random) {
+          seen.add(types);
+          return quickGrader(view, action, types, random);
+        })
+      ..setAllTypes(PlayerType.station);
+    expect(game.useTypes, isFalse);
+    Future<void> play() async {
+      while (game.handRunning) {
+        await until(() => game.heroToAct || !game.handRunning);
+        if (game.heroToAct) {
+          game.act(game.hand!.toCall(hero) > 50
+              ? const PlayerAction.fold()
+              : const PlayerAction.call());
+        }
+      }
+    }
+
+    game.sitDown();
+    // Turning them on in the middle of a hand waits for the next one.
+    game.setUseTypes(true);
+    await play();
+    await game.graded;
+    expect(seen.expand((t) => t.skip(1)), everyElement(PlayerType.reg));
+    expect(seen, isNotEmpty);
+    expect(game.history.first.types, isEmpty);
+
+    seen.clear();
+    for (var n = 0; n < 20 && seen.isEmpty; n++) {
+      game.deal();
+      await play();
+      await game.graded;
+    }
+    expect(seen.expand((t) => t.skip(1)), everyElement(PlayerType.station));
+    expect(game.history.first.types[1], PlayerType.station);
+    expect(Game(save: SaveFile(path)).useTypes, isTrue);
   });
 
   test('rekrab only tops up, and never takes chips away', () {

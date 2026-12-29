@@ -248,11 +248,6 @@ void main() {
     expect(find.byType(MiniTable),
         findsNWidgets(game.history.first.decisions.length));
     await _shot(tester, '6_review');
-    await tester.tap(find.text('Chart').first);
-    await tester.pumpAndSettle();
-    await _shot(tester, '16_review_chart');
-    await tester.tap(find.text('Back'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     await _shot(tester, '7_mistakes');
@@ -307,37 +302,6 @@ void main() {
     expect(find.byType(CrabButton), findsNothing);
     expect(find.byType(WinningsChart), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
-
-    await tester.tap(find.text('Charts'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Facing a raise'));
-    await tester.pump();
-    await tester.tap(find.text('BB'));
-    await tester.pump();
-    await tester.tap(find.text('BTN').last);
-    await tester.pump();
-    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await pointer.addPointer(location: tester.getCenter(find.text('KTs')));
-    await tester.pump();
-    await pointer.moveTo(tester.getCenter(find.text('A9s')));
-    await tester.pump();
-    expect(find.text('A9s'), findsNWidgets(2));
-    expect(find.textContaining('Top '), findsOneWidget);
-    await _shot(tester, '14_chart');
-    await pointer.removePointer();
-    await tester.tap(find.text('Facing a re-raise'));
-    await tester.pump();
-    await tester.tap(find.text('CO').first);
-    await tester.pump();
-    await _shot(tester, '20_chart_reraise');
-    await tester.tap(find.text('Tight'));
-    await tester.pump();
-    await tester.tap(find.text('Facing two raises'));
-    await tester.pump();
-    expect(find.text('Tight'), findsNothing);
-    await _shot(tester, '21_chart_two_raises');
-    await tester.tap(find.text('Back'));
-    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();

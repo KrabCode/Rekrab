@@ -4,6 +4,7 @@ import '../engine/cards.dart';
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
 import 'reads.dart';
+import 'reg_solved.dart';
 import 'table_view.dart';
 
 /// The numbers behind the regular, so tool/exploit.dart can compare them.
@@ -44,24 +45,155 @@ class RegStyle {
 
 RegStyle regStyle = const RegStyle();
 
-/// How the regular plays after the flop: by where its hand stands in its own
-/// range, at the rates that leave a bluff or a bluff catcher breaking even.
-/// It never adjusts to anyone.
+final _regulars = List<PlayerType?>.filled(6, PlayerType.reg);
+
+/// How the regular plays after the flop. Against one opponent it mixes like the
+/// solver does with hands like its own. Against more it goes by where its hand
+/// stands in its own range, at the rates that leave a bluff or a bluff catcher
+/// breaking even. It never adjusts to anyone.
 PlayerAction regPostflop(TableView view, Random random, double effort) {
-  final spot = _Spot(view, random,
+  final spot = RegSpot(view, random,
       hands: max(16, (60 * effort).round()),
       deals: max(16, (60 * effort).round()));
+  if (view.opponents.length == 1) {
+    if (solvedMix(regSolved, view, spot) case final mix?) {
+      return _mixed(view, mix, random);
+    }
+  }
   return view.toCall > 0
       ? _defend(view, spot, random)
       : _bet(view, spot, random);
 }
 
+PlayerAction _mixed(TableView view, List<double> mix, Random random) {
+  var roll = random.nextDouble();
+  if ((roll -= mix[0]) < 0) {
+    return view.toCall > 0
+        ? const PlayerAction.fold()
+        : const PlayerAction.call();
+  }
+  if (view.toCall > 0 && (roll -= mix[1]) < 0 || !view.canRaise) {
+    return const PlayerAction.call();
+  }
+  return _raise(
+      view,
+      view.toCall > 0
+          ? .8
+          : switch (view.street) {
+              Street.flop => roll < mix[1] ? .33 : .67,
+              Street.turn => .67,
+              _ => .75,
+            });
+}
+
+/// The decision tree to use, by street and how often it was bet there.
+String regTree(TableView view) {
+  final raises = view.events
+      .where((e) => e.street == view.street && e.isAggressive)
+      .length;
+  return '${view.street.name} ${min(raises, 2)}';
+}
+
+/// What the trees go by.
+List<double> regFeatures(TableView view, RegSpot spot) {
+  final board = view.board;
+  final suits = List.filled(4, 0);
+  for (final c in board) {
+    suits[suitOf(c)]++;
+  }
+  final most = suits.indexOf(suits.reduce(max));
+  final own = view.hole.where((c) => suitOf(c) == most).length;
+  final ranks = {for (final c in board) rankOf(c)};
+  final all = {...ranks, for (final c in view.hole) rankOf(c)};
+  var straight = 0;
+  for (var low = -1; low < 9; low++) {
+    straight = max(
+        straight,
+        [for (var r = low; r < low + 5; r++) r < 0 ? 12 : r]
+            .where(all.contains)
+            .length);
+  }
+  double flag(bool on) => on ? 1 : 0;
+  return [
+    spot.equity,
+    spot.rank,
+    spot.ahead,
+    flag(view.inPositionTo(view.opponents.first)),
+    flag(view.lastAggressor == view.seat),
+    view.events
+        .where((e) =>
+            e.street.index == view.street.index - 1 && e.isAggressive)
+        .length
+        .toDouble(),
+    min(view.stack, view.stacks[view.opponents.first] + view.toCall) /
+        view.pot,
+    view.toCall / (view.pot - view.toCall),
+    suits[most].toDouble(),
+    own.toDouble(),
+    flag(ranks.length < board.length),
+    ranks.reduce(max).toDouble(),
+    view.hole.map(rankOf).reduce(max).toDouble(),
+    straight.toDouble(),
+  ];
+}
+
+/// Shares of folding, calling and raising, or of checking and the two bets.
+/// A tree is a list of steps: a feature, the most it can be to go on with the
+/// next step, and the step to jump to otherwise. Leaves have a feature of -1
+/// and the shares.
+List<double>? solvedMix(
+    Map<String, List<List<double>>> trees, TableView view, RegSpot spot) {
+  final tree = trees[regTree(view)];
+  if (tree == null) return null;
+  final features = regFeatures(view, spot);
+  if (view.toCall == 0) return _look(tree, features);
+
+  // Bets between two solved sizes count as one or the other, so that no size
+  // gets more folds than it should: https://www.ijcai.org/Proceedings/13/Papers/028.pdf
+  final bet = features[_betFeature];
+  final sizes = regTree(view).endsWith('2')
+      ? const [.8]
+      : switch (view.street) {
+          Street.flop => const [.33, .67, 1.2],
+          Street.turn => const [.33, .67, 1.3],
+          _ => const [.33, .75, 1.5],
+        };
+  if (bet < sizes.first * .75 || bet > sizes.last * 1.15) return null;
+  List<double> at(double size) =>
+      _look(tree, [...features]..[_betFeature] = size);
+  if (bet <= sizes.first) return at(sizes.first);
+  if (bet >= sizes.last) return at(sizes.last);
+  final high = sizes.firstWhere((s) => s >= bet);
+  final low = sizes[sizes.indexOf(high) - 1];
+  final share = (high - bet) * (1 + low) / ((high - low) * (1 + bet));
+  final a = at(low), b = at(high);
+  return [
+    for (var i = 0; i < a.length; i++) a[i] * share + b[i] * (1 - share)
+  ];
+}
+
+const _betFeature = 7;
+
+List<double> _look(List<List<double>> tree, List<double> features) {
+  var at = 0;
+  while (tree[at][0] >= 0) {
+    final [feature, most, other] = tree[at];
+    at = features[feature.toInt()] <= most ? at + 1 : other.toInt();
+  }
+  return tree[at].sublist(1);
+}
+
 /// The own hand and a sample of the own range, against the same deals.
-class _Spot {
-  _Spot(TableView view, Random random, {required int hands, required int deals}) {
+class RegSpot {
+  RegSpot(TableView view, Random random, {required int hands, required int deals}) {
     final board = view.board;
-    final own = readOpponent(view, view.seat);
-    final reads = [for (final s in view.opponents) readOpponent(view, s)];
+    // Everyone is taken for another regular.
+    final own = readOpponent(view, view.seat, types: _regulars);
+    final reads = [
+      for (final s in view.opponents) readOpponent(view, s, types: _regulars)
+    ];
+    final now = evaluate([...view.hole, ...board]);
+    var beaten = 0.0;
     final range = [
       view.hole,
       for (var i = 0; i < hands; i++) own.sample({...board}, board, random),
@@ -76,6 +208,14 @@ class _Spot {
         used.addAll(cards);
         others.add(cards);
       }
+      beaten += [
+        for (final o in others)
+          switch (now.compareTo(evaluate([...o, ...board]))) {
+            > 0 => 1.0,
+            0 => .5,
+            _ => 0.0,
+          }
+      ].reduce(min);
       final full = runOut(board, used, random);
       final taken = {...full, for (final o in others) ...o};
       var best = 0;
@@ -95,12 +235,16 @@ class _Spot {
         seen[i] == 0 ? .5 : won[i] / seen[i]
     ];
     equity = all.first;
+    ahead = beaten / deals;
     this.range = all.sublist(1);
     rank = share((e) => e > equity) + share((e) => e == equity) / 2;
   }
 
   /// Of the own hand, and of the hands it could be.
   late final double equity;
+
+  /// How often the own hand is best before more cards come.
+  late final double ahead;
   late final List<double> range;
 
   /// The share of the own range that is stronger.
@@ -110,7 +254,7 @@ class _Spot {
       range.where(test).length / range.length;
 }
 
-PlayerAction _defend(TableView view, _Spot spot, Random random) {
+PlayerAction _defend(TableView view, RegSpot spot, Random random) {
   final before = view.pot - view.toCall;
   final folds = view.toCall / (before + view.toCall);
   // Everyone facing the bet shares the job of stopping bluffs.
@@ -136,7 +280,7 @@ PlayerAction _defend(TableView view, _Spot spot, Random random) {
       : const PlayerAction.fold();
 }
 
-PlayerAction _bet(TableView view, _Spot spot, Random random) {
+PlayerAction _bet(TableView view, RegSpot spot, Random random) {
   const check = PlayerAction.call();
   if (!view.canRaise) return check;
   final others = view.opponents.length;

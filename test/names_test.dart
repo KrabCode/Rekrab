@@ -59,6 +59,7 @@ void main() {
         random: Random(5),
         grader: (view, action, types, random) async =>
             review(view, action, types, random, rollouts: 5))
+      ..setUseTypes(true)
       ..setAllTypes(PlayerType.station)
       ..setKey(KeyAction.zoomIn,
           const KeyBind(PhysicalKeyboardKey.keyZ, LogicalKeyboardKey.keyZ));

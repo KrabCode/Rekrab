@@ -54,18 +54,36 @@ PlayerAction _stationPreflop(TableView view, Random random) {
   return hand < limit ? const PlayerAction.call() : const PlayerAction.fold();
 }
 
-/// Plays the same charts the coach grades with.
+final _regulars = List<PlayerType?>.filled(6, PlayerType.reg);
+
+/// Plays the solved strategy the coach grades with, at the same frequencies.
 PlayerAction _chartPreflop(TableView view, Random random, double effort) {
   final spot = view.isBigPreflopCall
       ? null
-      : chartSpot(view, List.filled(view.stacks.length, PlayerType.tag));
+      : chartSpot(view, _regulars);
   if (spot == null) {
-    return _preflop(view, solidRanges, random, bluffs: 0, effort: effort);
+    return _preflop(view, solidRanges, random,
+        bluffs: 0, effort: effort, types: _regulars);
+  }
+  if (spot.solved case final solved?) {
+    final hand = classOf(view.hole);
+    final roll = random.nextDouble();
+    if (roll < solved.raiseShare[hand]) {
+      return _raiseTo(
+          view,
+          spot.kind == ChartKind.vsFourBet
+              ? view.maxRaiseTo
+              : _preflopSize(view));
+    }
+    return roll < solved.raiseShare[hand] + solved.callShare[hand]
+        ? const PlayerAction.call()
+        : const PlayerAction.fold();
   }
   final name = handName(view.hole);
-  return spot.chart.raise.contains(name)
+  final chart = spot.chart!;
+  return chart.raise.contains(name)
       ? _raiseTo(view, _preflopSize(view))
-      : spot.chart.call.contains(name)
+      : chart.call.contains(name)
           ? const PlayerAction.call()
           : const PlayerAction.fold();
 }
@@ -78,13 +96,15 @@ num _preflopSize(TableView view) => switch (view.preflopRaises) {
     };
 
 PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
-    {required double bluffs, required double effort}) {
+    {required double bluffs,
+    required double effort,
+    List<PlayerType?>? types}) {
   final hand = percentileOf(view.hole);
   final bb = view.bigBlind;
 
   if (view.isBigPreflopCall) {
     if (hand <= .01) return _raiseTo(view, view.maxRaiseTo);
-    final reads = _preflopReads(view);
+    final reads = _preflopReads(view, types);
     final eq = equity(view.hole, view.board, reads, random, _iterations(300, effort));
     return eq > view.potOdds + .03
         ? const PlayerAction.call()
@@ -128,11 +148,11 @@ PlayerAction _preflop(TableView view, PreflopRanges ranges, Random random,
 }
 
 /// Reads on everyone who has put chips in by choice.
-List<Read> _preflopReads(TableView view) => [
+List<Read> _preflopReads(TableView view, List<PlayerType?>? types) => [
       for (final seat in view.opponents)
         if (view.preflop.any((e) =>
             e.seat == seat && (e.isAggressive || e.kind == EventKind.call)))
-          readOpponent(view, seat)
+          readOpponent(view, seat, types: types)
     ];
 
 class _Style {

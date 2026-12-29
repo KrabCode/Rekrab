@@ -4,7 +4,12 @@ import '../engine/cards.dart';
 
 /// How good a starting hand is, as the share of all hands that beat it:
 /// aces are close to 0 and seven-deuce close to 1.
-double percentileOf(List<int> hole) => _percentiles[_key(hole[0], hole[1])];
+double percentileOf(List<int> hole) => _percentiles[classOf(hole)];
+
+double percentileOfClass(int hand) => _percentiles[hand];
+
+/// One of the 169 kinds of starting hands.
+int classOf(List<int> hole) => _key(hole[0], hole[1]);
 
 final List<double> _percentiles = _buildPercentiles();
 

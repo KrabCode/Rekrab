@@ -22,6 +22,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - Dark, minimal UI. Labels only: no taglines, hints, tooltips or disclaimers.
   When a colour already says it, there are no words for it.
+- Opponent types are a setting, off for new players: everyone is then a Reg and
+  nothing shows types. The coach always grades against who is really playing.
 - Player types use cool colours. Grades use green to red, and crab red is for
   the crab and warnings. Keep the groups apart. The PFR chip is a darker red.
 - Fold, call and raise look the same, so nothing hints at an answer.
@@ -38,41 +40,40 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - It only uses what the player could see, plus the opponents' types. Never
   their cards or the result.
-- Preflop, up to one re-raise: graded against `lib/bots/charts.dart`. Limping or
-  calling and then facing a raise, and pots with three raises, still use the
+- Preflop: graded by the big blinds lost in the solved data, `solved.dart`.
+  Limped pots and a nit who re-raises have charts by hand in `charts.dart`.
+  Limping or calling and then facing a raise, and other unsolved spots, use the
   older hand ranking in `ranges.dart`.
-- A raiser much tighter or looser than a TAG is looked up in the chart of the
-  position that opens about as much, such as UTG for a station on the BTN. A nit
-  who re-raises has a chart of their own, "Tight".
+- A raiser much tighter or looser than a TAG is looked up as the position that
+  opens about as much, such as UTG for a station on the BTN.
+- Calling a raise or a re-raise with a pair is Good unless the raiser is a Reg.
+  The solver mostly folds small pairs, but they earn well against the bots.
 - Postflop: deals opponents hands that fit their actions, plays every option
   to the end many times and grades the chips lost against the best one. A gap
   has to be bigger than chance to count.
 - "Good bluff" needs a Good bet that beats not betting, under 70% of a fair
   share of equity, and enough folds to pay for it without any equity.
-- The charts assume 100 big blinds. A call of 25% of the stack or more is played
+- The solved data assumes 100 big blinds. A call of 25% of the stack or more is played
   out with the real stacks instead. At 40 big blinds small pairs still earn.
-- Assumes the player continues as a TAG and opponents play like the bots. Clear
+- `tool/tune_coach.dart` compares it with the solver. Harsher grading marks down
+  twice as many fine moves. Working out a Reg's hands from its trees was tried
+  and did not help.
+- Assumes the player continues as a TAG, or as a Reg when only Regs are left, and
+  opponents play like the bots. Clear
   mistakes are reliable, close spots are not. It is not a solver.
 
-## Charts
+## Solved preflop
 
-- Started from "The Course" by Ed Miller, then sized to published 100 big blind
-  six-max ranges: [solver opening sizes](https://quintace-external.github.io/articles/ad-hoc/books/book-1/)
-  and [PokerStrategy](https://www.pokerstrategy.com/strategy/bss/no-limit-6-max-preflop-ranges/).
-- First in is the most reliable part, except SB, where sources disagree. The
-  exact hands at the edges are judgment calls.
-- Facing a raise there is a chart per raiser. Sources disagree most on the BB:
-  PokerStrategy defends 8% against UTG and 25% against CO, the solver about 36%
-  and 40 to 52%. The charts sit between, closer to the solver.
-- `tool/hand_values.dart` backs up the calls: they earn chips in every chart.
-  Do not use it for 3-bets, it likes too many of them against the bots. Its
-  4-bets are fair since the bots stopped folding too much to them. Running
-  `again` takes about 5 minutes for one pass.
-- Facing a re-raise starts from PokerStrategy, which lists every pair of
-  positions. KQo and most AJo came out, they lose chips against the bots.
-- The sources are listed in `README.md`, along with how grading works.
-- Small pairs stay in as calls: they earn well against the bots, though
-  published ranges mostly fold them against tight raises.
+- `tool/solve_preflop.dart` makes `lib/bots/solved.dart` with GTOpen (Apache 2.0),
+  which has to be running. Takes about two minutes on the GPU. Never edit the
+  data by hand.
+- Solved with the bots' raise sizes, no rake, opens to 2.5 and 3 big blinds, and
+  no limping. Values of limping from the SB come from a smaller three-player game.
+- GTOpen estimates play after the flop with a neural net, so close hands are not
+  certain. Hands with several good moves are Good either way.
+- The charts have no page in the app.
+- `tool/hand_values.dart` plays hands out against the bots instead. Do not use it
+  for 3-bets, it likes too many of them.
 
 ## Bots
 
@@ -86,15 +87,19 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   the turn and river, or about pot on the flop.
 
 - The Reg (`reg.dart`) is there to teach theory, so it never adjusts to the
-  player. It plays the coach's charts, then value bets, bluffs and defends at
-  balanced rates. New players start against five of them.
+  player. It mixes like the solved data, then follows habits learned from a solver. New players start against five of them.
+- Heads-up after the flop the Reg follows the decision trees in
+  `reg_solved.dart`, made by `tool/solve_postflop.dart` (30 minutes) and
+  `tool/tune_reg.dart score`, then `fit write`. Never edit them by hand. Bets far
+  beyond the solved sizes and multiway pots use the rules in `reg.dart`.
+- Always run `tool/exploit.dart` after changing the trees. The first ones matched
+  the solver and still lost 100 bb/100, because they called all ins they had
+  never seen.
 - `tool/exploit.dart` learns the best answers to a type and scores them on other
-  deals, after the flop only. At effort .3 it wins 14 bb/100 from the Reg, 36
-  from TAG, 58 from LAG, 69 from Nit and 578 from Station. Compare versions with
-  the same seed and seconds, since more hands teach it more.
-- Betting strong hands 65% of the time instead of 85% took the Reg from 21 to 14.
-  Bigger turn and river bets, defending less before the river and bluffing fewer
-  medium hands did not help.
+  deals, after the flop only. At effort .3 it wins 10 bb/100 from the Reg.
+  Compare versions with the same seed and seconds, since more hands teach it more.
+- Value moves with GTOpen's `exploit` call, not `node`. The solver's own values
+  are far too low for moves it never makes.
 - `thinker.dart` plays options out like the coach. It wins by exploiting, not by
   theory, so only `tool/tournament.dart` uses it.
 

@@ -109,7 +109,10 @@ void main(List<String> args) {
     }
     final view = TableView.of(h, spot.position);
     // Skip raisers who are much tighter or looser than the chart assumes.
-    if (chartSpot(view, types)!.raiser == spot.raiser) return (view, types);
+    if (spot.kind == ChartKind.cold ||
+        chartSpot(view, types)!.raiser == spot.raiser) {
+      return (view, types);
+    }
   }
 }
 

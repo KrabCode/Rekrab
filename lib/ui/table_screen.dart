@@ -612,7 +612,7 @@ class _Pod extends StatelessWidget {
     final s = hand.seats[seat];
     final acting = hand.toAct == seat;
     final won = hand.finished && s.won > 0;
-    final type = game.types[seat];
+    final type = game.useTypes ? game.types[seat] : null;
     final stack = seat == hero ? game.heroStack : s.stack;
     return Container(
       width: 172,

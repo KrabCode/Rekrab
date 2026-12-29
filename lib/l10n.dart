@@ -95,9 +95,10 @@ const words = <String, (String, String)>{
   'Play': ('Hra', 'Гра'),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
   'Result pause': ('Pauza na výsledek', 'Пауза на результат'),
+  'Opponent types': ('Typy soupeřů', 'Типи суперників'),
   'Grade as I play': ('Hodnotit během hry', 'Оцінювати по ходу гри'),
   'Deal next hand automatically': (
-    'Další handu rozdat samo',
+    'Rozdat další ruku automaticky',
     'Роздавати далі автоматично'
   ),
   'Skip hands folded preflop': (
@@ -108,7 +109,7 @@ const words = <String, (String, String)>{
   'Always on top': ('Vždycky navrchu', 'Завжди зверху'),
   'Opacity': ('Krytí', 'Непрозорість'),
   'Updates': ('Aktualizace', 'Оновлення'),
-  'Update automatically': ('Aktualizovat samo', 'Оновлювати автоматично'),
+  'Update automatically': ('Aktualizovat automaticky', 'Оновлювати автоматично'),
   'Version {}': ('Verze {}', 'Версія {}'),
   'Clear data': ('Smazat data', 'Стерти дані'),
   'Clear data?': ('Smazat data?', 'Стерти дані?'),
@@ -184,14 +185,6 @@ const words = <String, (String, String)>{
   ),
   '{} to call': ('Call za {}', 'Call за {}'),
   'EV in chips': ('EV v žetonech', 'EV у фішках'),
-
-  // Charts
-  'First in': ('První do potu', 'Перший у pot'),
-  'Over limpers': ('Po limpu', 'Після limp'),
-  'Facing a raise': ('Proti raise', 'Проти raise'),
-  'Facing a re-raise': ('Proti re-raise', 'Проти re-raise'),
-  'Facing two raises': ('Proti dvěma raise', 'Проти двох raise'),
-  'Bottom {}%': ('Spodních {}%', 'Нижні {}%'),
 };
 
 /// One, a few (2 to 4) or many, the way Czech and Ukrainian count.

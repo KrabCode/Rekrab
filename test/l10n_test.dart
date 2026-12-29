@@ -70,6 +70,7 @@ void main() {
           pace: 0,
           grader: (view, action, types, random) async =>
               review(view, action, types, random, rollouts: 20))
+        ..setUseTypes(true)
         ..setAllTypes(PlayerType.values[seed])
         ..sitDown();
       for (var n = 0; n < 60; n++) {
@@ -189,7 +190,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(t('Back')));
       await tester.pumpAndSettle();
+      await shot('lobby_plain');
       game
+        ..setUseTypes(true)
         ..stack = 640
         ..setVolume(0);
       await shot('lobby');
@@ -215,6 +218,17 @@ void main() {
       }
       await shot('over');
       await tester.pump(const Duration(seconds: 2));
+      // Calling everything soon makes a mistake for the stats.
+      bool clean() =>
+          PlayerStats(game.history).leaks.values.every((l) => l.isEmpty);
+      for (var n = 0; n < 20 && clean(); n++) {
+        game.deal();
+        while (game.handRunning) {
+          if (game.heroToAct) game.act(const PlayerAction.call());
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        await tester.pump(const Duration(seconds: 2));
+      }
       for (var n = 0; n < 10 && !folded; n++) {
         game.deal();
         while (game.handRunning && !folded) {
@@ -245,10 +259,6 @@ void main() {
       await tester.tap(find.text(t(leak.label)));
       await tester.pumpAndSettle(const Duration(milliseconds: 20));
       expect(find.byType(ReviewScreen), findsOneWidget);
-      await tester.tap(find.text('Chart').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(t('Facing a re-raise')));
-      await shot('chart');
       game.leave();
       await tester.pump(const Duration(seconds: 6));
     });

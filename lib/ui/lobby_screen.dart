@@ -6,7 +6,6 @@ import '../game/updater.dart';
 import '../game/window.dart';
 import '../l10n.dart';
 import 'canvas.dart';
-import 'chart_screen.dart';
 import 'crab_button.dart';
 import 'name_field.dart';
 import 'review_screen.dart';
@@ -106,16 +105,10 @@ class LobbyScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _button('Charts', () => openChart(context)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _button(t('Settings'), () => openSettings(context, game, updater)),
-            ),
-          ],
+        SizedBox(
+          width: double.infinity,
+          child: _button(
+              t('Settings'), () => openSettings(context, game, updater)),
         ),
       ],
     );
@@ -170,22 +163,25 @@ class LobbyScreen extends StatelessWidget {
                     child: Text(t('Opponents'),
                         maxLines: 1, style: text.headlineSmall),
                   ),
-                  IconButton(
-                    color: mist,
-                    onPressed: () => openTypes(context),
-                    icon: Icon(Icons.help_outline,
-                        semanticLabel: t('Player types')),
-                  ),
+                  if (game.useTypes)
+                    IconButton(
+                      color: mist,
+                      onPressed: () => openTypes(context),
+                      icon: Icon(Icons.help_outline,
+                          semanticLabel: t('Player types')),
+                    ),
                 ],
               ),
             ),
-            Text(t('Set all to')),
-            for (final type in PlayerType.values)
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: typeColor(type)),
-                onPressed: () => game.setAllTypes(type),
-                child: Text(typeName(type)),
-              ),
+            if (game.useTypes) ...[
+              Text(t('Set all to')),
+              for (final type in PlayerType.values)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: typeColor(type)),
+                  onPressed: () => game.setAllTypes(type),
+                  child: Text(typeName(type)),
+                ),
+            ],
           ],
         ),
         const SizedBox(height: 8),
@@ -264,28 +260,30 @@ class LobbyScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           children: [
+            const SizedBox(height: 48),
             Expanded(child: NameField(game, seat)),
-            SegmentedButton<PlayerType>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                foregroundColor: foam,
-                selectedForegroundColor: ink,
-                selectedBackgroundColor: typeColor(game.types[seat]!),
-                side: const BorderSide(color: line),
+            if (game.useTypes)
+              SegmentedButton<PlayerType>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  foregroundColor: foam,
+                  selectedForegroundColor: ink,
+                  selectedBackgroundColor: typeColor(game.types[seat]!),
+                  side: const BorderSide(color: line),
+                ),
+                segments: [
+                  for (final type in PlayerType.values)
+                    ButtonSegment(
+                      value: type,
+                      label: SizedBox(
+                          width: 76,
+                          child: Text(typeName(type),
+                              textAlign: TextAlign.center)),
+                    ),
+                ],
+                selected: {game.types[seat]!},
+                onSelectionChanged: (s) => game.setType(seat, s.first),
               ),
-              segments: [
-                for (final type in PlayerType.values)
-                  ButtonSegment(
-                    value: type,
-                    label: SizedBox(
-                        width: 76,
-                        child: Text(typeName(type),
-                            textAlign: TextAlign.center)),
-                  ),
-              ],
-              selected: {game.types[seat]!},
-              onSelectionChanged: (s) => game.setType(seat, s.first),
-            ),
           ],
         ),
       );

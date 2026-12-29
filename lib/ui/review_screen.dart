@@ -9,7 +9,6 @@ import '../game/hand_record.dart';
 import '../l10n.dart';
 import 'back_link.dart';
 import 'canvas.dart';
-import 'chart_screen.dart';
 import 'hand_log.dart';
 import 'mini_table.dart';
 import 'playing_card.dart';
@@ -352,14 +351,6 @@ class _DecisionView extends StatelessWidget {
                 fontSize: 17, fontWeight: FontWeight.w700, color: color),
           ),
           Text(reasonText(d.reason)),
-          if (d.chart case final spot?) ...[
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: () =>
-                  openChart(context, spot: spot, hole: hand.hole),
-              child: const Text('Chart'),
-            ),
-          ],
           if (d.options.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(t('EV in chips'),

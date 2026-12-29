@@ -22,8 +22,11 @@ Your bankroll and history are kept in `%APPDATA%\Rekrab`, so updating or moving 
 
 ## Player types
 
+Everyone at the table is a Reg until you turn on **Settings > Opponent types**. Then you can pick a type for each
+opponent, and the coach grades you against the types you are playing.
+
 - **Station** calls far too much, **Nit** plays few hands, **TAG** is tight and aggressive, **LAG** is loose and aggressive.
-- **Reg** plays close to theory: the preflop charts, then betting, bluffing and defending at balanced rates. It never
+- **Reg** plays close to theory: solved ranges before the flop, and habits learned from a solver after it. It never
   adjusts to you, and it is the hardest type to exploit.
 
 ## Stats
@@ -36,10 +39,11 @@ what your mistakes have in common. Click a kind of mistake to review those hands
 Every decision is Good, Close, a Mistake or a Blunder. The coach only uses what you could see at the time, plus the
 opponents' types. It never looks at their cards or at how the hand ended.
 
-**Before the flop** your play is compared to a chart for your position and what happened before you: first in, over
-limpers, facing a raise, facing a re-raise, or facing both. Against a raiser who plays much tighter or looser than usual,
-a chart that fits their range is used instead. The further a hand is from the chart, the worse the grade. Spots without
-a chart, such as limping and then facing a raise, use a ranking of all starting hands.
+**Before the flop** your play is compared to a solved game with stacks of 100 big blinds: opening, facing a raise, a
+re-raise or both, and facing a 4-bet. The grade is how many big blinds your choice loses against the best one. Hands with
+more than one good move are Good either way. Against a raiser who plays much tighter or looser than usual, a position with
+a range like theirs is used instead, and calling with a pair is always fine unless the raiser is a Reg. Limped pots, and
+raises from a Nit who re-raises, use simple charts or a ranking of all starting hands.
 
 **After the flop**, and before it when a call costs a large part of your stack, every option is played out:
 
@@ -47,7 +51,7 @@ a chart, such as limping and then facing a raise, use a ranking of all starting 
    the pot, and the size you chose.
 2. Opponents are dealt hands that fit their type and what they have done so far.
 3. The rest of the hand is played 2400 times for each option, with the same cards for every option. Opponents play like
-   the bots, and you carry on as a solid tight-aggressive player.
+   the bots, and you carry on as a solid tight-aggressive player, or as a Reg when only Regs are left.
 4. The grade is how many chips your choice loses on average against the best option, as a share of the pot: up to 5% is
    Good, up to 15% Close, up to 40% a Mistake, and more is a Blunder. A gap that could be chance does not count.
 
@@ -57,14 +61,44 @@ often enough to pay for it.
 Clear mistakes are reliable, close spots are not. This is not a solver: it finds what works against these opponents,
 not balanced play that nobody could exploit.
 
-## Preflop chart sources
+## Preflop solutions
 
-- *The Course* by Ed Miller: the starting point for opening and facing a raise
-- [Quintace solver articles](https://quintace-external.github.io/articles/ad-hoc/books/book-1/): opening sizes and defending the big blind
-- [PokerStrategy 6-max ranges](https://www.pokerstrategy.com/strategy/bss/no-limit-6-max-preflop-ranges/): opening, facing a raise and facing a re-raise
-- [BetterPoker on cold 4-bets](https://betterpoker.vercel.app/learn/preflop-mastery/facing-3bets-and-4-betting/cold-4bets-and-cold-calls): facing a raise and a re-raise
+Solved with [GTOpen](https://github.com/MatthewPDingle/GTOpen) by `tool/solve_preflop.dart`, without rake, for opens to
+2.5 and 3 big blinds. GTOpen estimates how hands play after the flop, so very close choices are not certain.
 
-The charts are for stacks of 100 big blinds, blended from these and tested against the bots. They are not copied from a solver.
+## How the Reg and the coach were trained
+
+[GTOpen](https://github.com/MatthewPDingle/GTOpen) finds balanced play, but it needs a graphics card and several seconds
+per flop. Rekrab has to be instant and offline. So the solver does the slow work once, during development, and the app
+only ships what was learned from it.
+
+**Before the flop** there are few enough spots to store the answers. `tool/solve_preflop.dart` solves the game twice, and
+saves how often each of the 169 kinds of hands calls and raises in 140 spots, and what that is worth.
+
+**After the flop** there are far too many boards for that, so the Reg learns habits instead:
+
+1. `tool/solve_postflop.dart` solves flops in common heads-up pots, with the hands a Reg would really have there. It
+   follows lines through each one and saves what the solver does with thousands of hands: 89 flops so far.
+2. `tool/tune_reg.dart` looks at every saved hand the way the Reg sees it: how strong it is within its own range,
+   position, draws on the board, the size of the bet, and so on.
+3. It grows a small decision tree for each kind of spot, such as facing a bet on the turn. Each leaf holds how often to
+   fold, call or raise with hands like that.
+4. A quarter of the flops are kept out of the training and used as an exam, so the trees cannot just remember boards.
+
+Bets between two solved sizes are treated as a mix of both. Much bigger bets, and pots with more players, were not solved
+and still use rules written by hand.
+
+**Checks that did not take part in the training:**
+
+- `tool/pokerbench.dart` compares the Reg with solver answers from
+  [PokerBench](https://huggingface.co/datasets/RZ412/PokerBench).
+- `tool/exploit.dart` looks for ways to beat the Reg. A first version copied the solver well but called every all in, and
+  only this check noticed.
+- `tool/duel.dart` plays the types against each other.
+
+**The coach** is not trained. `tool/tune_coach.dart` measures it: the solver knows what every option is worth, so it counts
+how often the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. On 89 flops it
+let through about 1 in 10 clearly bad moves and marked down about 1 in 20 fine ones, most often on the river.
 
 ## Development
 
