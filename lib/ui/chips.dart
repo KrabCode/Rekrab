@@ -34,10 +34,13 @@ class PokerChip extends StatelessWidget {
 
 /// One pile per chip colour, with the amount next to them.
 class ChipPiles extends StatelessWidget {
-  const ChipPiles(this.amount, {super.key, this.label});
+  const ChipPiles(this.amount, {super.key, this.label, this.single = false});
 
   final int amount;
   final String? label;
+
+  /// Only the biggest chip, where there is no room for piles.
+  final bool single;
 
   static const _size = 20.0;
   static const _rise = 4.0;
@@ -45,7 +48,7 @@ class ChipPiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chips = chipsFor(amount);
+    final chips = chipsFor(amount).take(single ? 1 : amount).toList();
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,

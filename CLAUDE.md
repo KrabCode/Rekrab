@@ -9,7 +9,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Check: `flutter analyze` and `flutter test`. Set `REKRAB_SHOTS` to a folder
   to save a picture of every screen, and look at the ones you changed.
 - Screenshots: `flutter test tool/screenshots_test.dart` takes the ones in the
-  README, with made-up hands. Run it when a main screen changes, and look at them.
+  README, with made-up hands. Run it only for a release, and look at them.
 - Build: `flutter build windows --release`. Close the running app first, since
   it locks the exe. The bankroll and history are saved after every hand.
 - Browser version: `pwsh tool/web.ps1` builds it into `docs/`, next to the
@@ -18,7 +18,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   `web/sw.js` makes it installable and saves what it loaded, to start offline. Online
   it always asks for the newest files. The menu has an Install button while the
   browser offers it (`beforeinstallprompt`), which Firefox and iPhones never do. `browser.dart` has its full screen button, which iPhones do not allow.
-- Release: bump `version` in `pubspec.yaml` (both parts), check, build, run
+- Release: bump `version` in `pubspec.yaml` (both parts), check, screenshots, build, run
   `pwsh tool/package.ps1`, push, then `gh release create vX.Y.Z` with the zip.
 - Pushing and releasing need the owner's go-ahead.
 - The app updates itself from the latest GitHub release (`lib/game/updater.dart`).
@@ -36,6 +36,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   coach always grades against who is really playing.
 - With types on, every stake has its own line-up, and higher stakes are harder.
   Names belong to the seats and never change with it.
+- Types are always spelled out, as a chip where the name has no room for it.
 - Player types use cool colours. Grades use green to red, and crab red is for
   the crab and warnings. Keep the groups apart. The PFR chip is a darker red.
 - Screens are laid out at 1280x720 and scaled (`canvas.dart`). Portrait windows get
@@ -46,7 +47,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Folded cards are never shown. Pocket cards go high to low.
 - Buy-in is 100 big blinds, or the whole bankroll if that is less. The crab
   refills the bankroll to 1000 and only shows below 1000. Re-buy tops up the
-  table stack and shows when the bankroll is 1000 or more.
+  table stack and shows when the bankroll is 1000 or more. Both are small icons next
+  to the chip count, 🦀 and +, with a ring while they wait for the hand to end.
+- Bets slide from the player to their spot in front of the pot.
 - The winnings graph restarts at 0 on each Rekrab but stays visible. It is only
   hidden when there is no hand history.
 - `lib/engine` and `lib/bots` stay pure Dart, so `tool/` can compile them.

@@ -16,18 +16,21 @@ void main() {
     final game = Game();
     await tester.pumpWidget(MaterialApp(home: TableScreen(game: game)));
     double opacity() => tester
-        .widget<Opacity>(find.ancestor(
-            of: find.byType(CrabButton), matching: find.byType(Opacity)))
-        .opacity;
+        .widget<FadeTransition>(find
+            .ancestor(
+                of: find.byType(CrabButton),
+                matching: find.byType(FadeTransition))
+            .first)
+        .opacity
+        .value;
     expect(find.byType(CrabButton), findsNothing);
 
     game
       ..stack = 640
       ..setVolume(0);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
     expect(opacity(), 0);
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(opacity(), inExclusiveRange(0, 1));
     await tester.pumpAndSettle();
     expect(opacity(), 1);
@@ -44,6 +47,9 @@ void main() {
     await tester.runAsync(() => (FontLoader('Bahnschrift')
           ..addFont(Future.value(ByteData.sublistView(font))))
         .load());
+    final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
+    await tester.runAsync(
+        () => (FontLoader('MaterialIcons')..addFont(Future.value(icons))).load());
     final game = Game(random: Random(1))
       ..stack = 1400
       ..sitDown()
@@ -52,11 +58,12 @@ void main() {
         MaterialApp(theme: buildTheme(), home: TableScreen(game: game)));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(CrabButton), findsNothing);
-    expect(find.text('Up to 500 after this hand'), findsOneWidget);
-    await tester.tap(find.text('Re-buy'));
+    expect(find.bySemanticsLabel('Re-buy, Up to 500 after this hand'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.add).last);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(game.rebuyQueued, isTrue);
-    expect(find.text('After this hand (undo)'), findsOneWidget);
+    expect(find.bySemanticsLabel('Re-buy, After this hand (undo)'), findsOneWidget);
     if (Platform.environment['REKRAB_SHOTS'] case final shots?) {
       await tester.runAsync(() async {
         final view = tester.renderObject<RenderRepaintBoundary>(

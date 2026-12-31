@@ -75,25 +75,9 @@ class LobbyScreen extends StatelessWidget {
                       padding: EdgeInsets.only(right: SettingsButton.width),
                       child: _title(text),
                     ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Bankroll'),
-                              Text('${game.stack}',
-                                  style: text.displayLarge!.copyWith(
-                                      fontSize: 48,
-                                      fontWeight: FontWeight.w300)),
-                            ],
-                          ),
-                        ),
-                        if (game.canRekrab)
-                          SizedBox(
-                              width: 160, child: FittedBox(child: _crab())),
-                      ],
-                    ),
+                    const Text('Bankroll'),
+                    _bankroll(text.displayLarge!.copyWith(
+                        fontSize: 48, fontWeight: FontWeight.w300)),
                     if (game.nets.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       WinningsChart(game.nets, rekrabs: game.rekrabs),
@@ -173,10 +157,15 @@ class LobbyScreen extends StatelessWidget {
             maxLines: 1, style: text.displayLarge),
       );
 
-  Widget _crab() => CrabButton(
-        caption: t('Back to {}', [bankroll]),
-        urgent: game.stack == 0,
-        onPressed: game.rekrab,
+  Widget _bankroll(TextStyle style) => Row(
+        children: [
+          Text('${game.stack}', style: style),
+          if (game.canRekrab) ...[
+            const SizedBox(width: 12),
+            CrabButton(
+                caption: t('Back to {}', [bankroll]), onPressed: game.rekrab),
+          ],
+        ],
       );
 
   List<Widget> _typesHelp(BuildContext context) => [
@@ -205,12 +194,7 @@ class LobbyScreen extends StatelessWidget {
         ],
         const Spacer(),
         const Text('Bankroll'),
-        Text('${game.stack}',
-            style: text.displayLarge!.copyWith(fontWeight: FontWeight.w300)),
-        if (game.canRekrab) ...[
-          const SizedBox(height: 6),
-          _crab(),
-        ],
+        _bankroll(text.displayLarge!.copyWith(fontWeight: FontWeight.w300)),
         const Spacer(),
         _history(context),
         _install(),

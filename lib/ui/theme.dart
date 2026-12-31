@@ -14,7 +14,7 @@ const foam = Color(0xFFEBF0F0);
 const mist = Color(0xFF93A2A7);
 const ink = Color(0xFF0E1214);
 
-/// For the crab, so the refill is always easy to spot, and for warnings.
+/// For each Rekrab in the graph, and for warnings.
 const crabRed = Color(0xFFF0573D);
 
 /// Bahnschrift comes with Windows only.

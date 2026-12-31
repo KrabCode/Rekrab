@@ -145,17 +145,22 @@ class MiniTable extends StatelessWidget {
                   Expanded(
                     child: Text(game.nameOf(seat),
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: type == null ? foam : typeColor(type))),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                   Text(position,
                       style: const TextStyle(fontSize: 9, color: mist)),
                 ],
               ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(stack == 0 ? 'All in' : '$stack'),
+              Row(
+                children: [
+                  Expanded(child: Text(stack == 0 ? 'All in' : '$stack')),
+                  if (type != null)
+                    Text(typeName(type),
+                        style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: typeColor(type))),
+                ],
               ),
             ],
           ),

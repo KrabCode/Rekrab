@@ -147,6 +147,8 @@ void main() {
     await tester.runAsync(
         () => _loadFont('Bahnschrift', r'C:\Windows\Fonts\bahnschrift.ttf'));
     final flutter = Platform.environment['FLUTTER_ROOT'];
+    await tester.runAsync(
+        () => _loadFont('Segoe UI Emoji', r'C:\Windows\Fonts\seguiemj.ttf'));
     await tester.runAsync(() => _loadFont('MaterialIcons',
         '$flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'));
     tester.view

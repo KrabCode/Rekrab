@@ -65,6 +65,8 @@ void main() {
       await _font('Bahnschrift',
           File('$fonts\\bahnschrift.ttf').readAsBytesSync());
       await _font('Segoe UI', File('$fonts\\segoeui.ttf').readAsBytesSync());
+      await _font('Segoe UI Emoji',
+          File('$fonts\\seguiemj.ttf').readAsBytesSync());
       final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
       await _font('MaterialIcons', icons.buffer.asUint8List());
 
