@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../bots/coach.dart';
@@ -9,6 +7,7 @@ import '../game/hand_record.dart';
 import '../l10n.dart';
 import 'back_link.dart';
 import 'canvas.dart';
+import 'ev_bars.dart';
 import 'hand_log.dart';
 import 'mini_table.dart';
 import 'playing_card.dart';
@@ -439,54 +438,9 @@ class _DecisionView extends StatelessWidget {
           Text(reasonText(d.reason)),
           if (d.options.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(t('EV in chips'),
-                style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 4),
-            for (final o in d.options) _option(o),
+            EvBars(d),
           ],
         ],
       );
-  }
-
-  static String _chips(double value) => value.abs() < 10
-      ? '${value > 0 ? '+' : ''}${value.toStringAsFixed(1)}'
-      : signed(value);
-
-  Widget _option(OptionValue o) {
-    final biggest =
-        decision.options.map((x) => x.value.abs()).reduce(max).clamp(1, 1e9);
-    final chosen = o.label == decision.chosen;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 128,
-            child: Text(actionText(o.label),
-                style: TextStyle(
-                    fontWeight: chosen ? FontWeight.w700 : FontWeight.w400)),
-          ),
-          SizedBox(
-              width: 46,
-              child: Text(_chips(o.value), textAlign: TextAlign.right)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: (o.value.abs() / biggest).clamp(.004, 1),
-                child: Container(
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: chosen ? foam : (o.value < 0 ? line : mist),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

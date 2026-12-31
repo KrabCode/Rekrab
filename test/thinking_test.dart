@@ -54,7 +54,7 @@ void main() {
     game.sitDown();
     await tester.pump();
     final still = tester.getRect(find.text('is thinking'));
-    expect(still.center.dy, closeTo(573, 2));
+    expect(still.center.dy, closeTo(577, 2));
     expect(still.right, closeTo(1280 - 28, 1));
     var turns = 0, slides = 0;
     var seat = game.hand!.toAct;

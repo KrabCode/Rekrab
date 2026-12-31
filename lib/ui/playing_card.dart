@@ -30,8 +30,10 @@ class PlayingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final height = width * 1.4;
     final face = card;
-    return Opacity(
+    return AnimatedOpacity(
       opacity: dim ? .4 : 1,
+      duration: Duration(
+          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 300),
       child: Container(
         width: width,
         height: height,

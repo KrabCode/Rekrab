@@ -343,7 +343,8 @@ class _ActionBarState extends State<ActionBar> {
 
   Widget _preset(String label, int to, bool fits) => TextButton(
         style: TextButton.styleFrom(
-          minimumSize: const Size(48, 36),
+          minimumSize: const Size(48, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const EdgeInsets.symmetric(horizontal: 9),
           foregroundColor: _to == to ? foam : mist,
         ),
@@ -384,7 +385,7 @@ class _ActionBarState extends State<ActionBar> {
     return Column(
       children: [
         Row(children: [for (final p in presets) Expanded(child: p)]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         slider,
       ],
     );

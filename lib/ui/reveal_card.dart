@@ -8,7 +8,11 @@ import 'playing_card.dart';
 /// never changes.
 class RevealCard extends StatefulWidget {
   const RevealCard(this.card,
-      {super.key, required this.width, this.order = 0, this.speed = 1});
+      {super.key,
+      required this.width,
+      this.order = 0,
+      this.speed = 1,
+      this.dim = false});
 
   final int card;
   final double width;
@@ -16,6 +20,7 @@ class RevealCard extends StatefulWidget {
   /// Cards dealt together turn over one after another.
   final int order;
   final double speed;
+  final bool dim;
 
   @override
   State<RevealCard> createState() => _RevealCardState();
@@ -46,7 +51,7 @@ class _RevealCardState extends State<RevealCard>
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) {
-      return PlayingCard(widget.card, width: widget.width);
+      return PlayingCard(widget.card, width: widget.width, dim: widget.dim);
     }
     return AnimatedBuilder(
       animation: _turn,
@@ -62,7 +67,8 @@ class _RevealCardState extends State<RevealCard>
               ..setEntry(3, 2, .0015)
               ..rotateY(pi * (face ? t - 1 : t))
               ..scale(1 + .06 * sin(pi * t)),
-            child: PlayingCard(face ? widget.card : null, width: widget.width),
+            child: PlayingCard(face ? widget.card : null,
+                width: widget.width, dim: widget.dim),
           ),
         );
       },

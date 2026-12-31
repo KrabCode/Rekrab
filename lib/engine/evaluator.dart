@@ -112,6 +112,22 @@ const _names = [
 
 String _plural(int rank) => rank == 4 ? 'sixes' : '${_names[rank]}s';
 
+/// The five cards that make the best hand, with as few hole cards as possible.
+List<int> bestFive(List<int> hole, List<int> board) {
+  final cards = [...board, ...hole];
+  final best = evaluate(cards);
+  for (var i = cards.length - 1; i > 0; i--) {
+    for (var j = i - 1; j >= 0; j--) {
+      final five = [
+        for (final (k, card) in cards.indexed)
+          if (k != i && k != j) card
+      ];
+      if (evaluate(five) == best) return five;
+    }
+  }
+  return cards;
+}
+
 String describe(int score) {
   final a = score >> 16 & 15;
   final b = score >> 12 & 15;

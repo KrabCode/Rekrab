@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// One per seat, like the names. The hero has none.
-const _portraits = ['', 'dolphin', 'coral', 'octopus', 'shell', 'oyster'];
+const _portraits = ['', 'dolphin', 'coral', 'fish', 'shell', 'turtle'];
 
 String portraitAsset(int seat) => 'assets/portraits/${_portraits[seat]}.png';
 const crabAsset = 'assets/portraits/crab.png';

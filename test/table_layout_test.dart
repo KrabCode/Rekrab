@@ -13,6 +13,13 @@ void main() {
   ]) {
     test('nothing overlaps in ${shape.name} $size', () {
       final at = TableLayout(shape, size);
+      expect(at.heroCards.dx + at.heroCard + 6, at.bets[0].dx);
+      for (var i = 1; i < 6; i++) {
+        // Closer to the player than to the pot.
+        final bet = at.bets[i].dy;
+        expect(bet - (at.seats[i].dy + at.pod.height / 2),
+            lessThan(at.pot.bottom - 24 - bet));
+      }
       final parts = {
         for (final (i, bet) in at.bets.indexed)
           'bet $i':
@@ -35,29 +42,24 @@ void main() {
             at.pot.left, at.pot.bottom - 24, at.pot.right, at.pot.bottom),
         'board': at.board &
             Size(5 * (at.boardCard + TableLayout.boardGap), at.boardCard * 1.4),
+        'refill': Rect.fromLTWH(
+            at.seats[0].dx + TableLayout.heroPod.width / 2 + 2,
+            at.seats[0].dy - 10,
+            36,
+            36),
         'panel': at.panel,
         'top': Rect.fromLTWH(
             0, 0, size.width, shape == CanvasShape.tall ? 84 : 56),
       }.entries.toList();
-      for (var i = 0; i < 6; i++) {
-        final slide =
-            Rect.fromCenter(center: at.betsFrom[i], width: 60, height: 28);
-        for (final MapEntry(:key, :value) in parts) {
-          if (key.startsWith('seat') || key.startsWith('hero')) {
-            expect(slide.deflate(.5).overlaps(value), isFalse,
-                reason: 'start of bet $i and $key');
-          }
-        }
-      }
       for (var i = 1; i < 6; i++) {
         final cards = Rect.fromCenter(
-            center: at.shownCards[i],
+            center: at.portraits[i],
             width: at.shownCard * 2 + 8,
             height: at.shownCard * 1.4);
         expect(at.shownCard, greaterThan(30));
         for (final MapEntry(:key, :value) in parts) {
-          // Bets are gone by then.
-          if (!key.startsWith('bet')) {
+          // They take the place of the portrait.
+          if (key != 'portrait $i') {
             expect(cards.deflate(.5).overlaps(value), isFalse,
                 reason: 'shown cards $i and $key');
           }
@@ -65,6 +67,7 @@ void main() {
       }
       for (var a = 0; a < parts.length; a++) {
         expect(parts[a].value.left, greaterThanOrEqualTo(0));
+        expect(parts[a].value.right, lessThanOrEqualTo(size.width));
         for (var b = a + 1; b < parts.length; b++) {
           // Rounding aside.
           expect(parts[a].value.deflate(.5).overlaps(parts[b].value), isFalse,

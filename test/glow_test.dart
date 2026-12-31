@@ -132,7 +132,7 @@ void main() {
           File('$shots/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
         }
         final data = (await image.toByteData())!;
-        const at = (552 * 1280 + 100) * 4;
+        const at = (592 * 1280 + 100) * 4;
         final red = data.getUint8(at), green = data.getUint8(at + 1);
         return (red - green, red + green);
       }))!;

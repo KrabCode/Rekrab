@@ -54,15 +54,20 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   amount, and the saved logs stay exact.
 - The table has no table: the opponents are a row at the top, clockwise from the hero,
   with their bets under them, then the pot, the board and the hero. Every screen size
-  uses it, and so do the menu and the small pictures in the review. Bets slide from the player to their spot, never over their text.
+  uses it, and so do the menu and the small pictures in the review. Bets
+  sit right under their player, well above the pot. They fade in there and never travel.
 - Portraits are sea creatures in `portrait.dart`, one per seat, and turn grey on a fold.
-  Cards turn up under them at showdown, where the bets were. No fish, whale or shark, which mean something in
-  poker. They are pictures and not emoji text, to look the same everywhere.
+  Cards take their place at showdown, and the type moves below. Only the winning five
+  cards stay bright. No whale or shark, which mean something in
+  poker. The octopus and the oyster were hard to recognize.
+  Use Fluent's as they are, never our own drawings. They are pictures and not emoji text, to look the same everywhere.
 - Only the hero's position is written out. The others just have the dealer button.
 - The winnings graph restarts at 0 on each Rekrab but stays visible. It is only
   hidden when there is no hand history.
 - `lib/engine` and `lib/bots` stay pure Dart, so `tool/` can compile them.
 - Ask before adding dependencies. `audioplayers` is the only one so far.
+- The values of every option show with each grade, as the same bars as in the review
+  (`ev_bars.dart`): left of the board, or next to the coach's text on phones.
 
 ## Coach
 
