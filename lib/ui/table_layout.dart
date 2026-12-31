@@ -109,7 +109,7 @@ class TableLayout {
     ];
   }
 
-  static const heroPod = Size(92, 66);
+  static const heroPod = Size(92, 64);
   static const boardGap = 8.0;
 
   /// The middles of the players, and of what they bet. The hero is first.
@@ -130,6 +130,18 @@ class TableLayout {
 
   /// The top left corner of a full board, and of the hero's cards.
   final Offset board, heroCards;
+
+  /// Around an opponent whose turn it is, without the line for their action,
+  /// which is still empty.
+  Rect turn(int seat) => Rect.fromLTRB(
+      seats[seat].dx - pod.width / 2,
+      portraits[seat].dy - portrait / 2 - 7,
+      seats[seat].dx + pod.width / 2,
+      seats[seat].dy + 16);
+
+  /// The hero's position, left of their cards.
+  Rect get position => Rect.fromLTWH(
+      heroCards.dx - 112, heroCards.dy, 100, heroCard * 1.4);
   final Size pod;
   final double boardCard, heroCard, portrait;
 

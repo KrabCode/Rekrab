@@ -220,7 +220,7 @@ class TableScreen extends StatelessWidget {
           key: const ValueKey('refill'),
           left: at.seats[hero].dx + TableLayout.heroPod.width / 2 + 2,
           // Level with the stack.
-          top: at.seats[hero].dy + 8 - 18,
+          top: at.seats[hero].dy + 14 - 18,
           child: _refill(context),
         ),
         if (h != null)
@@ -388,6 +388,16 @@ class TableScreen extends StatelessWidget {
     final showing = !s.folded && (h.runningOut || h.showdown);
     return [
       if (seat != hero) ...[
+        if (h.toAct == seat)
+          Positioned.fromRect(
+            rect: at.turn(seat),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: foam, width: 2),
+              ),
+            ),
+          ),
         Positioned.fromRect(
           rect: Rect.fromCenter(
               center: at.portraits[seat],
@@ -470,6 +480,31 @@ class TableScreen extends StatelessWidget {
       );
 
   List<Widget> _hero(HoldemHand h, TableLayout at) => [
+        Positioned.fromRect(
+          rect: at.position,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(positionName(h.positionOf(hero)),
+                    style: const TextStyle(
+                        fontSize: 34,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700)),
+                if (h.button == hero || preflopRaiser(h.events) == hero)
+                  Row(
+                    spacing: 4,
+                    children: [
+                      if (preflopRaiser(h.events) == hero) const PfrChip(),
+                      if (h.button == hero) const DealerButton(size: 20),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
         Positioned(
           left: at.heroCards.dx,
           top: at.heroCards.dy,
@@ -558,10 +593,16 @@ class TableScreen extends StatelessWidget {
               ? RefillButton(
                   queued: game.rebuyQueued,
                   onPressed: game.rebuy,
-                  icon: Icon(Icons.add,
-                      size: 20,
-                      semanticLabel:
-                          'Re-buy, ${caption(t('Up to {}', [game.fullBuyIn]), game.rebuyQueued)}'),
+                  icon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.vertical_align_top,
+                          size: 15,
+                          semanticLabel:
+                              'Re-buy, ${caption(t('Up to {}', [game.fullBuyIn]), game.rebuyQueued)}'),
+                      const PokerChip(25, size: 14),
+                    ],
+                  ),
                 )
               : const SizedBox(),
     );
@@ -786,7 +827,8 @@ class _Pod extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = hand.seats[seat];
-    final acting = hand.toAct == seat;
+    // The others get theirs around the portrait too.
+    final acting = seat == hero && hand.toAct == hero;
     final won = hand.finished && s.won > 0;
     final stack = seat == hero ? game.heroStack : s.stack;
     Widget row(double height, Widget child) => SizedBox(
@@ -812,37 +854,20 @@ class _Pod extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
-              height: 22,
+              height: seat == hero ? 28 : 22,
               child: Center(
                 child: Text(game.nameOf(seat),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ),
-            // The others only have the dealer button.
-            if (seat == hero)
-            row(
-              17,
-              Row(
-                children: [
-                  Text(positionName(hand.positionOf(seat)),
-                      style: const TextStyle(fontSize: 12)),
-                  if (hand.button == seat) ...[
-                    const SizedBox(width: 4),
-                    DealerButton(),
-                  ],
-                  if (preflopRaiser(hand.events) == seat) ...[
-                    const SizedBox(width: 4),
-                    const PfrChip(),
-                  ],
-                ],
+                    style: TextStyle(
+                        fontSize: seat == hero ? 20 : null,
+                        fontWeight: FontWeight.w700)),
               ),
             ),
             row(
-              20,
+              seat == hero ? 28 : 20,
               Text(s.allIn && !hand.finished ? 'All in' : short(stack),
-                  style: const TextStyle(fontSize: 16)),
+                  style: TextStyle(fontSize: seat == hero ? 23 : 16)),
             ),
             // The hero knows what they did.
             if (seat != hero)

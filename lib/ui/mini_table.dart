@@ -50,7 +50,9 @@ class MiniTable extends StatelessWidget {
             Positioned(
                 left: 106, top: 156, child: CardRow(hand.hole, width: 28)),
             Positioned(
-                left: 172, top: 154, width: 72, height: 44, child: _hero()),
+                left: 24, top: 156, width: 74, height: 39, child: _position()),
+            Positioned(
+                left: 172, top: 160, width: 72, height: 30, child: _hero()),
           ],
         ),
       );
@@ -123,31 +125,34 @@ class MiniTable extends StatelessWidget {
         style: const TextStyle(fontSize: 11, height: 1.2));
   }
 
-  Widget _hero() {
+  Widget _position() {
     final count = table.stacks.length;
-    return Column(
-      children: [
-        SizedBox(height: 15, child: _name(hero, true)),
-        SizedBox(
-          height: 14,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(positionName((hero - table.button + count) % count),
-                  style: const TextStyle(fontSize: 9, color: mist)),
-              if (table.button == hero) ...const [
-                SizedBox(width: 3),
-                DealerButton(size: 13),
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(positionName((hero - table.button + count) % count),
+              style: const TextStyle(
+                  fontSize: 18, height: 1.1, fontWeight: FontWeight.w700)),
+          if (table.button == hero || table.pfr == hero)
+            Row(
+              spacing: 3,
+              children: [
+                if (table.pfr == hero) const PfrChip(small: true),
+                if (table.button == hero) const DealerButton(size: 13),
               ],
-              if (table.pfr == hero) ...const [
-                SizedBox(width: 3),
-                PfrChip(small: true),
-              ],
-            ],
-          ),
-        ),
-        SizedBox(height: 15, child: _stack(hero)),
-      ],
+            ),
+        ],
+      ),
     );
   }
+
+  Widget _hero() => Column(
+        children: [
+          SizedBox(height: 15, child: _name(hero, true)),
+          SizedBox(height: 15, child: _stack(hero)),
+        ],
+      );
 }

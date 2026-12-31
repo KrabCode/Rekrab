@@ -15,6 +15,11 @@ void main() {
       final at = TableLayout(shape, size);
       expect(at.heroCards.dx + at.heroCard + 6, at.bets[0].dx);
       for (var i = 1; i < 6; i++) {
+        final turn = at.turn(i);
+        expect(turn.top, greaterThanOrEqualTo(shape == CanvasShape.tall ? 84 : 56));
+        expect(turn.left, greaterThanOrEqualTo(0));
+        expect(turn.right, lessThanOrEqualTo(size.width));
+        expect(turn.overlaps(at.turn(i % 5 + 1)), isFalse);
         // Closer to the player than to the pot.
         final bet = at.bets[i].dy;
         expect(bet - (at.seats[i].dy + at.pod.height / 2),
@@ -42,6 +47,7 @@ void main() {
             at.pot.left, at.pot.bottom - 24, at.pot.right, at.pot.bottom),
         'board': at.board &
             Size(5 * (at.boardCard + TableLayout.boardGap), at.boardCard * 1.4),
+        'position': at.position,
         'refill': Rect.fromLTWH(
             at.seats[0].dx + TableLayout.heroPod.width / 2 + 2,
             at.seats[0].dy - 10,
