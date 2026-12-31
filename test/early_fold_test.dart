@@ -105,8 +105,8 @@ void main() {
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
         await tester.pump();
-        expect(game.queued?.to, 20);
-        expect(find.text('Raise to 20 (undo)'), findsOneWidget);
+        expect(game.queued?.to, 40);
+        expect(find.text('Raise to 40 (undo)'), findsOneWidget);
         if (Platform.environment['REKRAB_SHOTS'] case final shots?) {
           await tester.pump(const Duration(milliseconds: 200));
           await tester.runAsync(() async {
@@ -123,17 +123,17 @@ void main() {
         await tester.tap(find.byIcon(Icons.add));
         await tester.pump();
         expect(game.queued, isNull);
-        await tester.tap(find.text('Raise to 25 (R)'));
+        await tester.tap(find.text('Raise to 50 (R)'));
         await tester.pump();
-        expect(game.queued?.to, 25);
+        expect(game.queued?.to, 50);
 
-        while (h.currentBet == 5 && !h.finished && !game.heroToAct) {
+        while (h.currentBet == 10 && !h.finished && !game.heroToAct) {
           await tester.pump(const Duration(milliseconds: 100));
         }
         final mine = h.events.where((e) => e.seat == hero && e.kind != EventKind.blind);
         if (mine.isNotEmpty) {
           played++;
-          expect(mine.single.to, 25);
+          expect(mine.single.to, 50);
         } else if (!h.finished) {
           dropped++;
           expect(game.queued, isNull);
@@ -148,13 +148,13 @@ void main() {
       if (game.canQueue) {
         final h = game.hand!;
         await tester.tap(find.text('5 BB'));
-        while (h.currentBet == 5 && !h.finished && !game.heroToAct) {
+        while (h.currentBet == 10 && !h.finished && !game.heroToAct) {
           await tester.pump(const Duration(milliseconds: 100));
         }
         await tester.pump();
-        if (game.heroToAct && h.currentBet == 5) {
+        if (game.heroToAct && h.currentBet == 10) {
           kept++;
-          expect(find.text('Raise to 25 (R)'), findsOneWidget);
+          expect(find.text('Raise to 50 (R)'), findsOneWidget);
         }
       }
       game.leave();

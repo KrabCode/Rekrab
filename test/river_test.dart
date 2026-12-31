@@ -90,4 +90,44 @@ void main() {
       expect(some[i], closeTo(more[i], view.pot * .02));
     }
   });
+
+  test('someone who bet the river and folded does not confuse it', () {
+    var odd = 0;
+    for (var seed = 0; seed < 2500 && odd < 40; seed++) {
+      final random = Random(seed);
+      final hand = HoldemHand(
+          stacks: [for (var i = 0; i < 6; i++) 200 + random.nextInt(1800)],
+          button: 0,
+          smallBlind: 5,
+          bigBlind: 10,
+          deck: List.generate(52, (i) => i)..shuffle(random));
+      var started = 0;
+      while (!hand.finished) {
+        final seat = hand.toAct;
+        if (seat == null) {
+          hand.advance();
+          if (hand.street == Street.river) started = hand.liveSeats.length;
+          continue;
+        }
+        final onRiver = hand.street == Street.river;
+        final view = TableView.of(hand, seat);
+        if (onRiver && started > 2 && view.opponents.length == 1) {
+          odd++;
+          final options = optionsFor(view, call);
+          final answer = solveRiver(view, options, rounds: 2);
+          expect(answer.values.every((v) => v.isFinite), isTrue);
+          expect(answer.mix.reduce((a, b) => a + b), closeTo(1, 1e-6));
+        }
+        final roll = random.nextInt(10);
+        hand.act(onRiver && roll < 6 && hand.canRaise(seat)
+            ? PlayerAction.raise(min(
+                hand.minRaiseTo(seat) + random.nextInt(60),
+                hand.maxRaiseTo(seat)))
+            : onRiver && roll > 7 && hand.toCall(seat) > 0
+                ? fold
+                : call);
+      }
+    }
+    expect(odd, 40);
+  });
 }

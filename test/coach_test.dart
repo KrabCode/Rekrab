@@ -62,6 +62,22 @@ void main() {
         greaterThanOrEqualTo(Grade.mistake.index));
   });
 
+  test('all in is only too big with chips behind', () {
+    Decision shove(int stack) {
+      final h = HoldemHand(
+          stacks: [1000, 1000, 1000, stack, 1000, 1000],
+          button: 0,
+          smallBlind: 5,
+          bigBlind: 10,
+          random: Random(1));
+      h.seats[3].hole = parseCards('As Ad');
+      return grade(h, PlayerAction.raise(stack));
+    }
+
+    expect(shove(100).grade, Grade.good);
+    expect(shove(1000).grade, Grade.mistake);
+  });
+
   test('reasons name the hand and the spot', () {
     expect(grade(deal('As Ad'), fold).reason, 'AA from UTG is a raise.');
     expect(grade(deal('7s 2d'), fold).reason, '72o from UTG is a fold.');

@@ -422,8 +422,12 @@ Decision reviewPreflop(
       ? 'Checking is free.'
       : '$name from ${positionName(position)} is a $move$situation.';
 
-  if (action.move == Move.raise && grade.index < Grade.mistake.index) {
-    final bb = view.bigBlind;
+  final bb = view.bigBlind;
+  // With few chips, all in is a normal size.
+  final shove = action.to == view.maxRaiseTo && action.to <= 20 * bb;
+  if (action.move == Move.raise &&
+      !shove &&
+      grade.index < Grade.mistake.index) {
     final usual = switch (raises) {
       0 => bb * (3 + view.limpers),
       1 => view.currentBet * 4,

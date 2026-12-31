@@ -124,7 +124,7 @@ class TableScreen extends StatelessWidget {
   /// once the hand is over.
   Decision? get _lit {
     if (game.decisions.isEmpty) return null;
-    if (game.gradeLive) return game.decisions.last;
+    if (game.gradeLive) return game.gradeFailed ? null : game.decisions.last;
     if (game.handRunning || game.grading) return null;
     return game.decisions
         .reduce((a, b) => b.grade.index > a.grade.index ? b : a);
@@ -613,6 +613,7 @@ class TableScreen extends StatelessWidget {
     if (game.held case final held?) return held;
     final h = game.hand;
     if (h == null || _showGrading || game.decisions.isEmpty) return null;
+    if (game.gradeFailed) return null;
     if (!game.gradeLive || h.finished && !game.reading) return null;
     return game.decisions.last;
   }

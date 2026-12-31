@@ -56,7 +56,7 @@ const _historyLimit = 500;
 
 class Game extends ChangeNotifier {
   Game({this.save, Random? random, this.pace = 1, this.onAction, this.onWin, this.onRefill,
-      this.grader, this.thinker}) : _random = random ?? Random() {
+      this.grader, this.thinker, this.onError}) : _random = random ?? Random() {
     _load();
   }
 
@@ -80,6 +80,10 @@ class Game extends ChangeNotifier {
 
   /// Decides for the opponents in the background, or else they do it right away.
   final Thinker? thinker;
+
+  /// Told when a grade or an opponent failed, and the game goes on without it.
+  /// Without this it stops there, for tests.
+  final void Function(Object error, StackTrace stack)? onError;
 
   /// The version whose notes were shown last. New players have nothing to see.
   String _notesSeen = patchNotes.first.$1;
@@ -193,6 +197,9 @@ class Game extends ChangeNotifier {
   /// the hand's history record shares this list.
   List<Decision> decisions = [];
   int _ungraded = 0;
+
+  /// The last action got no grade, so the one before is not about it.
+  bool gradeFailed = false;
   Future<void> _grading = Future.value();
   bool _disposed = false;
   int sessionHands = 0;
@@ -503,6 +510,7 @@ class Game extends ChangeNotifier {
     reading = false;
     queued = null;
     decisions = [];
+    gradeFailed = false;
     _typesKnown = useTypes;
     _playing = useTypes ? types : _regulars;
     // Bots top up before every hand, but it only shows once they lost everything.
@@ -584,14 +592,27 @@ class Game extends ChangeNotifier {
   Future<void> _grade(Future<void> previous, TableView view,
       PlayerAction action, List<Decision> into) async {
     _ungraded++;
-    final result = grader?.call(view, action, _playing, _random) ??
-        gradeInBackground(view, action, _playing, _random, effort: effort);
+    final result = _attempt(() =>
+        grader?.call(view, action, _playing, _random) ??
+        gradeInBackground(view, action, _playing, _random, effort: effort));
     await previous;
-    into.add(await result);
+    final decision = await result;
+    if (decision != null) into.add(decision);
+    if (identical(into, decisions)) gradeFailed = decision == null;
     _ungraded--;
     if (_disposed) return;
     final recorded = history.any((h) => identical(h.decisions, into));
     recorded ? _changed() : notifyListeners();
+  }
+
+  Future<T?> _attempt<T>(Future<T> Function() work) async {
+    try {
+      return await work();
+    } on Object catch (error, stack) {
+      if (onError == null) rethrow;
+      onError!(error, stack);
+      return null;
+    }
   }
 
   Future<void> _keepUp(Future<void> read) async {
@@ -649,10 +670,10 @@ class Game extends ChangeNotifier {
         return;
       }
       final next = h.toAct;
-      final thought = next == null || _skipping
+      final thought = next == null || _skipping || thinker == null
           ? null
-          : thinker?.call(
-              TableView.of(h, next), _playing[next]!, _playing, _random);
+          : _attempt(() => thinker!(
+              TableView.of(h, next), _playing[next]!, _playing, _random));
       await Future.wait([
         _pause(h.toAct == null
             ? (h.runningOut ? 1950 : 1050)
@@ -668,7 +689,7 @@ class Game extends ChangeNotifier {
         final price = h.currentBet;
         final action = await thought ??
             decide(TableView.of(h, seat), _playing[seat]!, _random,
-                effort: _skipping ? .5 : 1, types: _playing);
+                effort: _skipping || thinker != null ? .5 : 1, types: _playing);
         if (held != null) await _whileHeld();
         if (run != _run) return;
         h.act(action);
@@ -752,7 +773,10 @@ class Game extends ChangeNotifier {
           types: _typesKnown ? _playing : const [],
         );
     history.insert(0, record);
-    unawaited(_grading.then((_) => _award(featsOf(record))));
+    unawaited(_grading.then((_) {
+      // The data may have been cleared meanwhile.
+      if (history.contains(record)) _award(featsOf(record));
+    }));
     if (history.length > _historyLimit) history.removeLast();
   }
 
@@ -880,8 +904,8 @@ class Game extends ChangeNotifier {
       if (moved) {
         // 10/20 was the highest, with only regulars.
         final kept = [
-          for (final lineup in _lineups.skip(_goneStakes))
-            listEquals(lineup, _regulars) ? _mixed : lineup
+          for (final (i, lineup) in _lineups.skip(_goneStakes).indexed)
+            i == 1 && listEquals(lineup, _regulars) ? _mixed : lineup
         ];
         _lineups = [...kept, ..._defaultLineups.skip(kept.length)];
       }
@@ -929,7 +953,12 @@ class Game extends ChangeNotifier {
           if (saved.contains(feat.name)) feat
       ]);
     } else {
-      feats.addAll(history.expand(featsOf));
+      try {
+        feats.addAll(history.expand(featsOf));
+      } on Object {
+        // An odd old hand is no reason to lose the save.
+        feats.clear();
+      }
     }
   }
 

@@ -82,12 +82,7 @@ class _River {
             view.bets[view.opponents.single] {
     final villain = view.opponents.single;
     most = min(put + view.stack, view.bets[villain] + view.stacks[villain]);
-    _line = [
-      for (final e in view.events)
-        if (e.street == Street.river &&
-            (e.seat == view.seat || e.seat == villain))
-          (e.seat == view.seat ? 0 : 1, e.isAggressive ? e.to : null)
-    ];
+    _line = _between(view, villain);
     // Hands that hardly ever get here only take time.
     final least = [own, other].map((r) => r.reduce(max) * .004).toList();
     final hole = [...view.hole]..sort();
@@ -144,6 +139,38 @@ class _River {
   final _ends = <int>[];
   final _all = Float64List(52), _below = Float64List(52);
   final _same = Float64List(52);
+
+  /// What the two did, as if nobody else had been there. Someone may have bet
+  /// and folded since. Calling that is a bet as far as the other one goes, and
+  /// it can go on after what would have been the end for two.
+  static List<(int, int?)> _between(TableView view, int villain) {
+    final line = <(int, int?)>[];
+    var high = 0;
+    bool over() =>
+        line.isNotEmpty &&
+        line.last.$2 == null &&
+        (high > 0 || line.length > 1);
+    void reopen() {
+      // Two checks, or a call.
+      line.removeLast();
+      if (high == 0) line.clear();
+    }
+
+    for (final e in view.events) {
+      if (e.street != Street.river ||
+          e.seat != view.seat && e.seat != villain) {
+        continue;
+      }
+      if (over()) reopen();
+      final player = e.seat == view.seat ? 0 : 1;
+      if (line.isNotEmpty && line.last.$1 == player) line.removeLast();
+      line.add((player, e.to > high ? e.to : null));
+      high = max(high, e.to);
+    }
+    if (over()) reopen();
+    if (line.isNotEmpty && line.last.$1 == 0) line.removeLast();
+    return line;
+  }
 
   _Node _end(int player, List<int> now) => _Node(player, now, const [], hands);
 

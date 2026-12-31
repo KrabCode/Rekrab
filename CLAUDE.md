@@ -182,6 +182,10 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Gotchas
 
+- The river solver knows two players. `_between` in `river.dart` rewrites what they did when
+  a third one bet and folded, or the decision is not in the tree.
+- `onError` keeps the table going when a grade or an opponent fails. Tests leave it out, to
+  see the error.
 - `WidgetsFlutterBinding.ensureInitialized()` must run before the sounds load,
   or everything is silent without an error.
 - Keep sound clips loaded. Reopening them for each action crackles. Load them one

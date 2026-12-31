@@ -72,18 +72,24 @@ class _AchievementToastsState extends State<AchievementToasts>
         ? min(screen.width / tallWidth, screen.height / tallHeight)
         : min(screen.width / 1280, screen.height / 720);
     return SafeArea(
-      child: Align(
+      child: Transform.scale(
+        scale: fit,
         alignment: Alignment.topCenter,
-        child: Transform.scale(
-          scale: fit,
+        child: OverflowBox(
           alignment: Alignment.topCenter,
+          minWidth: 0,
+          minHeight: 0,
+          maxWidth: screen.width / fit,
           child: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: MediaQuery.disableAnimationsOf(context)
-                ? _pill(title, 0)
-                : AnimatedBuilder(
-                    animation: _shown,
-                    builder: (_, __) => _moving(title, _shown.value * 5)),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: MediaQuery.disableAnimationsOf(context)
+                  ? _pill(title, 0)
+                  : AnimatedBuilder(
+                      animation: _shown,
+                      builder: (_, __) => _moving(title, _shown.value * 5)),
+            ),
           ),
         ),
       ),

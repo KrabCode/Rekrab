@@ -39,7 +39,7 @@ void main() {
     game
       ..tableStack = 120
       ..rebuy();
-    expect(game.refills, {hero: 380});
+    expect(game.refills, {hero: 880});
     expect(sounds, 1);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));

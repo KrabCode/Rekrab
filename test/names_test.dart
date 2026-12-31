@@ -77,6 +77,16 @@ void main() {
       expect(game.types[5], type);
       expect(game.lineupChanged, stakes == 0);
     }
+    // Five regulars were a choice at 5/10, and the default at 10/20.
+    save.write(save.read()!
+      ..remove('newStakes')
+      ..['lineups'] = [
+        for (var i = 0; i < 4; i++) ['reg', 'reg', 'reg', 'reg', 'reg'],
+      ]);
+    final regs = Game(save: save)..setStakes(0);
+    expect(regs.types[1], PlayerType.reg);
+    regs.setStakes(1);
+    expect(regs.types[1], PlayerType.station);
     // Picking the old types again is a choice now.
     game.setStakes(2);
     game.setType(5, PlayerType.lag);

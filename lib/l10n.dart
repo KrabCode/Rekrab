@@ -61,6 +61,10 @@ const words = <String, (String, String)>{
     'Hraje se teď 5/10, 10/20, 25/50 a 50/100.',
     'Тепер ставки 5/10, 10/20, 25/50 і 50/100.'
   ),
+  'The table no longer freezes on some rivers with several players.': (
+    'Stůl už nezamrzá na některejch riverech s víc hráči.',
+    'Стіл більше не зависає на деяких риверах із кількома гравцями.'
+  ),
   'What is new shows up here after an update.': (
     'Po aktualizaci se tu ukážou novinky.',
     'Після оновлення тут з’являтимуться новини.'
@@ -132,6 +136,7 @@ const words = <String, (String, String)>{
     'Vyhrát 500 žetonů s blunderem',
     'Виграти 500 фішок з blunder'
   ),
+  'Won with only mistakes': ('Vyhrát jen se samejma chybama', 'Виграти на самих помилках'),
   'Made three blunders in one hand': (
     'Tři blundery v jedný handě',
     'Три blunder за одну роздачу'
@@ -151,6 +156,10 @@ const words = <String, (String, String)>{
   'Folded aces before the flop': (
     'Zahodit esa před flopem',
     'Скинути тузи до флопу'
+  ),
+  'Raised aces and everyone folded': (
+    'Raisnout esa a všichni složí',
+    'Підняти з тузами, і всі скинули'
   ),
   'Lost with a full house': ('Prohrát s full housem', 'Програти з фул-хаусом'),
   'Won with four of a kind': ('Vyhrát s pokerem', 'Виграти з каре'),

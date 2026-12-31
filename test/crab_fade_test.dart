@@ -58,7 +58,7 @@ void main() {
         MaterialApp(theme: buildTheme(), home: TableScreen(game: game)));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(CrabButton), findsNothing);
-    expect(find.bySemanticsLabel('Re-buy, Up to 500 after this hand'), findsOneWidget);
+    expect(find.bySemanticsLabel('Re-buy, Up to 1000 after this hand'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.vertical_align_top));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

@@ -25,7 +25,7 @@ List<int> _cards(String text) =>
     text.isEmpty ? [] : text.split(' ').map(_card).toList();
 
 HandRecord _hand(String hole, String board, int net, List<String> log,
-        [List<Grade> grades = const []]) =>
+        [List<Grade> grades = const [], Street street = Street.flop]) =>
     HandRecord(
       number: 1,
       date: DateTime(2026),
@@ -42,7 +42,7 @@ HandRecord _hand(String hole, String board, int net, List<String> log,
       decisions: [
         for (final grade in grades)
           Decision(
-              street: Street.flop,
+              street: street,
               pot: 10,
               toCall: 0,
               board: const [],
@@ -120,6 +120,39 @@ void main() {
     expect(shows('Ks Kd', '2h 2d Kc 4s 9h', -50), {Feat.lostFullHouse});
     expect(shows('Ks Kd', '2h Kh Kc 4s 9h', 50), {Feat.quadsMade});
     expect(shows('6h 5h', '2h 3h 4h Ks 9s', 50), {Feat.straightFlushMade});
+    Set<Feat> wrong(Street street, [Grade last = Grade.mistake]) =>
+        featsOf(_hand('Ks Qd', '', 60, ['Finn folds', 'Hero wins 90'],
+            [Grade.mistake, last], street));
+    expect(wrong(Street.river), {Feat.allWrong});
+    expect(wrong(Street.river, Grade.close), isEmpty);
+    expect(wrong(Street.turn), isEmpty);
+    Set<Feat> aces(List<String> log) =>
+        featsOf(_hand('As Ad', '', 15, [...log, 'Hero wins 45']));
+    expect(aces(['Hero raises to 30', 'Finn folds']), {Feat.lonelyAces});
+    expect(aces(['Finn raises to 30', 'Hero raises to 90', 'Finn folds']),
+        isEmpty);
+    // Shared pots, side pots, and what the board already had.
+    expect(
+        featsOf(_hand('As Ad', '2h 7d Jc 4s 9h', 7, [
+          'Hero shows A♠ A♦, x', 'Marlow shows A♥ A♣, x', //
+          'Hero wins 1007', 'Marlow wins 1007',
+        ])),
+        isEmpty);
+    Set<Feat> bet(String hole, String board) => featsOf(_hand(hole, board, 60, [
+          'Hero raises to 30', flop, turn, river, //
+          'Hero bets 40', 'Finn folds', 'Hero wins 90',
+        ]));
+    expect(bet('As Ad', '7h 7d 2c 2s Kh'), isEmpty);
+    expect(bet('Ah 3d', '2h 7h Jh 4h 9h'), isEmpty);
+    expect(bet('Qs Jd', '7h 7d 2c 2s Kh'), {Feat.bluffedStation});
+    // The Nit was paid by someone else.
+    expect(
+        featsOf(_hand('Ks Qd', '2h 7d Jc 4s 9h', -50, [
+          flop, turn, river, 'Hero calls 50', 'Crush raises to 200', //
+          'Coral calls 150', 'Hero folds', 'Coral shows T♠ T♥, x',
+          'Crush shows J♠ J♥, x', 'Crush wins 500',
+        ])),
+        isEmpty);
     // Walking away is not losing.
     expect(
         featsOf(_hand('As Ad', '', -5000, ['Hero left the table'], [Grade.good])),
@@ -228,6 +261,18 @@ void main() {
       final box = tester.getRect(toast);
       expect((Offset.zero & size).expandToInclude(box), Offset.zero & size);
       await shot('toast');
+      final titles = [for (final feat in Feat.values) t(feat.title)]
+        ..sort((a, b) => a.length - b.length);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      game.onReached!([titles.last]);
+      for (var i = 0; i < 13; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final long = tester.getRect(find.text(titles.last));
+      expect((Offset.zero & size).expandToInclude(long), Offset.zero & size);
+      await shot('long');
       game.leave();
       await tester.pump(const Duration(seconds: 30));
       for (var i = 0; i < 400; i++) {

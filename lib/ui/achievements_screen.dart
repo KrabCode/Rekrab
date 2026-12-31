@@ -122,7 +122,7 @@ class AchievementsScreen extends StatelessWidget {
   Widget _feat(Feat feat) {
     final done = game.feats.contains(feat);
     return SizedBox(
-      height: 38,
+      height: 34,
       child: Row(
         children: [
           Trophy(size: 28, reached: done),

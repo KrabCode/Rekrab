@@ -28,6 +28,7 @@ Future<void> main(List<String> args) async {
     onWin: sounds.playWin,
     onRefill: sounds.playRefill,
     thinker: decideInBackground,
+    onError: (error, stack) => debugPrint('$error\n$stack'),
   );
   void apply() {
     sounds

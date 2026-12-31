@@ -108,7 +108,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       }
       expect(game.stack, auto ? 1000 : lessThan(1000));
-      expect(game.tableStack, auto ? 500 : lessThan(501));
+      expect(game.tableStack, auto ? 1000 : lessThan(1000));
       // The graph only restarts when the player asks for chips.
       expect(game.rekrabs, isEmpty);
       game.leave();
@@ -341,7 +341,7 @@ void main() {
             ? PlayerAction.raise(h.maxRaiseTo(hero))
             : const PlayerAction.call());
       }
-      final end = 400 + game.hand!.seats[hero].stack;
+      final end = game.hand!.seats[hero].stack;
       expect(game.stack, max(end, 1000));
       expect(game.rekrabs, end < 1000 ? [1] : isEmpty);
       if (end > 1000) return;
@@ -368,6 +368,36 @@ void main() {
         [...decisions.map((d) => d.street.index)]..sort());
   });
 
+  test('a grade or an opponent that fails does not stop the game', () async {
+    var failed = 0;
+    final game = Game(
+        random: Random(1),
+        pace: 0,
+        grader: (_, __, ___, ____) async =>
+            throw StateError('grade'),
+        thinker: (_, __, ___, ____) async => throw StateError('thinker'),
+        onError: (_, __) => failed++)
+      ..sitDown();
+    for (var n = 0; n < 5; n++) {
+      while (game.handRunning) {
+        await until(() => game.heroToAct || !game.handRunning);
+        if (game.heroToAct) {
+          game.act(const PlayerAction.call());
+          await game.graded;
+          expect(game.gradeFailed, isTrue);
+        }
+      }
+      expect(game.grading, isFalse);
+      game
+        ..rekrab()
+        ..rebuy()
+        ..deal();
+    }
+    game.leave();
+    expect(failed, greaterThan(5));
+    expect(game.history.length, greaterThanOrEqualTo(5));
+  });
+
   test('leaving mid-hand forfeits the pot', () async {
     final game = Game(random: Random(1), pace: 0, grader: quickGrader)..sitDown();
     await until(() => game.heroToAct || !game.handRunning);
@@ -376,7 +406,7 @@ void main() {
       final left = game.hand!.seats[hero].stack;
       if (game.handRunning) {
         game.leave();
-        expect(game.stack, 500 + left);
+        expect(game.stack, left);
         expect(game.history.length, 1);
       }
     }
@@ -426,13 +456,13 @@ void main() {
 
     final after = await play(queued: true);
     expect(after.rebuyQueued, isFalse);
-    expect(after.tableStack, greaterThanOrEqualTo(500));
+    expect(after.tableStack, greaterThanOrEqualTo(1000));
 
     final now = await play(queued: false);
     now.tableStack = 120;
     final total = now.stack;
     now.rebuy();
-    expect(now.tableStack, 500);
+    expect(now.tableStack, 1000);
     expect(now.stack, total);
     expect(now.canRebuy, isFalse);
     expect(now.rekrabs, isEmpty);
@@ -451,7 +481,7 @@ void main() {
     expect(game.canRebuy, isFalse);
     game.rekrab();
     expect(game.stack, 1000);
-    expect(game.tableStack, 500);
+    expect(game.tableStack, 1000);
   });
 
   test('speeds saved before 1.0.40 keep their pace', () {

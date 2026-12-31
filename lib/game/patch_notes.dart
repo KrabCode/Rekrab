@@ -8,6 +8,7 @@ const patchNotes = <(String, List<String>)>[
     [
       'The trophy opens your achievements. Some are for playing well.',
       'The stakes are now 5/10, 10/20, 25/50 and 50/100.',
+      'The table no longer freezes on some rivers with several players.',
     ]
   ),
   (
