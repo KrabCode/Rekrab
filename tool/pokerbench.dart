@@ -4,7 +4,7 @@
 // picked so that fold, check, call and bet or raise each make up a quarter, so
 // read the rows one by one and not as a total.
 //
-// dart run tool/pokerbench.dart <coach|reg> <seconds> <workers> <seed> <csv>
+// dart run tool/pokerbench.dart <quick|tracked|solved|reg> <seconds> <workers> <seed> <csv>
 //   Results are added to build/pokerbench.jsonl.
 import 'dart:convert';
 import 'dart:io';
@@ -14,7 +14,6 @@ import 'dart:math';
 import 'package:rekrab/bots/bot.dart';
 import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/bots/reads.dart';
-import 'package:rekrab/bots/river.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/cards.dart';
 import 'package:rekrab/engine/holdem.dart';
@@ -41,7 +40,7 @@ Future<void> main(List<String> args) async {
           .join(),
       mode: FileMode.append);
   _print('${rows.length} spots, $skipped could not be replayed');
-  mode == 'coach' ? _coachTable(rows) : _regTable(rows);
+  mode == 'reg' ? _regTable(rows) : _coachTable(rows);
 }
 
 Future<(List<Map<String, Object>>, int)> _start(
@@ -66,31 +65,23 @@ Future<(List<Map<String, Object>>, int)> _start(
       'line': line,
       'street': view.street.name,
       'solver': _name(view, solver.move),
-      ...mode == 'coach'
-          ? _coach(view, solver, random)
-          : _reg(view, random),
+      ...mode == 'reg'
+          ? _reg(view, random)
+          : _coach(view, solver, random, Depth.values.byName(mode)),
     });
   }
   return (rows, skipped);
 }
 
 /// What the coach would say about the solver's own move.
-Map<String, Object> _coach(TableView view, PlayerAction solver, Random random) {
+Map<String, Object> _coach(
+    TableView view, PlayerAction solver, Random random, Depth depth) {
   final options = optionsFor(view, solver);
-  final solved =
-      canSolveRiver(view, _types) ? solveRiver(view, options) : null;
-  final rollouts = solved != null
-      ? [for (final v in solved.values) [v]]
-      : playOut(view, options, _types, random.nextInt(1 << 31), fullRollouts);
-  final values = [
-    for (final r in rollouts) r.reduce((a, b) => a + b) / r.length
-  ];
-  final best = values.indexOf(values.reduce(max));
-  final d = judge(view, solver, options, rollouts, _types, random,
-      knownEquity: solved?.equity);
+  final values = askCoach(view, options, depth).average.values;
+  final d = reviewByNet(view, solver, _types, random, depth: depth);
   return {
     'grade': d.grade.name,
-    'best': _name(view, options[best].move),
+    'best': _name(view, options[values.indexOf(values.reduce(max))].move),
     'cost': d.cost / (view.pot + view.toCall),
   };
 }

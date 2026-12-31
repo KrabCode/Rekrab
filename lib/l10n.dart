@@ -105,9 +105,9 @@ const words = <String, (String, String)>{
   'Fast': ('Rychlej', 'Швидкий'),
   'Medium': ('Střední', 'Середній'),
   'Accurate': ('Přesnej', 'Точний'),
-  'Fast gets 77% of the grades right, Medium 88% and Accurate 93%, compared to a very long count. Medium takes about 3 times as long, Accurate 8 times.': (
-    'Rychlej trefí 77 % hodnocení, střední 88 % a přesnej 93 %, oproti hodně dlouhýmu počítání. Střední trvá asi 3x dýl, přesnej 8x.',
-    'Швидкий вгадує 77 % оцінок, середній 88 %, а точний 93 %, якщо порівняти з дуже довгим підрахунком. Середній думає десь у 3 рази довше, точний у 8.'
+  'Against a Reg, Fast gets 81% of the grades right and the others 85%, compared to a solver. Accurate is better at finding the best move on the river. Against other types it is 75%, 86% and 93%, compared to a very long count.': (
+    'Proti Regovi trefí rychlej 81 % hodnocení a ostatní 85 %, oproti solveru. Přesnej líp najde nejlepší tah na riveru. Proti ostatním typům je to 75 %, 86 % a 93 %, oproti hodně dlouhýmu počítání.',
+    'Проти Reg швидкий вгадує 81 % оцінок, а решта 85 %, якщо порівняти із солвером. Точний краще знаходить найкращий хід на river. Проти інших типів це 75 %, 86 % і 93 %, якщо порівняти з дуже довгим підрахунком.'
   ),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
   'Result pause': ('Pauza na výsledek', 'Пауза на результат'),
@@ -391,6 +391,23 @@ final _reasons = <_Rule>[
 ];
 
 const _advice = <String, (String, String)>{
+  'A smaller bluff risks less.': (
+    'Menší bluff tě vyjde levněji.',
+    'Менший bluff коштує дешевше.'
+  ),
+  'Stations call too much.': (
+    'Station moc často dává call.',
+    'Station занадто часто робить call.'
+  ),
+  'Nits fold too much.': (
+    'Nit moc často dává fold.',
+    'Nit занадто часто робить fold.'
+  ),
+  'Nits rarely bluff.': (
+    'Nit skoro nikdy nebluffuje.',
+    'Nit майже ніколи не блефує.'
+  ),
+  'LAGs bluff a lot.': ('LAG hodně bluffuje.', 'LAG багато блефує.'),
   'Checking is free.': ('Check je zadarmo.', 'Check нічого не коштує.'),
   'The price was good.': ('Cena byla dobrá.', 'Ціна була хороша.'),
   'Later bets make up for the price.': (

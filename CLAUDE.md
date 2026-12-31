@@ -74,10 +74,13 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Coach
 
-- The Coach slider sets how long it thinks (`Effort` in `grading.dart`): up to 800,
-  2400 or 8000 hands per option, stopping from a quarter on once the grade is clear.
-  Browsers start on Fast, Windows on Accurate. The percentages in its tooltip were
-  measured on 185 decisions against 16000 hands, so measure again if the counts change.
+- Read `coach/README.md` before changing the coach or the bots after the flop. It
+  has how to improve and measure it, and what did not work.
+- The Coach slider (`Effort` in `grading.dart`): against one Reg it is the quick
+  network, the tracked one, or that one with the river solver. Against others it is
+  up to 800, 2400 or 8000 hands per option, stopping from a quarter on once the
+  grade is clear. Browsers start on Fast, Windows on Accurate. The tooltip quotes
+  measured numbers, so measure again after changes.
 - It only uses what the player could see, plus the opponents' types. Never
   their cards or the result.
 - Preflop: graded by the big blinds lost in the solved data, `solved.dart`.
@@ -88,24 +91,22 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   opens about as much, such as UTG for a station on the BTN.
 - Calling a raise or a re-raise with a pair is Good unless the raiser is a Reg.
   The solver mostly folds small pairs, but they earn well against the bots.
-- Postflop: deals opponents hands that fit their actions, plays every option
-  to the end many times and grades the chips lost against the best one. A gap
-  has to be bigger than chance to count.
-- The river against one Reg is solved in `lib/bots/river.dart` (CFR+), in about a
-  second. Both ranges come from the Reg's trees. It ignores the first 5% of the pot
-  (`solverDoubt`), or it marks down too many calls on PokerBench, where players
-  have other ranges. Check changes against both GTOpen's spots and PokerBench.
+- After the flop against one Reg, a small neural network answers what every option
+  is worth. It learned from GTOpen, `solver_net.dart`. The river solver
+  (`river.dart`, CFR+) is averaged in on Accurate.
+- Against others it deals hands that fit all their actions, plays every option to
+  the end many times and grades the chips lost against the best one. A gap has to
+  be bigger than chance to count.
+- Checking the flop to a Reg who raised is always Good.
 - "Good bluff" needs a Good bet that beats not betting, under 70% of a fair
   share of equity, and enough folds to pay for it without any equity. Any other Good
   bet that weak says "Bluff", so the player knows the coach noticed.
 - The solved data assumes 100 big blinds. A call of 25% of the stack or more is played
   out with the real stacks instead. At 40 big blinds small pairs still earn.
-- `tool/tune_coach.dart` compares it with the solver. Harsher grading marks down
-  twice as many fine moves. Working out a Reg's hands from its trees was tried
-  and did not help.
-- Assumes the player continues as a TAG, or as a Reg when only Regs are left, and
-  opponents play like the bots. Clear
-  mistakes are reliable, close spots are not. It is not a solver.
+- `tool/check_coach.dart` compares it with the solver, on flops the networks have
+  not seen. Marking down fine moves is worse than letting bad ones through.
+- In play-outs the player carries on as a Reg with the best answer to that type,
+  `answers` in `habits.dart`.
 
 ## Solved preflop
 
@@ -128,21 +129,17 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - After a 3-bet, TAGs and LAGs fold about 45% to a 4-bet. Against an unknown
   4-bettor they allow for bluffs, or they give up on the flop too often. Junk
   4-bets then break even against a TAG and still win a little from a LAG.
-- Stations put you on any two cards, except against bets of 60% pot or more on
-  the turn and river, or about pot on the flop.
-
 - The Reg (`reg.dart`) is there to teach theory, so it never adjusts to the
-  player. It mixes like the solved data, then follows habits learned from a solver. New players start against five of them.
-- Heads-up after the flop the Reg follows the decision trees in
-  `reg_solved.dart`, made by `tool/solve_postflop.dart` (30 minutes) and
-  `tool/tune_reg.dart score`, then `fit write`. Never edit them by hand. Bets far
-  beyond the solved sizes and multiway pots use the rules in `reg.dart`.
-- Always run `tool/exploit.dart` after changing the trees. The first ones matched
-  the solver and still lost 100 bb/100, because they called all ins they had
-  never seen.
+  player. New players start against five of them. Before the flop it mixes like the
+  solved data, after it heads-up like the quick network.
+- After the flop every other type is the Reg with a habit, `habits.dart` heads-up and
+  `_strays` in `reg.dart` with more players. Improve the Reg and all of them improve.
+- The networks are `net_weights.dart` and `tracked_net_weights.dart`, made by
+  `tool/solve_postflop.dart`, `value_data.dart`, `train_values.py` and `save_net.py`.
+  Never edit them by hand.
 - `tool/exploit.dart` learns the best answers to a type and scores them on other
-  deals, after the flop only. At effort .3 it wins 10 bb/100 from the Reg.
-  Compare versions with the same seed and seconds, since more hands teach it more.
+  deals, after the flop only. Run it after changing the networks. Compare versions
+  with the same number of hands, since more hands teach it more.
 - Value moves with GTOpen's `exploit` call, not `node`. The solver's own values
   are far too low for moves it never makes.
 - `thinker.dart` plays options out like the coach. It wins by exploiting, not by
@@ -150,8 +147,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Stats
 
-- The quadrant borders, 30% of hands played and 62% raises among raises and
-  calls, put each bot in its own corner. Nit and TAG are close, 60% and 64%.
+- The quadrant borders, 30% of hands played and 64% raises among raises and
+  calls, put each bot in its own corner. Nit and TAG are close, 61% and 67%.
 - `leakOf` in `lib/game/stats.dart` reads the English labels of a decision.
 
 ## Languages

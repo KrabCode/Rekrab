@@ -40,8 +40,6 @@ _Approach _think(int count, {double caution = 1, bool stranger = false}) =>
 final _approaches = <String, _Approach>{
   'today': (view, _, random) =>
       decide(view, PlayerType.tag, random, effort: _effort),
-  'informed': (view, types, random) => decide(view, PlayerType.tag, random,
-      effort: _effort, types: types),
   'think30': _think(30),
   'think100': _think(100),
   'think300': _think(300),
@@ -50,7 +48,7 @@ final _approaches = <String, _Approach>{
 };
 
 const _finalists = [
-  'today', 'informed', 'think30', 'think100', 'think300', 'eager', //
+  'today', 'think30', 'think100', 'think300', 'eager', 'stranger', //
 ];
 
 Future<void> main(List<String> args) => switch (args[0]) {

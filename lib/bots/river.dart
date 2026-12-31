@@ -1,13 +1,9 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../engine/cards.dart';
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
-import 'ranges.dart';
-import 'reads.dart';
-import 'reg.dart';
-import 'reg_solved.dart';
+import 'tracked_ranges.dart';
 import 'table_view.dart';
 
 /// Solves the river against one regular. No more cards come, so every hand
@@ -16,11 +12,6 @@ import 'table_view.dart';
 /// What each option is worth in chips from here, where folding is 0, and the
 /// share of the pot the hand wins at showdown.
 typedef RiverSolution = ({List<double> values, double equity});
-
-bool canSolveRiver(TableView view, List<PlayerType?> types) =>
-    view.street == Street.river &&
-    view.opponents.length == 1 &&
-    types[view.opponents.single] == PlayerType.reg;
 
 RiverSolution solveRiver(TableView view, List<PlayerAction> options,
         {int iterations = riverRounds}) =>
@@ -48,178 +39,18 @@ class RiverSolver {
 
   RiverSolution get solution {
     final me = _game.order.indexWhere((c) =>
-        _view.hole.contains(_combos[c].$1) &&
-        _view.hole.contains(_combos[c].$2));
+        _view.hole.contains(combos[c].$1) &&
+        _view.hole.contains(combos[c].$2));
     return (values: _game.values(me), equity: _game.equity(me));
   }
-}
-
-final _combos = [
-  for (var a = 0; a < 52; a++)
-    for (var b = a + 1; b < 52; b++) (a, b)
-];
-
-// ---- What both could have ----
-
-/// How likely each of the 1326 hands is for the two players left, if both have
-/// played like the regular.
-Map<int, Float64List> trackRanges(TableView view) {
-  final board = {...view.board};
-  final types = List<PlayerType?>.filled(6, PlayerType.reg);
-  final seats = [view.seat, view.opponents.single];
-  final ranges = <int, Float64List>{};
-  for (final seat in seats) {
-    final weights = readOpponent(view, seat, types: types).weights!;
-    final range = ranges[seat] = Float64List(_combos.length);
-    for (var i = 0; i < range.length; i++) {
-      final (a, b) = _combos[i];
-      if (board.contains(a) || board.contains(b)) continue;
-      range[i] = weights[classOf([a, b])];
-    }
-  }
-
-  final random = Random(1);
-  final rest = [
-    for (var c = 0; c < 52; c++)
-      if (!board.contains(c)) c
-  ];
-  final added = List.filled(view.stacks.length, 0);
-  for (final e in view.events) {
-    added[e.seat] += e.added;
-  }
-  final hand = HoldemHand(
-      stacks: [
-        for (var s = 0; s < added.length; s++) view.stacks[s] + added[s]
-      ],
-      button: view.button,
-      smallBlind: view.smallBlind,
-      bigBlind: view.bigBlind,
-      deck: [...rest.take(12), ...view.board, ...rest.skip(12)]);
-  for (final e in view.events) {
-    if (e.kind == EventKind.blind) continue;
-    while (hand.toAct == null && !hand.finished) {
-      hand.advance();
-    }
-    final range = ranges[e.seat];
-    if (range != null && e.street != Street.preflop) {
-      final other = ranges[seats.firstWhere((s) => s != e.seat)]!;
-      _narrow(hand, e, range, other, random);
-    }
-    hand.act(switch (e.kind) {
-      EventKind.fold => const PlayerAction.fold(),
-      EventKind.check || EventKind.call => const PlayerAction.call(),
-      _ => PlayerAction.raise(e.to),
-    });
-  }
-  return ranges;
-}
-
-/// Weighs every hand in [range] by how often the regular does [e] with it.
-void _narrow(HoldemHand hand, HandEvent e, Float64List range,
-    Float64List other, Random random) {
-  final board = List.of(hand.board);
-  final all = [
-    for (var i = 0; i < range.length; i++)
-      if (!board.contains(_combos[i].$1) && !board.contains(_combos[i].$2)) i
-  ];
-  final equity = Float64List(range.length);
-  final met = Float64List(range.length);
-  for (final full in _runOuts(board, random)) {
-    _meet(full, all, other, (i, win, tie, total) {
-      equity[i] += win + tie / 2;
-      met[i] += total;
-    });
-  }
-  final ahead = Float64List(range.length);
-  _meet(board, all, other, (i, win, tie, total) {
-    ahead[i] = total > 0 ? (win + tie / 2) / total : .5;
-  });
-  for (final i in all) {
-    equity[i] = met[i] > 0 ? equity[i] / met[i] : .5;
-  }
-
-  final ranked = [...all]..sort((a, b) => equity[b].compareTo(equity[a]));
-  final total = ranked.fold(0.0, (sum, i) => sum + range[i]);
-  var above = 0.0;
-  final next = Float64List(range.length);
-  for (var from = 0; from < ranked.length;) {
-    var to = from;
-    var same = 0.0;
-    while (to < ranked.length && equity[ranked[to]] == equity[ranked[from]]) {
-      same += range[ranked[to++]];
-    }
-    final rank = total > 0 ? (above + same / 2) / total : .5;
-    for (; from < to; from++) {
-      final i = ranked[from];
-      if (range[i] == 0) continue;
-      final (a, b) = _combos[i];
-      hand.seats[e.seat].hole = [a, b];
-      final view = TableView.of(hand, e.seat);
-      final share = _shareOf(
-          view, e, RegSpot.known(equity[i], ahead[i], rank));
-      // Nobody plays exactly by the trees.
-      next[i] = range[i] * max(share, .02);
-    }
-    above += same;
-  }
-  range.setAll(0, next);
-}
-
-double _shareOf(TableView view, HandEvent e, RegSpot spot) {
-  final mix =
-      view.opponents.length == 1 ? solvedMix(regSolved, view, spot) : null;
-  if (mix == null) {
-    // Not solved: strong hands bet and raise, and a call needs its price.
-    if (e.isAggressive) return spot.rank < .3 ? 1 : .2;
-    if (e.kind == EventKind.call) return spot.equity >= view.potOdds ? 1 : .1;
-    return spot.rank < .15 ? .5 : 1;
-  }
-  if (view.toCall > 0) return e.isAggressive ? mix[2] : mix[1];
-  if (!e.isAggressive) return mix[0];
-  if (mix.length < 3) return mix[1];
-  final size = e.added / view.pot;
-  return size < .45 ? mix[1] : (size > .6 ? mix[2] : (mix[1] + mix[2]) / 2);
-}
-
-Iterable<List<int>> _runOuts(List<int> board, Random random) sync* {
-  if (board.length == 5) {
-    yield board;
-  } else if (board.length == 4) {
-    for (var c = 0; c < 52; c++) {
-      if (!board.contains(c)) yield [...board, c];
-    }
-  } else {
-    for (var n = 0; n < 40; n++) {
-      yield runOut(board, CardSet(board), random);
-    }
-  }
-}
-
-/// Tells for each hand how much of [other] it beats, ties and meets at all.
-void _meet(List<int> board, List<int> hands, Float64List other,
-    void Function(int hand, double win, double tie, double total) tell) {
-  final scores = <int, int>{};
-  for (final i in hands) {
-    final (a, b) = _combos[i];
-    if (board.contains(a) || board.contains(b)) continue;
-    scores[i] = evaluate([a, b, ...board]);
-  }
-  final order = scores.keys.toList()
-    ..sort((a, b) => scores[a]!.compareTo(scores[b]!));
-  final table = _Showdown(order, [for (final i in order) scores[i]!]);
-  final reach = Float64List(order.length);
-  for (var n = 0; n < order.length; n++) {
-    reach[n] = other[order[n]];
-  }
-  table.run(reach, (n, win, tie, total) => tell(order[n], win, tie, total));
 }
 
 /// Compares hands sorted from weak to strong with all the hands of the other
 /// player in one go, leaving out those that share a card.
 class _Showdown {
   _Showdown(List<int> order, List<int> scores)
-      : first = Uint8List.fromList([for (final c in order) _combos[c].$1]),
-        second = Uint8List.fromList([for (final c in order) _combos[c].$2]) {
+      : first = Uint8List.fromList([for (final c in order) combos[c].$1]),
+        second = Uint8List.fromList([for (final c in order) combos[c].$2]) {
     for (var n = 0; n < scores.length;) {
       var to = n;
       while (to < scores.length && scores[to] == scores[n]) {
@@ -302,10 +133,10 @@ class _River {
     final villain = view.opponents.single;
     most = min(bets[0] + view.stack, bets[1] + view.stacks[villain]);
     final scores = <int, int>{
-      for (var i = 0; i < _combos.length; i++)
-        if (!view.board.contains(_combos[i].$1) &&
-            !view.board.contains(_combos[i].$2))
-          i: evaluate([_combos[i].$1, _combos[i].$2, ...view.board])
+      for (var i = 0; i < combos.length; i++)
+        if (!view.board.contains(combos[i].$1) &&
+            !view.board.contains(combos[i].$2))
+          i: evaluate([combos[i].$1, combos[i].$2, ...view.board])
     };
     order = scores.keys.toList()
       ..sort((a, b) => scores[a]!.compareTo(scores[b]!));

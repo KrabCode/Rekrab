@@ -31,10 +31,11 @@ HoldemHand deal(String hole, [String board = '']) {
   );
 }
 
-Decision grade(HoldemHand h, PlayerAction action) => review(
+Decision grade(HoldemHand h, PlayerAction action,
+        [PlayerType others = PlayerType.nit]) => review(
     TableView.of(h, h.toAct!),
     action,
-    [null, ...List.filled(5, PlayerType.nit)],
+    [null, ...List.filled(5, others)],
     Random(1));
 
 /// Seat 3 opens, only the big blind calls and then bets the river.
@@ -138,7 +139,7 @@ void main() {
     expect(cold.cost, greaterThan(100));
   });
 
-  test('a bet with nothing that gets enough folds is a good bluff', () {
+  test('a bluff is good against a nit and bad against a station', () {
     // The big blind checks the river after calling once before the flop.
     HoldemHand checkedTo(String hole, String board) {
       final h = deal(hole, board)..act(const PlayerAction.raise(25));
@@ -153,12 +154,18 @@ void main() {
     }
 
     final air = checkedTo('6s 5s', 'Ah Kd Qc 9h 2c');
-    final bluff = grade(air, const PlayerAction.raise(18));
+    final bluff = grade(air, const PlayerAction.raise(50));
     expect(bluff.grade, Grade.good);
-    expect(bluff.reason, matches(r'Good bluff: \d+% folds, \d+% needed\.$'));
+    expect(bluff.reason, matches(r'Good bluff: \d+% folds, \d+% needed\.'));
     expect(grade(air, call).reason, isNot(contains('Good bluff')));
+    final wasted = grade(air, const PlayerAction.raise(50), PlayerType.station);
+    expect(wasted.grade, isNot(Grade.good));
+    expect(wasted.reason, contains('Stations call too much.'));
+    expect(bluff.reason, contains('Nits fold too much.'));
+    expect(grade(air, const PlayerAction.raise(50), PlayerType.reg).reason,
+        isNot(anyOf(contains('Nits'), contains('Stations'))));
     final value = checkedTo('As Ad', 'Ah Kd Qc 9h 2c');
-    expect(grade(value, const PlayerAction.raise(18)).reason,
+    expect(grade(value, const PlayerAction.raise(50)).reason,
         isNot(contains('bluff')));
   });
 
@@ -353,6 +360,43 @@ void main() {
         endsWith("Villain's later bets cost more than a call wins. "
             'Raising gets enough folds.'));
     expect(d.reason, isNot(contains('price')));
+  });
+
+  test('checking the flop to a regular who raised is always good', () {
+    Grade check(PlayerType type, {bool raised = false}) {
+      final h = deal('Ks Qh', 'Jc As Th');
+      if (raised) {
+        h.act(const PlayerAction.raise(25));
+        for (var i = 0; i < 2; i++) {
+          h.act(fold);
+        }
+        h.act(call); // The button.
+        h
+          ..act(fold)
+          ..act(fold)
+          ..advance();
+      } else {
+        h.act(call);
+        h.act(const PlayerAction.raise(40));
+        for (var i = 0; i < 4; i++) {
+          h.act(fold);
+        }
+        h
+          ..act(call)
+          ..advance();
+      }
+      final view = TableView.of(h, 3);
+      expect(h.toAct, 3);
+      final options = optionsFor(view, call);
+      return judge(view, call, options, [
+        for (final o in options) List.filled(100, o.move == Move.call ? 0.0 : 90.0)
+      ], [null, ...List.filled(5, type)], Random(1))
+          .grade;
+    }
+
+    expect(check(PlayerType.reg), Grade.good);
+    expect(check(PlayerType.station), Grade.blunder);
+    expect(check(PlayerType.reg, raised: true), Grade.blunder);
   });
 
   group('continuation bets', () {

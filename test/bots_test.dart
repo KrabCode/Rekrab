@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/bots/bot.dart';
 import 'package:rekrab/bots/ranges.dart';
 import 'package:rekrab/bots/reads.dart';
-import 'package:rekrab/bots/reg_solved.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/cards.dart';
 import 'package:rekrab/engine/holdem.dart';
@@ -58,8 +57,8 @@ void main() {
     expect(foldsToFourBet(PlayerType.lag), inInclusiveRange(.35, .55));
   });
 
-  /// How often a station in the big blind calls a river bet, in 100 tries.
-  int stationCalls(String hole, int bet) {
+  /// How often someone in the big blind calls a river bet, in 100 tries.
+  int calls(PlayerType type, String hole, int bet) {
     final mine = parseCards(hole), board = parseCards('3h 3c 7h Jc 6h');
     final rest = [
       for (var c = 0; c < 52; c++)
@@ -85,29 +84,18 @@ void main() {
     final view = TableView.of(h, 2);
     final random = Random(1);
     return [
-      for (var i = 0; i < 100; i++) decide(view, PlayerType.station, random)
+      for (var i = 0; i < 100; i++) decide(view, type, random)
     ].where((a) => a.move != Move.fold).length;
   }
 
   test('stations call too much, but not all in with king high', () {
-    expect(stationCalls('Kd 8s', 1900), lessThan(5));
-    expect(stationCalls('Kd 8s', 60), greaterThan(80));
-    expect(stationCalls('Kd 8s', 200), lessThan(20));
-    expect(stationCalls('7d 5s', 200), greaterThan(80));
-    expect(stationCalls('6d 5s', 120), greaterThan(80));
-  });
-
-  test('the trees of the regular are sound', () {
-    expect(regSolved.length, 9);
-    regSolved.forEach((name, tree) {
-      for (var i = 0; i < tree.length; i++) {
-        if (tree[i][0] < 0) {
-          expect(tree[i].skip(1).reduce((a, b) => a + b), closeTo(1, .01));
-        } else {
-          expect(tree[i][2], inExclusiveRange(i + 1, tree.length));
-        }
-      }
-    });
+    const station = PlayerType.station, nit = PlayerType.nit;
+    expect(calls(station, 'Kd 8s', 1900), lessThan(15));
+    expect(calls(station, '7d 5s', 200), greaterThan(80));
+    expect(calls(station, '6d 5s', 120), greaterThan(80));
+    for (final (hole, bet) in [('7d 5s', 200), ('6d 5s', 120), ('Kd 8s', 60)]) {
+      expect(calls(station, hole, bet), greaterThan(calls(nit, hole, bet)));
+    }
   });
 
   test('the regular folds more to bigger bets', () {

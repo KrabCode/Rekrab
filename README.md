@@ -53,9 +53,11 @@ Everyone at the table is a Reg until you turn on **Opponent types** in the main 
 except at 10/20, where all five stay Regs. You can pick other types for each stake, and the coach grades you
 against the types you are playing.
 
-- **Station** calls far too much, **Nit** plays few hands, **TAG** is tight and aggressive, **LAG** is loose and aggressive.
-- **Reg** plays close to theory: solved ranges before the flop, and habits learned from a solver after it. It never
-  adjusts to you, and it is the hardest type to exploit.
+- **Reg** plays close to theory: solved ranges before the flop, and a small neural network that learned from a solver
+  after it. It never adjusts to you, and it is the hardest type to exploit.
+- The others have their own starting hands, and after the flop they are the Reg with a bad habit. **Station** calls far
+  too much, **Nit** folds too much and rarely bluffs, **TAG** is tight and aggressive with small leaks, and **LAG** bets,
+  raises and bluffs too much.
 
 ## Stats
 
@@ -73,26 +75,34 @@ more than one good move are Good either way. Against a raiser who plays much tig
 a range like theirs is used instead, and calling with a pair is always fine unless the raiser is a Reg. Limped pots, and
 raises from a Nit who re-raises, use simple charts or a ranking of all starting hands.
 
-**After the flop**, and before it when a call costs a large part of your stack, every option is played out:
+**After the flop against one Reg**, a neural network answers what folding, checking or calling, and each bet size is worth.
+It learned that from a solver. The grade is how much your choice loses against the best option, as a share of the pot: up
+to 3% is Good, up to 8% Close, up to 25% a Mistake, and more is a Blunder. A move that the solver itself makes more than 15% of
+the time is Good too, and so is checking the flop to a Reg who raised before it. **Coach** in the settings sets how closely it looks:
+
+- **Fast** asks one quick network.
+- **Medium** first works out which hands you both could still have after everything you did. Then three networks judge
+  each option, and the mildest grade counts.
+- **Accurate** looks at more hands and boards, and on the river it also solves the hand and takes the middle of both.
+
+**After the flop against anyone else**, and before it when a call costs a large part of your stack, every option is played out:
 
 1. The options are folding, checking or calling, betting 33%, 67% or 100% of the pot, all in when that is not far above
    the pot, and the size you chose.
 2. Opponents are dealt hands that fit their type and what they have done so far.
-3. The rest of the hand is played up to 800, 2400 or 8000 times for each option, depending on **Coach** in the settings,
-   with the same cards for every option. It stops early once the grade is clear. Opponents play like the bots, and you
-   carry on as a solid tight-aggressive player, or as a Reg when only Regs are left.
+3. The rest of the hand is played up to 800, 2400 or 8000 times for each option, depending on **Coach**, with the same
+   cards for every option. It stops early once the grade is clear. Opponents play like their types. Against one of them
+   you carry on in the way that wins the most from that type.
 4. The grade is how many chips your choice loses on average against the best option, as a share of the pot: up to 5% is
    Good, up to 15% Close, up to 40% a Mistake, and more is a Blunder. A gap that could be chance does not count.
 
-**The river against one Reg** is solved instead. No more cards come, so Rekrab works out which hands you both could have
-from how a Reg plays them, and finds balanced play for all of them at once, in about a second. The first 5% of the pot
-does not count there, because those hands are still a guess.
+When an opponent's type is the reason for a grade, the coach says so.
 
 A bet with a weak hand is called a good bluff when it earns at least as much as not betting, and opponents fold
 often enough to pay for it. Other weak bets that are graded Good are just called a bluff.
 
-Clear mistakes are reliable, close spots are not. Apart from that river, this is not a solver: it finds what works against these opponents,
-not balanced play that nobody could exploit.
+Clear mistakes are reliable, close spots are not. Against a Reg the coach goes by theory. Against the other types it finds
+what works against them, not balanced play that nobody could exploit. Pots with several players are the least certain.
 
 ## Preflop solutions
 
@@ -108,50 +118,42 @@ only ships what was learned from it. Nothing learns while you play.
 **Before the flop** there are few enough spots to store the answers. `tool/solve_preflop.dart` solves the game twice, and
 saves how often each of the 169 kinds of hands calls and raises in 140 spots, and what that is worth.
 
-**After the flop** there are far too many boards for that, so the Reg was given habits instead, copied from
-the solver during development:
+**After the flop** there are far too many boards for that, so small neural networks learned from the solver instead:
 
-1. `tool/solve_postflop.dart` solves flops in common heads-up pots, with the hands a Reg would really have there. It
-   follows lines through each one and saves what the solver does with thousands of hands: 89 flops so far.
-2. `tool/tune_reg.dart` looks at every saved hand the way the Reg sees it: how strong it is within its own range,
-   position, draws on the board, the size of the bet, and so on.
-3. It grows a small decision tree for each kind of spot, such as facing a bet on the turn. Each leaf holds how often to
-   fold, call or raise with hands like that.
-4. A quarter of the flops are kept out of the training and used as an exam, so the trees cannot just remember boards.
+1. `tool/solve_postflop.dart` solves flops in common heads-up pots, with different stacks and bet sizes, and the hands a
+   Reg would really have there. It follows lines through each one and saves what every move is worth and how often the
+   solver makes it. The networks learned from 456 flops and about 1.1 million decisions.
+2. `tool/value_data.dart` describes each decision in numbers: how the hand does against what the opponent could have, now
+   and on the cards to come, plus position, stacks, bets and the board.
+3. `tool/train_values.py` trains the networks. Every sixth flop is kept out and used as an exam, so they cannot just
+   remember boards.
 
-Bets between two solved sizes are treated as a mix of both. Much bigger bets, and pots with more players, were not solved
-and still use rules written by hand.
+Bets of more than 1.6 times the pot were not solved. There the Reg calls with just enough of its best hands to stop bluffs from paying,
+and the coach works out what such a bet of yours is worth from that. Pots with more players use rules written by hand.
 
-**Checks that did not take part in the training:**
+**Checks:**
 
-- `tool/pokerbench.dart` compares the Reg with solver answers from
+- `tool/check_coach.dart` compares the coach with the solver on flops the networks have never seen. On 186,000 decisions,
+  only 4% of the moves that Medium calls a mistake or worse were really good, and it noticed 96% of the real blunders.
+- `tool/exploit.dart` looks for ways to beat the Reg. It found that the Reg called far too many huge bets, which nothing
+  else had noticed.
+- `tool/pokerbench.dart` compares the coach and the Reg with solver answers from
   [PokerBench](https://huggingface.co/datasets/RZ412/PokerBench).
-- `tool/exploit.dart` looks for ways to beat the Reg. A first version copied the solver well but called every all in, and
-  only this check noticed.
-- `tool/duel.dart` plays the types against each other.
+- `tool/tune_answers.dart` measures what works best against each type, and `tool/duel.dart` plays them against each other.
 
-**The coach** does not follow habits like the Reg. It finds out what each of your options is worth:
-
-- Before the flop it looks up the solver's stored answers. A few rare spots, such as limped pots, use charts made by hand.
-- After the flop it plays your hand out hundreds or thousands of times. It knows how each type of opponent plays, so it
-  can see which option earns the most.
-- On the river against one Reg it solves the hand itself.
-
-`tool/tune_coach.dart` checks how good that is: the solver knows what every option is worth, so it counts how often
-the coach marks down a fine move or lets a bad one through, when everyone plays like a Reg. In 611 flop and turn
-decisions it let through about 1 in 12 clearly bad moves and marked down about 1 in 20 fine ones. In 552 river decisions,
-where it solves the hand itself, it was about 1 in 5 and 1 in 16. Playing those out was worse at both.
+`coach/README.md` has how to improve the coach further, and what did not work.
 
 ## Development
 
 - `lib/engine`: hand evaluator and betting rules, pure Dart
 - `lib/bots`: the five player types, plus the coach that grades your decisions
+- `coach`: how to improve the coach, and what was measured
 - `lib/game`: table flow, history, stats, saving to `%APPDATA%\Rekrab\save.json` and updates
 - `lib/ui`: lobby, table, review and stats screens
 - `lib/l10n.dart`: Czech and Ukrainian
 - `tool/screenshots_test.dart`: takes the screenshots above, with made-up hands
 
-`flutter test` runs everything, including bot simulations (about half a minute).
+`flutter test` runs everything, including bot simulations (a few minutes).
 `dart run tool/duel.dart <seed> <big blind> tag lag` pits two player types against each other.
 `dart run tool/exploit.dart 60 8 .3 1 reg tag` measures how much can be won from each type after the flop, and where.
 

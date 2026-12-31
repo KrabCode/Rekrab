@@ -23,7 +23,7 @@ Future<void> until(bool Function() done) async {
 
 Future<Decision> quickGrader(TableView view, PlayerAction action,
         List<PlayerType?> types, Random random) async =>
-    review(view, action, types, random, rollouts: 5);
+    review(view, action, types, random, rollouts: 5, depth: Depth.quick);
 
 void main() {
   late Directory dir;

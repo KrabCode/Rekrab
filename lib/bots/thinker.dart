@@ -30,13 +30,14 @@ PlayerAction think(TableView view, PlayerType type, List<PlayerType?> types,
   for (var i = 0; i < options.length; i++) {
     if (i == start) continue;
     var sum = 0.0, squares = 0.0;
-    for (var n = 0; n < count; n++) {
+    final played = rollouts[i].length;
+    for (var n = 0; n < played; n++) {
       final gap = rollouts[i][n] - rollouts[start][n];
       sum += gap;
       squares += gap * gap;
     }
-    final gain = sum / count;
-    final error = sqrt(max(0, squares / count - gain * gain) / count);
+    final gain = sum / played;
+    final error = sqrt(max(0, squares / played - gain * gain) / played);
     if (gain > error * caution && gain > bestGain) {
       best = i;
       bestGain = gain;

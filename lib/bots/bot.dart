@@ -7,10 +7,9 @@ import 'reads.dart';
 import 'reg.dart';
 import 'table_view.dart';
 
-/// Lower [effort] thinks faster but less precisely. Knowing the opponents'
-/// [types] sharpens what TAGs, LAGs and nits put them on after the flop.
+/// Lower [effort] thinks faster but less precisely.
 PlayerAction decide(TableView view, PlayerType type, Random random,
-    {double effort = 1, List<PlayerType?>? types}) {
+    {double effort = 1}) {
   final action = view.street == Street.preflop
       ? switch (type) {
           PlayerType.station => _stationPreflop(view, random),
@@ -19,9 +18,7 @@ PlayerAction decide(TableView view, PlayerType type, Random random,
           PlayerType.lag => _preflop(view, looseRanges, random, bluffs: .35, effort: effort),
           PlayerType.reg => _chartPreflop(view, random, effort),
         }
-      : type == PlayerType.reg
-          ? regPostflop(view, random, effort)
-          : _postflop(view, _styles[type]!, random, effort, types);
+      : regPostflop(view, type, random, effort);
   // Never fold for free.
   if (action.move == Move.fold && view.toCall == 0) {
     return const PlayerAction.call();
@@ -155,136 +152,4 @@ List<Read> _preflopReads(TableView view, List<PlayerType?>? types) => [
           readOpponent(view, seat, types: types)
     ];
 
-class _Style {
-  const _Style({
-    required this.iterations,
-    required this.reads,
-    required this.valueBet,
-    required this.valueRaise,
-    required this.continuationBet,
-    required this.riverBluff,
-    required this.bluffRaise,
-    required this.callMargin,
-  });
-
-  final int iterations;
-
-  /// What this type assumes an opponent holds.
-  final Read Function(TableView view, int seat, List<PlayerType?>? types)
-      reads;
-
-  /// Edges run from 0 (a fair share of the pot) to 1 (always winning).
-  final double valueBet;
-  final double valueRaise;
-  final double continuationBet;
-  final double riverBluff;
-  final double bluffRaise;
-
-  /// Extra equity wanted beyond the pot odds. Negative means calling too much.
-  final double callMargin;
-}
-
-Read _read(TableView view, int seat, List<PlayerType?>? types) =>
-    readOpponent(view, seat, types: types);
-
-final _styles = {
-  PlayerType.station: _Style(
-    iterations: 60,
-    reads: (view, _, __) => Read(0, 1, _stationRespect(view)),
-    valueBet: .5,
-    valueRaise: .85,
-    continuationBet: .06,
-    riverBluff: .03,
-    bluffRaise: .01,
-    callMargin: -.04,
-  ),
-  PlayerType.nit: _Style(
-    iterations: 150,
-    reads: (view, seat, types) => Read(
-        0, .45, min(1, readOpponent(view, seat, types: types).strength)),
-    valueBet: .3,
-    valueRaise: .65,
-    continuationBet: .4,
-    riverBluff: .06,
-    bluffRaise: .02,
-    callMargin: .04,
-  ),
-  PlayerType.tag: _Style(
-    iterations: 350,
-    reads: _read,
-    valueBet: .2,
-    valueRaise: .55,
-    continuationBet: .55,
-    riverBluff: .3,
-    bluffRaise: .08,
-    callMargin: .01,
-  ),
-  PlayerType.lag: _Style(
-    iterations: 350,
-    reads: _read,
-    valueBet: .15,
-    valueRaise: .5,
-    continuationBet: .7,
-    riverBluff: .4,
-    bluffRaise: .14,
-    callMargin: 0,
-  ),
-};
-
-/// Stations put opponents on any two cards, and only big bets worry them.
-int _stationRespect(TableView view) {
-  final size = view.toCall / (view.pot - view.toCall);
-  if (view.street == Street.flop) return size >= .95 ? 1 : 0;
-  return size >= .95
-      ? 2
-      : size >= .6
-          ? 1
-          : 0;
-}
-
 int _iterations(int full, double effort) => max(30, (full * effort).round());
-
-PlayerAction _postflop(
-    TableView view, _Style style, Random random, double effort,
-    List<PlayerType?>? types) {
-  final reads = [
-    for (final seat in view.opponents) style.reads(view, seat, types)
-  ];
-  final eq = equity(view.hole, view.board, reads, random,
-      _iterations(style.iterations, effort));
-  final fair = 1 / (reads.length + 1);
-  final edge = (eq - fair) / (1 - fair);
-  final roll = random.nextDouble();
-
-  if (view.toCall == 0) {
-    if (edge > style.valueBet && roll < .85) {
-      final size = edge > .6 ? .75 : .5;
-      return _raiseTo(
-          view, view.potRaiseTo(size + (random.nextDouble() - .5) * .2));
-    }
-    final bluffable = reads.length <= 2 && eq < .45;
-    final bluff = view.street == Street.river
-        ? (eq < .25 ? style.riverBluff : 0)
-        : view.lastAggressor == view.seat
-            ? style.continuationBet
-            : style.riverBluff / 2;
-    if (bluffable && roll < bluff) {
-      return _raiseTo(
-          view, view.potRaiseTo(view.street == Street.flop ? .4 : .65));
-    }
-    return const PlayerAction.call();
-  }
-
-  if (view.canRaise) {
-    if (edge > style.valueRaise && roll < .7) {
-      return _raiseTo(view, view.potRaiseTo(.8));
-    }
-    final drawing = view.street != Street.river && eq > .25 && eq < .45;
-    if (drawing && reads.length == 1 && roll < style.bluffRaise) {
-      return _raiseTo(view, view.potRaiseTo(.8));
-    }
-  }
-  return eq > view.potOdds + style.callMargin
-      ? const PlayerAction.call()
-      : const PlayerAction.fold();
-}

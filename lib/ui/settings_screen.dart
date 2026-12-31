@@ -159,7 +159,7 @@ class SettingsScreen extends StatelessWidget {
                           t(game.effort.label),
                           (v) => game.setEffort(Effort.values[v.round()]),
                           info: t(
-                              'Fast gets 77% of the grades right, Medium 88% and Accurate 93%, compared to a very long count. Medium takes about 3 times as long, Accurate 8 times.'),
+                              'Against a Reg, Fast gets 81% of the grades right and the others 85%, compared to a solver. Accurate is better at finding the best move on the river. Against other types it is 75%, 86% and 93%, compared to a very long count.'),
                         ),
                         _toggle(t('Grade as I play'), game.gradeLive,
                             game.setGradeLive),

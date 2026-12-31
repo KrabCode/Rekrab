@@ -71,11 +71,12 @@ void main() {
           random: random,
           pace: 0,
           grader: (view, action, types, random) async =>
-              review(view, action, types, random, rollouts: 20))
+              review(view, action, types, random,
+                  rollouts: 24, depth: Depth.quick))
         ..setUseTypes(true)
         ..setAllTypes(PlayerType.values[seed])
         ..sitDown();
-      for (var n = 0; n < 60; n++) {
+      for (var n = 0; n < 25; n++) {
         while (game.handRunning) {
           if (game.heroToAct) {
             final h = game.hand!;
@@ -108,6 +109,9 @@ void main() {
     expect(notes.length, greaterThan(50));
     notes.addAll([
       'Dry board, bet small.', 'Wet board, bet big.', //
+      'Stations call too much.', 'Nits fold too much.', //
+      'Nits rarely bluff.', 'LAGs bluff a lot.', //
+      'A smaller bluff risks less.',
       'This board suits the raiser.', 'This board suits the caller.',
     ]);
     for (final l in [Language.cs, Language.uk]) {

@@ -1,14 +1,18 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../engine/cards.dart';
 import '../engine/holdem.dart';
 import 'bot.dart';
 import 'charts.dart';
+import 'habits.dart';
 import 'ranges.dart';
 import 'reads.dart';
 import 'reg.dart';
 import 'river.dart';
+import 'solver_net.dart';
 import 'table_view.dart';
+import 'tracked_ranges.dart';
 
 enum Grade { good, close, mistake, blunder }
 
@@ -133,12 +137,13 @@ class Decision {
 ///
 /// Preflop is compared to charts. Postflop, and for big preflop calls,
 /// every option is played out many times against the opponents' likely hands.
-/// The river against one regular is solved instead.
+/// Against one regular, what a solver learned answers instead.
 Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
-    Random random, {int rollouts = fullRollouts}) {
+    Random random,
+    {int rollouts = fullRollouts, Depth depth = Depth.solved}) {
   if (usesChart(view)) return reviewPreflop(view, action, types);
-  if (canSolveRiver(view, types)) {
-    return reviewRiver(view, action, types, random);
+  if (canAskNet(view, types)) {
+    return reviewByNet(view, action, types, random, depth: depth);
   }
   final options = optionsFor(view, action);
   return judge(
@@ -150,14 +155,134 @@ Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
       random);
 }
 
-Decision reviewRiver(TableView view, PlayerAction action,
-    List<PlayerType?> types, Random random,
-    {RiverSolution? solution, int rounds = riverRounds}) {
+/// Whether the network knows this kind of spot: one regular, after the flop.
+bool canAskNet(TableView view, List<PlayerType?> types) =>
+    view.street != Street.preflop &&
+    view.opponents.length == 1 &&
+    types[view.opponents.single] == PlayerType.reg;
+
+/// How hard the coach looks at a spot against one regular.
+enum Depth {
+  /// Only the quick network.
+  quick,
+
+  /// The networks that know what both could still have.
+  tracked,
+
+  /// The same with more hands and boards, and the river is also solved.
+  solved
+}
+
+Opinions askCoach(TableView view, List<PlayerAction> options, Depth depth) {
+  final opinions = _askNets(view, options, depth);
+  if (!options.any((o) => _isHugeRaise(view, o))) return opinions;
+  final huge = [
+    for (final o in options)
+      _isHugeRaise(view, o) ? _hugeValue(view, o, _regulars) : null
+  ];
+  NetAnswer fixed(NetAnswer answer) => (
+        values: [
+          for (var i = 0; i < options.length; i++) huge[i] ?? answer.values[i]
+        ],
+        mix: [
+          for (var i = 0; i < options.length; i++)
+            huge[i] == null ? answer.mix[i] : 0
+        ],
+        equity: answer.equity,
+      );
+  return (
+    average: fixed(opinions.average),
+    each: [for (final answer in opinions.each) fixed(answer)],
+  );
+}
+
+bool _isHugeRaise(TableView view, PlayerAction action) =>
+    action.move == Move.raise &&
+    isHuge(action.to - view.currentBet, view.pot + view.toCall);
+
+/// What a bet far over the pot is worth: the pot when it gets a fold, and a
+/// showdown when it gets a call.
+double _hugeValue(
+    TableView view, PlayerAction action, List<PlayerType?> types) {
+  final villain = view.opponents.single;
+  final range = _handsOf(view, types);
+  final random = Random(1);
+  final reach = min(action.to, view.bets[villain] + view.stacks[villain]);
+  final risk = reach - view.bets[view.seat];
+  final wins = view.pot + reach - view.bets[villain];
+  var sum = 0.0, all = 0.0;
+  for (var i = 0; i < range.length; i++) {
+    if (range[i] == 0) continue;
+    final folds = _foldsWith(view, action, villain, i, types);
+    final (a, b) = combos[i];
+    var share = 0.0;
+    if (folds < .999) {
+      const boards = 12;
+      final times = view.board.length == 5 ? 1 : boards;
+      for (var n = 0; n < times; n++) {
+        final used = CardSet(view.hole)
+          ..addAll(view.board)
+          ..addAll([a, b]);
+        share += potShare(view.hole, [
+              [b, a]
+            ], runOut(view.board, used, random)) /
+            times;
+      }
+    }
+    sum += range[i] *
+        (folds * view.pot + (1 - folds) * (share * (wins + risk) - risk));
+    all += range[i];
+  }
+  return all == 0 ? 0 : sum / all;
+}
+
+Opinions _askNets(TableView view, List<PlayerAction> options, Depth depth) {
+  if (depth == Depth.quick) {
+    final answer = askNet(view, options, detail: 2);
+    return (average: answer, each: [answer]);
+  }
+  final opinions = askTrackedNets(view, options,
+      detail: depth == Depth.tracked ? 1 : 3);
+  if (depth == Depth.tracked || view.street != Street.river) return opinions;
+  final solved = solveRiver(view, options);
+  // Both are off in their own way, so the middle is closer than either.
+  NetAnswer between(NetAnswer answer) => (
+        values: [
+          for (var i = 0; i < options.length; i++)
+            (answer.values[i] + solved.values[i]) / 2
+        ],
+        mix: answer.mix,
+        equity: solved.equity,
+      );
+  return (
+    average: between(opinions.average),
+    each: [for (final answer in opinions.each) between(answer)],
+  );
+}
+
+/// The mildest grade that any of them gives, so that a mistake is only called
+/// one when nothing speaks for the move.
+Grade mildest(TableView view, Opinions opinions, int chosen) {
+  final pot = view.pot + view.toCall;
+  return [
+    for (final (:values, :mix, equity: _) in [
+      opinions.average,
+      ...opinions.each,
+    ])
+      gradeByNet((values.reduce(max) - values[chosen]) / pot, mix[chosen])
+  ].reduce((a, b) => a.index < b.index ? a : b);
+}
+
+Decision reviewByNet(TableView view, PlayerAction action,
+    List<PlayerType?> types, Random random, {Depth depth = Depth.solved}) {
   final options = optionsFor(view, action);
-  final solved = solution ?? solveRiver(view, options, iterations: rounds);
-  return judge(view, action, options, [for (final v in solved.values) [v]],
-      types, random,
-      knownEquity: solved.equity);
+  final opinions = askCoach(view, options, depth);
+  final (:values, mix: _, :equity) = opinions.average;
+  final chosen = options
+      .indexWhere((o) => o.move == action.move && o.to == action.to);
+  return judge(view, action, options, [for (final v in values) [v]], types,
+      random,
+      known: (equity: equity, grade: mildest(view, opinions, chosen)));
 }
 
 bool usesChart(TableView view) =>
@@ -393,31 +518,111 @@ List<PlayerAction> optionsFor(TableView view, PlayerAction action) {
 Rollouts playOut(TableView view, List<PlayerAction> options,
     List<PlayerType?> types, int seed, int count,
     {PlayerType? self}) {
-  self ??= _selfAgainst(view, types);
   final random = Random(seed);
+  if (self == null &&
+      view.street != Street.preflop &&
+      view.opponents.length == 1) {
+    return _playOutAlone(view, options, types, random, count);
+  }
+  self ??= _selfAgainst(view, types);
   final known = CardSet(view.hole)..addAll(view.board);
   final reads = {
     for (final seat in view.opponents)
       seat: readOpponent(view, seat, types: types)
   };
   final results = [for (final _ in options) <double>[]];
-  for (var n = 0; n < count; n++) {
-    final used = CardSet.of(known);
+  Map<int, List<int>> draw(CardSet used) {
     final holes = <int, List<int>>{};
     // A random order keeps the first seat from always getting first pick.
     for (final seat in [...view.opponents]..shuffle(random)) {
       used.addAll(holes[seat] = reads[seat]!.sample(used, view.board, random));
     }
+    return holes;
+  }
+
+  // Before the flop nearly every hand ends early, so boards are cheap.
+  final each = view.street == Street.preflop ? 1 : handsPerBoard;
+  for (var n = 0; n < max(1, count ~/ each); n++) {
+    final used = CardSet.of(known);
+    final first = draw(used);
     final deck = runOut(view.board, used, random).sublist(view.board.length);
+    final hands = [
+      first,
+      for (var i = 1; i < each; i++) draw(CardSet.of(known)..addAll(deck)),
+    ];
     final luck = random.nextInt(1 << 31);
     for (var o = 0; o < options.length; o++) {
-      results[o].add(options[o].move == Move.fold
-          ? 0
-          : _playOnce(
-              view, options[o], holes, deck, types, self, Random(luck)));
+      var won = 0.0;
+      if (options[o].move != Move.fold) {
+        for (var i = 0; i < each; i++) {
+          won += _playOnce(view, options[o], hands[i], deck, types, self,
+              Random(luck + i));
+        }
+      }
+      results[o].add(won / each);
     }
   }
   return results;
+}
+
+/// Against one opponent, whose hands are known better from all they did. Every
+/// board is played against several hands at once and gives one result, their
+/// average.
+Rollouts _playOutAlone(TableView view, List<PlayerAction> options,
+    List<PlayerType?> types, Random random, int count) {
+  final villain = view.opponents.single, type = types[villain]!;
+  final range = _handsOf(view, types);
+  final results = [for (final _ in options) <double>[]];
+  for (final first in drawHands(range, max(1, count ~/ handsPerBoard), random)) {
+    final used = CardSet(view.hole)
+      ..addAll(view.board)
+      ..addAll(first);
+    final deck = runOut(view.board, used, random).sublist(view.board.length);
+    final holes = [
+      first,
+      for (final h in drawHands(range, handsPerBoard - 1, random))
+        if (!deck.contains(h[0]) && !deck.contains(h[1])) h
+    ];
+    final luck = random.nextInt(1 << 31);
+    for (var o = 0; o < options.length; o++) {
+      var won = 0;
+      if (options[o].move != Move.fold) {
+        for (var n = 0; n < holes.length; n++) {
+          won += _playAlone(
+              view, options[o], villain, holes[n], deck, type, Random(luck + n));
+        }
+      }
+      results[o].add(won / holes.length);
+    }
+  }
+  return results;
+}
+
+const handsPerBoard = 8;
+
+final _regulars = List<PlayerType?>.filled(6, PlayerType.reg);
+
+/// How likely the one opponent holds each hand.
+Float64List _handsOf(TableView view, List<PlayerType?> types) {
+  final range = trackRanges(view, types: types)[view.opponents.single]!;
+  for (var i = 0; i < range.length; i++) {
+    final (a, b) = combos[i];
+    if (view.hole.contains(a) || view.hole.contains(b)) range[i] = 0;
+  }
+  return range;
+}
+
+int _playAlone(TableView view, PlayerAction first, int villain, List<int> hole,
+    List<int> deck, PlayerType type, Random dice) {
+  final hand = view.imagine({villain: hole}, deck)..act(first);
+  while (!hand.finished && !hand.seats[view.seat].folded) {
+    final seat = hand.toAct;
+    seat == null
+        ? hand.advance()
+        : hand.act(playByNet(TableView.of(hand, seat), dice, .25,
+            (seat == villain ? habits : answers)[type]!));
+  }
+  return hand.seats[view.seat].stack - view.stack;
 }
 
 PlayerType _selfAgainst(TableView view, List<PlayerType?> types) =>
@@ -441,18 +646,12 @@ double _playOnce(TableView view, PlayerAction first, Map<int, List<int>> holes,
   return (hand.seats[view.seat].stack - view.stack).toDouble();
 }
 
-/// The share of the pot a solved gap can be off by, since what the opponent
-/// could have is still a guess.
-const solverDoubt = .05;
-
 /// By the share of the pot that [chosen] loses against [best].
-Grade gradeOf(TableView view, List<double> best, List<double> chosen,
-    {bool solved = false}) {
+Grade gradeOf(TableView view, List<double> best, List<double> chosen) {
   // Only count what is unlikely to be luck of the draw.
   final gaps = [for (var n = 0; n < best.length; n++) best[n] - chosen[n]];
   final proven = max(0.0, _mean(gaps) - 2 * _standardError(gaps));
-  return _gradeOfShare(
-      proven / (view.pot + view.toCall) - (solved ? solverDoubt : 0));
+  return _gradeOfShare(proven / (view.pot + view.toCall));
 }
 
 Grade _gradeOfShare(double share) => share <= .05
@@ -460,6 +659,16 @@ Grade _gradeOfShare(double share) => share <= .05
     : share <= .15
         ? Grade.close
         : share <= .40
+            ? Grade.mistake
+            : Grade.blunder;
+
+/// The network is closer than playing out, so the limits are tighter. A move
+/// that the solver mixes in is as good as the best one.
+Grade gradeByNet(double share, double played) => played > .15 || share <= .03
+    ? Grade.good
+    : share <= .08
+        ? Grade.close
+        : share <= .25
             ? Grade.mistake
             : Grade.blunder;
 
@@ -486,7 +695,7 @@ bool isSettled(TableView view, PlayerAction action, List<PlayerAction> options,
 /// Turns finished [rollouts] of [options] into a graded decision.
 Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     Rollouts rollouts, List<PlayerType?> types, Random random,
-    {double? knownEquity}) {
+    {({double equity, Grade grade})? known}) {
   final values = [for (final r in rollouts) _mean(r)];
   final chosen = options
       .indexWhere((o) => o.move == action.move && o.to == action.to);
@@ -495,19 +704,24 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     if (values[i] > values[best]) best = i;
   }
   final cost = values[best] - values[chosen];
-  final grade = gradeOf(view, rollouts[best], rollouts[chosen],
-      solved: knownEquity != null);
+  final grade = checksToRaiser(view, action, types)
+      ? Grade.good
+      : known?.grade ??
+          gradeOf(view, rollouts[best], rollouts[chosen]);
 
   final contenders = view.street == Street.preflop
       ? view.opponents.where((s) => view.preflop.any((e) =>
           e.seat == s && (e.isAggressive || e.kind == EventKind.call)))
       : view.opponents;
-  final eq = knownEquity ?? equity(
+  final eq = known?.equity ??
+      (view.street != Street.preflop && view.opponents.length == 1
+          ? _equityAlone(view, types, random)
+          : equity(
       view.hole,
       view.board,
       [for (final s in contenders) readOpponent(view, s, types: types)],
       random,
-      2500);
+      2500));
 
   return Decision(
     street: view.street,
@@ -518,13 +732,14 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     chosen: actionLabel(view, action),
     best: actionLabel(view, options[grade == Grade.good ? chosen : best]),
     grade: grade,
-    reason: _explain(view, action, options[best], grade, eq,
+    reason: _explain(view, action, options[best], grade, eq, types,
         callValue: values[options.indexWhere((o) => o.move == Move.call)],
         bluff: grade == Grade.good && action.move == Move.raise
             ? _bluff(view, action, eq, types, random,
                 best: _beatsNotBetting(options, values, chosen))
             : null,
-        cbet: _cbet(view, options, rollouts, types, random)),
+        cbet: _cbet(view, options, rollouts, types, random,
+            least: known == null ? 0 : view.pot * .02)),
     cost: grade == Grade.good ? 0 : cost,
     equity: eq,
     options: [
@@ -532,6 +747,33 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
         OptionValue(actionLabel(view, options[i]), values[i])
     ],
   );
+}
+
+double _equityAlone(TableView view, List<PlayerType?> types, Random random) {
+  final hands = drawHands(_handsOf(view, types), 2500, random);
+  return hands.fold(0.0, (sum, h) {
+        final used = CardSet(view.hole)
+          ..addAll(view.board)
+          ..addAll(h);
+        return sum +
+            potShare(view.hole, [h], runOut(view.board, used, random));
+      }) /
+      hands.length;
+}
+
+/// Checking the flop to a regular who raised last before it. The solver does so
+/// with nearly every hand and loses nothing, but the bots call too many bets
+/// they do not expect.
+bool checksToRaiser(
+    TableView view, PlayerAction action, List<PlayerType?> types) {
+  final raiser = view.lastAggressor;
+  return view.street == Street.flop &&
+      view.toCall == 0 &&
+      action.move == Move.call &&
+      raiser != null &&
+      view.opponents.contains(raiser) &&
+      !view.inPositionTo(raiser) &&
+      view.opponents.every((s) => types[s] == PlayerType.reg);
 }
 
 bool _beatsNotBetting(
@@ -555,7 +797,9 @@ const _betBig = 'Wet board, bet big.';
     List<PlayerAction> options,
     Rollouts rollouts,
     List<PlayerType?> types,
-    Random random) {
+    Random random,
+    {double least = 0}) {
+  bool beats(List<double> a, List<double> b) => _beats(a, b, least);
   const nothing = (size: null, suits: null);
   if (view.street != Street.flop ||
       view.toCall > 0 ||
@@ -570,20 +814,20 @@ const _betBig = 'Wet board, bet big.';
   final small = after(PlayerAction.raise(view.potRaiseTo(.33)));
   final big = after(PlayerAction.raise(view.potRaiseTo(.67)));
 
-  if (_beats(check, small) && _beats(check, big)) {
+  if (beats(check, small) && beats(check, big)) {
     return boardShift(view, types, random) < -_shifted
         ? (size: null, suits: 'This board suits the caller.')
         : nothing;
   }
-  if (!_beats(small, check) && !_beats(big, check)) return nothing;
+  if (!beats(small, check) && !beats(big, check)) return nothing;
   // Stations pay big bets on any board, so the board is not the reason.
   final station = types[view.opponents.single] == PlayerType.station;
   return (
     size: station
         ? null
-        : isDry(view.board) && _beats(small, big)
+        : isDry(view.board) && beats(small, big)
             ? _betSmall
-            : isWet(view.board) && _beats(big, small)
+            : isWet(view.board) && beats(big, small)
                 ? _betBig
                 : null,
     suits: boardShift(view, types, random) > _shifted
@@ -592,9 +836,9 @@ const _betBig = 'Wet board, bet big.';
   );
 }
 
-bool _beats(List<double> a, List<double> b) {
+bool _beats(List<double> a, List<double> b, double least) {
   final gaps = [for (var n = 0; n < a.length; n++) a[n] - b[n]];
-  return _mean(gaps) > 2 * _standardError(gaps);
+  return _mean(gaps) > 2 * _standardError(gaps) + least;
 }
 
 /// Three times what chance does to [boardShift]. Even 7-6-5 only shifts .03.
@@ -639,6 +883,9 @@ String? _bluff(TableView view, PlayerAction action, double eq,
 /// How often everyone folds to a bet or raise right away.
 double foldsTo(TableView view, PlayerAction action, List<PlayerType?> types,
     Random random, {int count = 600}) {
+  if (view.street != Street.preflop && view.opponents.length == 1) {
+    return _foldsAlone(view, action, types);
+  }
   final reads = {
     for (final seat in view.opponents)
       seat: readOpponent(view, seat, types: types)
@@ -664,6 +911,31 @@ double foldsTo(TableView view, PlayerAction action, List<PlayerType?> types,
   return folds / count;
 }
 
+double _foldsAlone(
+    TableView view, PlayerAction action, List<PlayerType?> types) {
+  final villain = view.opponents.single;
+  final range = _handsOf(view, types);
+  var folds = 0.0, all = 0.0;
+  for (var i = 0; i < range.length; i++) {
+    if (range[i] == 0) continue;
+    folds += range[i] * _foldsWith(view, action, villain, i, types);
+    all += range[i];
+  }
+  return all == 0 ? 0 : folds / all;
+}
+
+/// How often [villain] folds the hand at [combo] to [action].
+double _foldsWith(TableView view, PlayerAction action, int villain, int combo,
+    List<PlayerType?> types) {
+  final (a, b) = combos[combo];
+  final hand = view.imagine({villain: [b, a]}, const [])..act(action);
+  final reply = TableView.of(hand, villain);
+  final options = regOptions(reply);
+  return withHabit(askNet(reply, options, detail: .5), options,
+          habits[types[villain]]!, reply.pot + reply.toCall)
+      .first;
+}
+
 double _mean(List<double> values) =>
     values.reduce((a, b) => a + b) / values.length;
 
@@ -674,8 +946,40 @@ double _standardError(List<double> values) {
   return sqrt(squares) / values.length;
 }
 
+/// What the one opponent's type has to do with it, if anything.
+String? _typeTip(TableView view, PlayerAction action, PlayerAction best,
+    Grade grade, double eq, List<PlayerType?> types,
+    {required bool bluffed}) {
+  if (view.street == Street.preflop || view.opponents.length != 1) return null;
+  final good = grade == Grade.good;
+  return switch (types[view.opponents.single]) {
+    // Bluffing does not work, and betting for value does.
+    PlayerType.station
+        when !good &&
+            (action.move == Move.raise &&
+                    (best.move != Move.raise || best.to < action.to) &&
+                    eq < .5 ||
+                best.move == Move.raise &&
+                    eq > .5 &&
+                    (action.move != Move.raise || best.to > action.to)) =>
+      'Stations call too much.',
+    PlayerType.nit
+        when good
+            ? bluffed
+            : best.move == Move.raise && action.move != Move.raise && eq < .5 =>
+      'Nits fold too much.',
+    PlayerType.nit
+        when !good && action.move == Move.call && best.move == Move.fold =>
+      'Nits rarely bluff.',
+    PlayerType.lag
+        when !good && action.move == Move.fold && best.move == Move.call =>
+      'LAGs bluff a lot.',
+    _ => null,
+  };
+}
+
 String _explain(TableView view, PlayerAction action, PlayerAction best,
-    Grade grade, double eq,
+    Grade grade, double eq, List<PlayerType?> types,
     {String? bluff,
     required double callValue,
     required ({String? size, String? suits}) cbet}) {
@@ -684,9 +988,11 @@ String _explain(TableView view, PlayerAction action, PlayerAction best,
   final facts = view.toCall > 0
       ? '$win equity, $need needed to call.'
       : '$win equity.';
+  final tip = _typeTip(view, action, best, grade, eq, types,
+      bluffed: bluff != null && bluff.startsWith('Good'));
   if (grade == Grade.good) {
     final size = action.move == Move.raise ? cbet.size : null;
-    return [facts, bluff, size ?? cbet.suits].nonNulls.join(' ');
+    return [facts, bluff, tip, size ?? cbet.suits].nonNulls.join(' ');
   }
 
   final advice = switch ((action.move, best.move)) {
@@ -709,7 +1015,9 @@ String _explain(TableView view, PlayerAction action, PlayerAction best,
     (Move.raise, Move.raise) => action.to > best.to
         ? cbet.size == _betSmall
             ? _betSmall
-            : 'Smaller keeps worse hands in.'
+            : eq < .35
+                ? 'A smaller bluff risks less.'
+                : 'Smaller keeps worse hands in.'
         : cbet.size == _betBig
             ? _betBig
             : 'Bigger earns more.',
@@ -719,5 +1027,5 @@ String _explain(TableView view, PlayerAction action, PlayerAction best,
     _ => '',
   };
   final suits = action.move != best.move ? cbet.suits : null;
-  return [facts, advice, suits].nonNulls.join(' ').trim();
+  return [facts, advice, tip, suits].nonNulls.join(' ').trim();
 }

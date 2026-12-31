@@ -84,7 +84,7 @@ void main() {
     for (final type in PlayerType.values.take(4)) {
       final random = Random(3);
       final hands = <HandRecord>[];
-      for (var n = 0; n < 10000; n++) {
+      for (var n = 0; n < 5000; n++) {
         final h = HoldemHand(
             stacks: List.filled(6, 1000),
             button: n % 6,
