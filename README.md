@@ -84,8 +84,12 @@ how closely it looks:
 - **Fast** asks one quick network.
 - **Medium** first works out which hands you both could still have after everything you did. Then three networks judge
   each option, and the mildest grade counts.
-- **Accurate** looks at more hands and boards, and on the river against one Reg it also solves the hand and takes the
-  middle of both.
+- **Accurate** looks at more hands and boards, and on the river against one Reg it also solves the street from its start
+  and takes the middle of both.
+
+**On the river against one opponent of another type** nothing is left to chance. The coach solves the street with every
+hand both of you could have, gives the opponent their type's bad habit, and works out exactly what each option earns.
+The opponents play the river the same way, so they have no holes there that theory would not have.
 
 **After the flop against anyone else**, and before it when a call costs a large part of your stack, every option is played out:
 
@@ -104,8 +108,7 @@ A bet with a weak hand is called a good bluff when it earns at least as much as 
 often enough to pay for it. Other weak bets that are graded Good are just called a bluff.
 
 Clear mistakes are reliable, close spots are not. Against a Reg the coach goes by theory. Against the other types it finds
-what works against them, not balanced play that nobody could exploit. The river, and pots with several
-players, are the least certain.
+what works against them, not balanced play that nobody could exploit. Pots with several players are the least certain.
 
 ## Preflop solutions
 
@@ -141,6 +144,8 @@ the others learned heads-up, and work with any number of players.
 
 - `tool/check_coach.dart` compares the coach with the solver on boards the networks have never seen. Only 3 to 4% of
   the moves that Medium calls a mistake or worse were really good, heads-up, after all ins and with three players.
+- `tool/find_flaws.dart` sorts solved spots by street, bets, board and hand, and lists where the opponents and the coach
+  are the furthest from the solver. An average hides what is rare.
 - `tool/exploit.dart` looks for ways to beat the Reg. It found that the Reg called far too many huge bets, which nothing
   else had noticed.
 - `tool/pokerbench.dart` compares the coach and the Reg with solver answers from

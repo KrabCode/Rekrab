@@ -2,7 +2,8 @@
 several to tracked_net_weights.dart.
 
 python tool/save_net.py <net>.npz
-python tool/save_net.py river <net>.npz
+python tool/save_net.py late <turn>.npz <river>.npz <tracked turn>.npz... <tracked river>.npz...
+  As many tracked ones for the turn as for the river.
 python tool/save_net.py tracked <net>.npz...
 python tool/save_net.py crowd <net>.npz
 python tool/save_net.py tracked_crowd <net>.npz...
@@ -35,8 +36,14 @@ if kind.startswith('tracked'):
     nets = ',\n'.join(text(p) for p in sys.argv[2:])
     name = 'Crowd' if kind == 'tracked_crowd' else ''
     save(kind + '_net_weights', f'const tracked{name}NetWeights = [\n{nets},\n];\n')
-elif kind == 'river':
-    save('river_net_weights', f'const riverNetWeights =\n{text(sys.argv[2])};\n')
+elif kind == 'late':
+    turn, river, *tracked = sys.argv[2:]
+    half = len(tracked) // 2
+    body = f'const turnNetWeights =\n{text(turn)};\n\nconst riverNetWeights =\n{text(river)};\n'
+    for name, nets in ('Turn', tracked[:half]), ('River', tracked[half:]):
+        some = ',\n'.join(text(p) for p in nets)
+        body += f'\nconst tracked{name}NetWeights = [\n{some},\n];\n'
+    save('late_net_weights', body)
 elif kind == 'crowd':
     save('crowd_net_weights', f'const crowdNetWeights =\n{text(sys.argv[2])};\n')
 else:

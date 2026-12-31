@@ -37,14 +37,13 @@ const words = <String, (String, String)>{
 
   // Patch notes
   'New in {}': ('Novinky ve verzi {}', 'Нове у версії {}'),
-  'The coach grades the river much better, most of all on Accurate.': (
-    'Kouč mnohem líp hodnotí river, nejvíc při nejpřesnějším nastavení.',
-    'Тренер набагато краще оцінює river, найбільше на найточнішому рівні.'
+  'The coach is right more often on the turn and the river, most of all on Accurate.': (
+    'Kouč se častěji trefuje na turnu a riveru, nejvíc na přesný úrovni.',
+    'Тренер частіше має рацію на turn і river, найбільше на точному рівні.'
   ),
-  'The opponents play the river better, and they are harder to bluff with raises over raises.':
-      (
-    'Soupeři hrajou líp river a hůř se blafujou raisem na raise.',
-    'Суперники краще грають river, і їх важче збити raise на raise.'
+  'Opponents work out the river properly, so they no longer fold very strong hands there.': (
+    'Soupeři si river pořádně spočítaj, takže tam už nezahazujou hodně silný ruce.',
+    'Суперники як слід прораховують river і вже не скидають там дуже сильні руки.'
   ),
   'What is new shows up here after an update.': (
     'Po aktualizaci se tu ukážou novinky.',
@@ -121,9 +120,9 @@ const words = <String, (String, String)>{
   'Fast': ('Rychlej', 'Швидкий'),
   'Medium': ('Střední', 'Середній'),
   'Accurate': ('Přesnej', 'Точний'),
-  'Against one Reg, Fast gets 81% of the grades right and the others 84%, compared to a solver. Against several Regs all three get about 75%. Against other types it is 73%, 82% and 87%, compared to a very long count.': (
-    'Proti jednomu Regovi trefí rychlej 81 % hodnocení a ostatní 84 %, oproti solveru. Proti víc Regům trefí všechny kolem 75 %. Proti ostatním typům je to 73 %, 82 % a 87 %, oproti hodně dlouhýmu počítání.',
-    'Проти одного Reg швидкий вгадує 81 % оцінок, а решта 84 %, якщо порівняти із солвером. Проти кількох Reg усі три вгадують близько 75 %. Проти інших типів це 73 %, 82 % і 87 %, якщо порівняти з дуже довгим підрахунком.',
+  'How long the coach thinks about your moves after the flop. Slower levels are right more often.\n\nAgainst one Reg, it checks your move against what it learned from a poker solver. Fast gives the same grade as the solver 81% of the time, Medium 85% and Accurate 86%. With several Regs in the pot it is about 75% on every level.\n\nAgainst other types, it tries out every option many times to see which one earns the most against them. Slower levels try more often, so luck matters less.\n\nBefore the flop, all levels are the same.': (
+    'Jak dlouho kouč přemejšlí o tvejch tazích po flopu. Pomalejší úrovně se trefujou častěji.\n\nProti jednomu Regovi porovnává tvůj tah s tím, co se naučil od pokerovýho solveru. Rychlej dá stejný hodnocení jako solver v 81 % případů, střední v 85 % a přesnej v 86 %. S víc Regama v potu je to na všech úrovních kolem 75 %.\n\nProti ostatním typům zkouší každou možnost mnohokrát a hledá, která proti nim vydělá nejvíc. Pomalejší úrovně zkoušejí víckrát, takže tolik nezáleží na štěstí.\n\nPřed flopem jsou všechny úrovně stejný.',
+    'Скільки тренер думає над твоїми ходами після flop. Повільніші рівні частіше мають рацію.\n\nПроти одного Reg він порівнює твій хід із тим, чого навчився від покерного солвера. Швидкий дає ту саму оцінку, що й солвер, у 81 % випадків, середній у 85 %, точний у 86 %. Коли в банку кілька Reg, усі рівні вгадують близько 75 %.\n\nПроти інших типів він багато разів пробує кожен варіант і шукає, який заробляє проти них найбільше. Повільніші рівні пробують частіше, тож удача важить менше.\n\nДо flop усі рівні однакові.',
   ),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
   'Result pause': ('Pauza na výsledek', 'Пауза на результат'),

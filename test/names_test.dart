@@ -187,7 +187,7 @@ void main() {
     expect(find.textContaining('at the cost of battery'), findsNothing);
     await tester.tap(find.byIcon(Icons.info_outline).last);
     await tester.pump();
-    expect(find.textContaining('82% and 87%'), findsOneWidget);
+    expect(find.textContaining('Medium 85% and Accurate 86%'), findsOneWidget);
     await shot('coach');
     await tester.pumpAndSettle(const Duration(seconds: 1));
     await tester.tap(find.text('Keys'));

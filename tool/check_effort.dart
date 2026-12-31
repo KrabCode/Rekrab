@@ -9,6 +9,8 @@ import 'dart:math';
 import 'package:rekrab/bots/bot.dart';
 import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/reg.dart';
+import 'package:rekrab/bots/river.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/holdem.dart';
 
@@ -93,6 +95,13 @@ List<_Spot> _run(int seconds, int seed) {
 (int, int) _grade(TableView view, PlayerAction action,
     List<PlayerAction> options, List<PlayerType?> types, int hands, Random random) {
   final watch = Stopwatch()..start();
+  if (canSolve(view)) {
+    final depth = _levels.values.toList().indexOf(hands);
+    final solver = RiverSolver(view, options, types: types)
+      ..run(depth < 0 ? 1200 : riverRoundsFor(Depth.values[depth]));
+    final grade = reviewRiver(view, action, types, random, solver).grade;
+    return (grade.index, watch.elapsedMilliseconds);
+  }
   final all = [for (final _ in options) <double>[]];
   var played = 0;
   do {

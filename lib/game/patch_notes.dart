@@ -6,8 +6,8 @@ const patchNotes = <(String, List<String>)>[
   (
     '1.4.0',
     [
-      'The coach grades the river much better, most of all on Accurate.',
-      'The opponents play the river better, and they are harder to bluff with raises over raises.',
+      'The coach is right more often on the turn and the river, most of all on Accurate.',
+      'Opponents work out the river properly, so they no longer fold very strong hands there.',
       'What is new shows up here after an update.',
     ]
   ),

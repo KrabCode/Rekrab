@@ -121,7 +121,7 @@ void _narrow(HoldemHand hand, HandEvent e, Float64List range, Habit habit) {
   final at = options.indexWhere((o) => o.move == done.move && o.to == done.to);
   final hole = hand.seats[e.seat].hole;
   // Together such hands are too rare to matter, and there are many.
-  final least = range.reduce(max) * .003;
+  final least = range.reduce(max) * .001;
   for (var i = 0; i < range.length; i++) {
     if (range[i] == 0) continue;
     if (range[i] < least) {

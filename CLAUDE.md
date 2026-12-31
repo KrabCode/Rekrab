@@ -21,6 +21,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Release: bump `version` in `pubspec.yaml` (both parts), check, screenshots, build, run
   `pwsh tool/package.ps1`, push, then `gh release create vX.Y.Z` with the zip.
 - Pushing and releasing need the owner's go-ahead.
+- Every release needs an entry in `lib/game/patch_notes.dart`, translated in `l10n.dart`.
+  It shows once after an update.
 - The app updates itself from the latest GitHub release (`lib/game/updater.dart`).
   It needs the tag `vX.Y.Z`, a zip ending in `-windows-x64.zip` and a `Rekrab`
   folder inside, so keep those names. The version inside has to match the tag.
@@ -95,6 +97,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   worth. They learned from GTOpen, `solver_net.dart`. There are others for several
   opponents, who count as one with the best of their hands. The river solver
   (`river.dart`, CFR+) is averaged in on Accurate, against one Reg only.
+- Heads-up rivers against other types are solved too, with the type's habit on top,
+  and the opponents play them the same way (`askReg`). It starts at the beginning of
+  the river: starting at the decision trusted the networks about earlier bets.
 - Against others it deals hands that fit all their actions, plays every option to
   the end many times and grades the chips lost against the best one. A gap has to
   be bigger than chance to count.
@@ -140,6 +145,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   for the river, made by
   `tool/solve_postflop.dart`, `value_data.dart`, `train_values.py` and `save_net.py`.
   Never edit them by hand.
+- `tool/find_flaws.dart` lists kinds of spots where the bots or the coach are far from
+  the solver. Run it after changing the networks: averages hid full houses folding.
 - `tool/exploit.dart` learns the best answers to a type and scores them on other
   deals, after the flop only. Run it after changing the networks. Compare versions
   with the same number of hands, since more hands teach it more.

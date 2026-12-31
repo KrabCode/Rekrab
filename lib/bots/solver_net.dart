@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import '../engine/holdem.dart';
 import 'crowd_net_weights.dart';
 import 'net_weights.dart';
-import 'river_net_weights.dart';
+import 'late_net_weights.dart';
 import 'tracked_crowd_net_weights.dart';
 import 'tracked_net_weights.dart';
 import 'tracked_ranges.dart';
@@ -36,8 +36,12 @@ NetAnswer askNet(TableView view, List<PlayerAction> options,
         [...spotFeatures(view, field, hand), ...crowdFeatures(view, field)],
         hand.first);
   }
-  return _answer(view, options, view.street == Street.river ? _riverNet : _net,
-      spotFeatures(view, field, hand), hand.first);
+  final spot = spotFeatures(view, field, hand);
+  final late = _lateNets[view.street];
+  return late == null
+      ? _answer(view, options, _net, spot, hand.first)
+      : _answer(view, options, late, [...spot, ...lateFeatures(view, field)],
+          hand.first);
 }
 
 /// Slower and closer. These also know what everyone could still have after
@@ -51,14 +55,16 @@ Opinions askTrackedNets(TableView view, List<PlayerAction> options,
       hands: (120 * detail).round(), deals: (60 * detail).round());
   final hand = later.handFeatures(view.hole);
   final crowd = view.opponents.length > 1;
+  final late = crowd ? null : _trackedLateNets[view.street];
   final spot = [
     ...spotFeatures(view, field, field.handFeatures(view.hole)),
     ...later.shape,
     ...hand,
     if (crowd) ...crowdFeatures(view, field),
+    if (late != null) ...lateFeatures(view, later),
   ];
   final each = [
-    for (final net in crowd ? _trackedCrowdNets : _trackedNets)
+    for (final net in late ?? (crowd ? _trackedCrowdNets : _trackedNets))
       _answer(view, options, net, spot, hand.first)
   ];
   List<double> mean(List<double> Function(NetAnswer) of) => [
@@ -115,9 +121,17 @@ RangeField _fieldFor(TableView view, double detail, Random random) {
 
 final _net = _Net(netWeights);
 
-/// Raises over raises are rare on the river, and one network for all streets
-/// hardly learned them.
-final _riverNet = _Net(riverNetWeights);
+/// Heads-up the turn and the river have their own, which know more about bets
+/// on the street and the best hands there. One network for all streets hardly
+/// learned raises over raises.
+final _lateNets = {
+  Street.turn: _Net(turnNetWeights),
+  Street.river: _Net(riverNetWeights),
+};
+final _trackedLateNets = {
+  Street.turn: [for (final text in trackedTurnNetWeights) _Net(text)],
+  Street.river: [for (final text in trackedRiverNetWeights) _Net(text)],
+};
 final _trackedNets = [for (final text in trackedNetWeights) _Net(text)];
 final _crowdNet = _Net(crowdNetWeights);
 final _trackedCrowdNets = [

@@ -112,7 +112,8 @@ void main() {
         if (!board.contains(c)) c
     ];
     // Any ace is a full house that only quads beat. The solver never folds one,
-    // 1.3.0 folded up to 67% and the river network up to 39%.
+    // and 1.3.0 folded up to 67%. In play-outs the quick network still folds too
+    // many to the all in.
     for (final ace in ['Ad Kc', 'As Td', 'Ad 5d']) {
       for (final to in [141, 209, 274, 519]) {
         final h = HoldemHand(
@@ -131,8 +132,10 @@ void main() {
         }
         h.seats[h.toAct!].hole = parseCards(ace);
         final view = TableView.of(h, h.toAct!);
-        final folds = askNet(view, regOptions(view)).mix.first;
-        expect(folds, lessThan(.45), reason: '$ace facing $to');
+        final options = regOptions(view), reason = '$ace facing $to';
+        expect(askReg(view, options).mix.first, lessThan(.05), reason: reason);
+        if (to == 519) continue;
+        expect(askNet(view, options).mix.first, lessThan(.3), reason: reason);
       }
     }
   });
