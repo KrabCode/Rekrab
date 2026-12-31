@@ -14,6 +14,7 @@ import '../l10n.dart';
 import 'grading.dart';
 import 'hand_record.dart';
 import 'keybinds.dart';
+import 'patch_notes.dart';
 import 'save_file.dart' if (dart.library.js_interop) 'save_file_web.dart';
 
 class Stakes {
@@ -70,6 +71,16 @@ class Game extends ChangeNotifier {
 
   /// Instead of the coach, for tests.
   final Grader? grader;
+
+  /// The version whose notes were shown last. New players have nothing to see.
+  String _notesSeen = patchNotes.first.$1;
+
+  List<(String, List<String>)> get newNotes => notesAfter(_notesSeen);
+
+  void sawNotes() {
+    _notesSeen = patchNotes.first.$1;
+    save?.write(_toJson());
+  }
 
   /// Everything the hero owns, at the table or not, as of the last hand.
   int stack = bankroll;
@@ -726,6 +737,7 @@ class Game extends ChangeNotifier {
   }
 
   Map<String, dynamic> _toJson() => {
+        'notesSeen': _notesSeen,
         'stack': stack,
         'stakes': stakesIndex,
         // Versions before 1.0.35 need this one.
@@ -762,6 +774,7 @@ class Game extends ChangeNotifier {
       };
 
   void _fromJson(Map<String, dynamic> j) {
+    _notesSeen = j['notesSeen'] as String? ?? beforeNotes;
     stack = j['stack'] as int;
     stakesIndex = j['stakes'] as int;
     if (j['lineups'] case final List saved) {

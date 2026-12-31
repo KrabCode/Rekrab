@@ -35,6 +35,22 @@ const words = <String, (String, String)>{
   'Settings': ('Nastavení', 'Налаштування'),
   'Stats': ('Statistiky', 'Статистика'),
 
+  // Patch notes
+  'New in {}': ('Novinky ve verzi {}', 'Нове у версії {}'),
+  'The coach grades the river much better, most of all on Accurate.': (
+    'Kouč mnohem líp hodnotí river, nejvíc při nejpřesnějším nastavení.',
+    'Тренер набагато краще оцінює river, найбільше на найточнішому рівні.'
+  ),
+  'The opponents play the river better, and they are harder to bluff with raises over raises.':
+      (
+    'Soupeři hrajou líp river a hůř se blafujou raisem na raise.',
+    'Суперники краще грають river, і їх важче збити raise на raise.'
+  ),
+  'What is new shows up here after an update.': (
+    'Po aktualizaci se tu ukážou novinky.',
+    'Після оновлення тут з’являтимуться новини.'
+  ),
+
   // Stats
   'Style': ('Styl', 'Стиль'),
   'Raises over calls': ('Raise vs. call', 'Raise чи call'),

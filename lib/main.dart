@@ -13,6 +13,7 @@ import 'game/updater.dart';
 import 'game/window.dart';
 import 'ui/lobby_screen.dart';
 import 'ui/mouse_navigation.dart';
+import 'ui/patch_notes_dialog.dart';
 import 'ui/theme.dart';
 import 'ui/zoom.dart';
 
@@ -70,12 +71,24 @@ class RekrabApp extends StatefulWidget {
 
 class _RekrabAppState extends State<RekrabApp> {
   final _mouse = MouseNavigation();
+  final _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_navigator.currentContext case final context?) {
+        showPatchNotes(context, widget.game);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Rekrab',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        navigatorKey: _navigator,
         navigatorObservers: [_mouse],
         builder: (_, child) => Listener(
           onPointerDown: _mouse.onPointerDown,

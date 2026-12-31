@@ -13,6 +13,7 @@ import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/game/keybinds.dart';
 import 'package:rekrab/game/save_file.dart';
+import 'package:rekrab/game/patch_notes.dart';
 import 'package:rekrab/game/stats.dart';
 import 'package:rekrab/game/updater.dart';
 import 'package:rekrab/l10n.dart';
@@ -41,6 +42,9 @@ void main() {
       }
     }
     expect(words.keys, containsAll(Leak.values.map((l) => l.label)));
+    for (final (_, lines) in patchNotes) {
+      expect(words.keys, containsAll(lines));
+    }
     for (final a in KeyAction.values.skip(3)) {
       expect(words.keys, contains(a.label));
     }
