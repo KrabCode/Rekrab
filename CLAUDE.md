@@ -9,7 +9,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Check: `flutter analyze` and `flutter test`. Set `REKRAB_SHOTS` to a folder
   to save a picture of every screen, and look at the ones you changed.
 - Screenshots: `flutter test tool/screenshots_test.dart` takes the ones in the
-  README, with made-up hands. Run it only for a release, and look at them.
+  README, with made-up hands. Run it only after a release is out, never before, since it
+  takes minutes. Look at them, then commit and push them on their own.
 - Build: `flutter build windows --release`. Close the running app first, since
   it locks the exe. The bankroll and history are saved after every hand.
 - Browser version: `pwsh tool/web.ps1` builds it into `docs/`, next to the
@@ -18,7 +19,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   `web/sw.js` makes it installable and saves what it loaded, to start offline. Online
   it always asks for the newest files. The menu has an Install button while the
   browser offers it (`beforeinstallprompt`), which Firefox and iPhones never do. `browser.dart` has its full screen button, which iPhones do not allow.
-- Release: bump `version` in `pubspec.yaml` (both parts), check, screenshots, build, run
+- Release: bump `version` in `pubspec.yaml` (both parts), check, build, run
   `pwsh tool/package.ps1`, push, then `gh release create vX.Y.Z` with the zip.
 - Pushing and releasing need the owner's go-ahead.
 - Every release needs an entry in `lib/game/patch_notes.dart`, translated in `l10n.dart`.
