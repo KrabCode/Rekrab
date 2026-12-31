@@ -33,6 +33,9 @@ migrate_working_dir/
 .pub/
 /build/
 
+# What the coach learned from, too big for git
+/coach/data/
+
 # Symbolication related
 app.*.symbols
 

@@ -30,12 +30,14 @@ other types they set how many hands are played out.
 GTOpen has to be running for the first step, and only for that one.
 
 1. `solve_postflop.dart` solves random flops and saves what every move is worth
-   with thousands of hands, in `build/postflop_spots.jsonl`. It only ever adds.
+   with thousands of hands, in `coach/data/postflop_spots.jsonl`. It only ever adds.
 2. `value_data.dart` turns them into numbers, and again with `tracked`.
 3. `train_values.py` trains, with numpy only. Every sixth flop is an exam.
 4. `save_net.py` puts a network into the app, and `save_net.py tracked` several.
 
-The data is in `build/`, which git ignores. `postflop_spots.jsonl` has more flops
+The data is in `coach/data/`, which git ignores, so it is only on the owner's PC.
+`final.jsonl` is what the networks in the app learned from, and `networks/` has the
+networks themselves. `postflop_spots.jsonl` has more flops
 than the networks in the app learned from. Do not delete it, it took hours.
 
 The tracked network learns from ranges made by the quick one, so a new quick

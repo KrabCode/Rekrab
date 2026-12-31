@@ -3,7 +3,7 @@
 // first. It replaces the postflop spot that is open there.
 //
 // dart run tool/solve_postflop.dart <seed> <seconds>
-//   Adds to build/postflop_spots.jsonl, about 25 seconds per flop with a GPU.
+//   Adds to coach/data/postflop_spots.jsonl, about 25 seconds per flop with a GPU.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -37,7 +37,7 @@ final _client = HttpClient();
 Future<void> main(List<String> args) async {
   final random = Random(int.parse(args[0]));
   final seconds = int.parse(args[1]);
-  final out = File('build/postflop_spots.jsonl');
+  final out = File('coach/data/postflop_spots.jsonl');
   final clock = Stopwatch()..start();
   for (var n = 0; clock.elapsed.inSeconds < seconds; n++) {
     final pot = _pots[random.nextInt(_pots.length)];

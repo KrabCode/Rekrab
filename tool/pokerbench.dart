@@ -5,7 +5,7 @@
 // read the rows one by one and not as a total.
 //
 // dart run tool/pokerbench.dart <quick|tracked|solved|reg> <seconds> <workers> <seed> <csv>
-//   Results are added to build/pokerbench.jsonl.
+//   Results are added to coach/data/pokerbench.jsonl.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -35,7 +35,7 @@ Future<void> main(List<String> args) async {
   ]);
   final rows = [for (final p in parts) ...p.$1];
   final skipped = parts.fold(0, (sum, p) => sum + p.$2);
-  File('build/pokerbench.jsonl').writeAsStringSync(
+  File('coach/data/pokerbench.jsonl').writeAsStringSync(
       [for (final r in rows) '${jsonEncode({'mode': mode, 'seed': seed, ...r})}\n']
           .join(),
       mode: FileMode.append);
