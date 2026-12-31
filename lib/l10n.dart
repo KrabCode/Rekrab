@@ -65,6 +65,10 @@ const words = <String, (String, String)>{
     'Stůl už nezamrzá na některejch riverech s víc hráči.',
     'Стіл більше не зависає на деяких риверах із кількома гравцями.'
   ),
+  'The trophy button is as gray as the settings.': (
+    'Tlačítko s pohárkem je šedý jako nastavení.',
+    'Кнопка з кубком тепер сіра, як і налаштування.'
+  ),
   'What is new shows up here after an update.': (
     'Po aktualizaci se tu ukážou novinky.',
     'Після оновлення тут з’являтимуться новини.'

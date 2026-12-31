@@ -4,6 +4,12 @@ import 'updater.dart' show isNewer;
 /// an entry, translated in l10n.dart.
 const patchNotes = <(String, List<String>)>[
   (
+    '1.5.1',
+    [
+      'The trophy button is as gray as the settings.',
+    ]
+  ),
+  (
     '1.5.0',
     [
       'The trophy opens your achievements. Some are for playing well.',

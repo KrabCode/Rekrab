@@ -14,7 +14,6 @@ import 'canvas.dart';
 import 'keys_dialog.dart';
 import 'mouse_navigation.dart';
 import 'name_field.dart';
-import 'portrait.dart';
 import 'theme.dart';
 import 'update_button.dart';
 
@@ -45,9 +44,9 @@ class SettingsButton extends StatelessWidget {
           children: [
             if (canFillScreen) _fullscreen(context),
             IconButton(
+              color: mist,
               onPressed: () => openAchievements(context, game),
-              icon: Semantics(
-                  label: t('Achievements'), child: const Trophy(size: 24)),
+              icon: Icon(Icons.emoji_events, semanticLabel: t('Achievements')),
             ),
             IconButton(
               color: mist,
