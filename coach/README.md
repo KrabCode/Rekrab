@@ -11,12 +11,13 @@ There is one well trained player, the Reg. Everything else is built on it.
 
 | Part | File | What it does |
 |---|---|---|
-| Quick network | `solver_net.dart`, `net_weights.dart` | Heads-up after the flop: what each option is worth and how often a solver picks it. Knows both ranges from the play before the flop |
+| Quick network | `solver_net.dart`, `net_weights.dart` | Heads-up on the flop: what each option is worth and how often a solver picks it. Knows both ranges from the play before the flop |
 | Three tracked networks | same, `tracked_net_weights.dart` | The same, plus what both can still have after every action. The mildest grade of the three and their average counts |
+| Turn and river networks | same, `late_net_weights.dart` | The same two kinds again, one set for each street, heads-up only. `lateFeatures` tells them more about bets on the street, blockers and the best hands |
 | Tracked ranges | `tracked_ranges.dart` | Weighs all 1326 hands by how often that type makes each move |
-| River solver | `river.dart` | CFR+ on the river, from the tracked ranges |
+| River solver | `river.dart` | CFR+ from the start of the river, from the tracked ranges. Opponents play heads-up rivers with it, and the coach grades them with it against types with a habit |
 | Habits | `habits.dart` | How each type strays from the Reg, and how the player best carries on against it |
-| Play-outs | `coach.dart`, `playOut` | Against anyone but Regs: plays every option to the end against the biased Reg |
+| Play-outs | `coach.dart`, `playOut` | Against anyone but Regs, except on heads-up rivers: plays every option to the end against the biased Reg |
 | Networks for several opponents | same, `crowd_net_weights.dart`, `tracked_crowd_net_weights.dart` | The opponents count as one, who holds the best of their hands. So the inputs are the same as heads-up, and nine more say how many there are and who still has to act. They learned from pots with three players, starting from the heads-up networks |
 
 The three levels in the settings, against Regs: Fast is the quick network,
@@ -31,11 +32,14 @@ GTOpen has to be running for the first step, and only for that one.
 1. `solve_postflop.dart` solves random flops and saves what every move is worth
    with thousands of hands, in `coach/data/postflop_spots.jsonl`. It only ever adds.
    `shoves` as the last argument allows all ins everywhere. `turns` and `flops` are
-   for three players.
-2. `value_data.dart` turns them into numbers, and again with `tracked`.
+   for three players. `rivers` and `late_turns` are heads-up from that street on, for
+   lines that whole flops hardly ever reach.
+2. `value_data.dart` turns them into numbers, and again with `tracked`. Add `late` for
+   the turn and river networks.
 3. `train_values.py` trains, with numpy only. Every sixth flop is an exam.
 4. `save_net.py` puts a network into the app, and `save_net.py tracked` several.
-   `crowd` and `tracked_crowd` are the ones for several opponents.
+   `crowd` and `tracked_crowd` are the ones for several opponents, `late` the ones for
+   the turn and the river.
 
 Set `WIDTH` to 120 or 140 for several opponents. `INIT` starts from another network,
 which helped only a little.
@@ -54,6 +58,8 @@ network means new tracked data and a new tracked network.
 - **`check_coach.dart`** is the main one: unseen flops, the solver's own values.
   Look at *fine marked down* first (trust), then *bad let through*, then *gaps
   off*. "Favourite loses" hides a lot, since most options are close anyway.
+- **`find_flaws.dart`** sorts solved spots by street, bets, board, hand and stack, and lists
+  where the bots and the coach are the furthest off. Run it after every retraining.
 - **`check_grades.py`** says what the grade limits do. Set the limits from it and
   not by feel.
 - **`exploit.dart`** finds holes that copying the solver well does not show. Give
@@ -82,6 +88,9 @@ network means new tracked data and a new tracked network.
   had any. The exam comes from the same flops, so it cannot notice what is missing.
   An earlier network did not have this hole, so run `exploit.dart` after every
   retraining, not just once.
+- **Averages hide what is rare.** 1.3.0 had the best numbers yet and folded a full house
+  that only quads beat, two times out of three, to a raise over a raise. Few solved
+  flops ever get there. A strange screenshot found it, not a test.
 - Time limits are part of the training. Do not run anything heavy next to it.
 
 ## Tried, and not worth trying again
@@ -103,10 +112,28 @@ network means new tracked data and a new tracked network.
 - Many more flops for the same networks. From 89 to 237 helped little, because the
   errors on seen and unseen flops were already alike.
 
+- Solving the river from the decision on. It trusts the networks about every bet before
+  it, and graded worse than they do alone. From the start of the river it is better.
+- More late turns and rivers for the same networks. From 2.5 to 4.6 million decisions
+  changed nothing on unseen boards.
+- Tracking ranges with the tracked networks instead of the quick one. The river solver got
+  4% closer, the grades did not, and it took 40% longer. The rivers and turns that were
+  solved on their own started from the quick ranges, so they cannot judge this. Use rivers
+  from whole flops.
+
 ## Next steps, best first
 
-1. **More pots with three players.** They have a third of the heads-up data, and only
-   75% of their grades match the solver's. Run `turns` for a night.
+1. **Turn and river networks for several opponents**, half done. Rivers with several Regs
+   are the weakest spot: 67% of grades match the solver, and 3.7% of the good moves are
+   marked down. The networks had seen only 106,000 decisions there. `three_rivers.jsonl`
+   now has 680,000 more, from boards solved on their own (`solve_postflop.dart` with
+   `three_rivers`, 1.5 seconds each), and nothing has learned from them yet. Turn networks
+   that learned from the new turns got 76.8% of the grades right instead of 74.8%, but
+   marked down a few more good moves, so they are not in the app. They are in
+   `coach/data/networks/several_wip/`, with a patch for `solver_net.dart` that uses them.
+   Make the data with `late`, train the rivers, and save with `save_net.py crowd_late`.
+   Heads-up is probably near its ceiling. Check how often two solves of the same spot with
+   other bet sizes agree before spending more time there.
 2. **Four players and re-raised pots with several.** Nothing like them was solved. The
    networks go by what they know from three.
 3. **The river.** It is the least certain street. Better inputs would help more than

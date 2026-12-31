@@ -15,8 +15,10 @@
 //   late_turns.jsonl, for raises over raises and boards with pairs. Whole flops
 //   hardly ever get there. WALKS sets how many lines to follow through each.
 // dart run tool/solve_postflop.dart <seed> <seconds> turns
-//   Three players from the turn on, to coach/data/three_turns.jsonl, with all
-//   the hands the networks think they still have. Takes 6 seconds each.
+// dart run tool/solve_postflop.dart <seed> <seconds> three_rivers
+//   Three players from the turn or the river on, to coach/data/three_turns.jsonl or
+//   three_rivers.jsonl, with all the hands the networks think they still have.
+//   Turns take 6 seconds each.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -63,8 +65,9 @@ String _api = '';
 Future<void> main(List<String> args) async {
   final random = Random(int.parse(args[0]));
   final seconds = int.parse(args[1]);
-  if (args.elementAtOrNull(2) == 'turns') {
-    await _solveTurns(args[0], seconds, random);
+  if (args.elementAtOrNull(2) == 'turns' ||
+      args.elementAtOrNull(2) == 'three_rivers') {
+    await _solveTurns(args[0], seconds, random, args[2] == 'three_rivers');
     return;
   }
   if (args.elementAtOrNull(2) == 'rivers' ||
@@ -268,26 +271,40 @@ String _combosIn(List<double> range) {
   ].join(',');
 }
 
-/// Every turn comes from another flop, which the networks play.
-Future<void> _solveTurns(String seed, int seconds, Random random) async {
+/// Every board comes from another hand, with what the networks think everyone
+/// still has.
+Future<void> _solveTurns(
+    String seed, int seconds, Random random, bool river) async {
   _api = 'mw/';
-  final out = File('coach/data/three_turns.jsonl');
+  final out = File('coach/data/${river ? 'three_rivers' : 'three_turns'}.jsonl');
+  final walks = int.parse(Platform.environment['WALKS'] ?? '14');
   final clock = Stopwatch()..start();
   String one(List<String> of) => of[random.nextInt(of.length)];
   for (var n = 0; clock.elapsed.inSeconds < seconds;) {
     final (opener, first, second) = _threes[random.nextInt(_threes.length)];
     final deck = [for (var c = 0; c < 52; c++) c]..shuffle(random);
-    final board = deck.take(4).toList();
+    final board = deck.take(river ? 5 : 4).toList();
+    // Pairs on the board are half of the rivers.
+    if (river && ({for (final c in board) rankOf(c)}.length < 5) != n.isOdd) {
+      continue;
+    }
     final stack = _stacks[random.nextInt(_stacks.length)];
     final hand = preflop(
         (opener, first, 0), board, stack, second);
     final players = [...hand.liveSeats]
       ..sort((a, b) => (a + 5) % 6 - (b + 5) % 6);
-    // Half of the flops are checked, and in the others somebody bets.
-    final better = random.nextInt(6);
-    final bet = const [.33, .5, .67, 1.0][random.nextInt(4)];
+    // Half of the streets are checked, and in the others somebody bets.
+    var better = random.nextInt(6);
+    var bet = const [.33, .5, .67, 1.0][random.nextInt(4)];
     final line = <Object>[];
-    while (hand.toAct != null) {
+    while (!hand.finished && hand.board.length < board.length) {
+      if (hand.toAct == null) {
+        hand.advance();
+        line.add(_text(hand.board.last));
+        better = random.nextInt(6);
+        bet = const [.33, .5, .67, 1.0][random.nextInt(4)];
+        continue;
+      }
       final seat = hand.toAct!;
       final view = TableView.of(hand, seat);
       if (seat == players.elementAtOrNull(better) && view.toCall == 0) {
@@ -299,9 +316,7 @@ Future<void> _solveTurns(String seed, int seconds, Random random) async {
         hand.act(const PlayerAction.call());
       }
     }
-    if (hand.finished) continue;
-    line.add(_text(board.last));
-    hand.advance();
+    if (hand.finished || hand.toAct == null) continue;
     final view = TableView.of(hand, players.first);
     final known = trackRanges(view);
     final ranges = [
@@ -319,7 +334,9 @@ Future<void> _solveTurns(String seed, int seconds, Random random) async {
     ];
     Map<String, String> sizes(List<String> bets) => {
           'bet': one(bets),
-          'raise': one(const ['80', '60,a', '100,a', 'a', '80']),
+          'raise': one(river
+              ? const ['50,100', '80', '60,a', '100,a', '50,a']
+              : const ['80', '60,a', '100,a', 'a', '80']),
         };
     try {
       await _ask('spot', {
@@ -333,9 +350,9 @@ Future<void> _solveTurns(String seed, int seconds, Random random) async {
           sizes(const ['33,75', '75', '50,150', '75,a', '100,a', '75,250']),
         ],
         'allin_threshold': 60,
-        'max_raises': 2,
+        'max_raises': river ? 3 : 2,
       });
-      await _ask('solve', {'max_iterations': 120, 'target_exploit_pct': 1});
+      await _ask('solve', {'max_iterations': river ? 300 : 120, 'target_exploit_pct': 1});
       Map<String, dynamic> status;
       do {
         await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -345,8 +362,8 @@ Future<void> _solveTurns(String seed, int seconds, Random random) async {
       final solved = clock.elapsed.inSeconds;
       final rows = <String>[];
       final seen = <String, Map<String, dynamic>>{};
-      for (var walk = 0; walk < 14; walk++) {
-        await _walk('$seed-$n', [opener, first, 0, second], stack, walk < 7,
+      for (var walk = 0; walk < walks; walk++) {
+        await _walk('$seed-$n', [opener, first, 0, second], stack, walk.isEven,
             random, rows, seen,
             before: line);
       }
