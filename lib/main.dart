@@ -12,6 +12,7 @@ import 'game/save_file.dart'
 import 'game/sounds.dart';
 import 'game/updater.dart';
 import 'game/window.dart';
+import 'ui/achievement_toasts.dart';
 import 'ui/lobby_screen.dart';
 import 'ui/mouse_navigation.dart';
 import 'ui/patch_notes_dialog.dart';
@@ -94,7 +95,9 @@ class _RekrabAppState extends State<RekrabApp> {
         navigatorObservers: [_mouse],
         builder: (_, child) => Listener(
           onPointerDown: _mouse.onPointerDown,
-          child: Zoom(game: widget.game, child: child!),
+          child: AchievementToasts(
+              game: widget.game,
+              child: Zoom(game: widget.game, child: child!)),
         ),
         home: LobbyScreen(game: widget.game, updater: widget.updater),
       );

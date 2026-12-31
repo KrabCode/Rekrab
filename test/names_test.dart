@@ -56,25 +56,26 @@ void main() {
     Game(save: save).setName(1, 'Humr');
     save.write(save.read()!
       ..remove('newLineups')
+      ..remove('newStakes')
       ..['names'] = ['You', 'Humr', 'Coral', 'Marlow', 'Pearl', 'Oyster']
       ..['lineups'] = [
         ['station', 'nit', 'station', 'lag', 'station'],
         ['station', 'nit', 'tag', 'station', 'tag'],
-        ['station', 'reg', 'tag', 'reg', 'lag'],
+        ['station', 'reg', 'tag', 'reg', 'tag'],
         ['reg', 'reg', 'reg', 'reg', 'reg'],
       ]);
     final game = Game(save: save);
     expect(game.names, ['Hero', 'Humr', 'Coral', 'Marlow', 'Pearl', 'Crush']);
     expect(seatOf('Oyster'), 5);
     for (final (stakes, type) in [
-      (0, PlayerType.nit),
-      (1, PlayerType.tag),
+      (0, PlayerType.tag),
+      (1, PlayerType.nit),
       (2, PlayerType.nit),
       (3, PlayerType.reg),
     ]) {
       game.setStakes(stakes);
       expect(game.types[5], type);
-      expect(game.lineupChanged, stakes == 1);
+      expect(game.lineupChanged, stakes == 0);
     }
     // Picking the old types again is a choice now.
     game.setStakes(2);

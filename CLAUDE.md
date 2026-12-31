@@ -37,7 +37,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   then a Reg, nothing shows types and the menu only has their portraits and names. The
   coach always grades against who is really playing.
 - With types on, everyone has the same type at every stake, except for five Regs at
-  10/20. The player can change them for each stake.
+  50/100. The player can change them for each stake.
   Names belong to the seats and never change with it.
 - Types are always spelled out, as a chip on the portrait.
 - Player types use cool colours. Grades use green to red, and crab red is for
@@ -67,6 +67,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   Use Fluent's as they are, never our own drawings. They are pictures and not emoji text, to look the same everywhere.
 - Only the hero's position is written out, big and left of their cards, since quick
   decisions depend on it. The others just have the dealer button.
+- Achievements (`achievements.dart`) are for the most the bankroll ever was, `bestStack`,
+  and for feats read from the log and grades of a hand. Those need not be good play, that is the joke. Toasts drop
+  over the top bar, where they cover nothing, and let clicks through.
 - The winnings graph restarts at 0 on each Rekrab but stays visible. It is only
   hidden when there is no hand history.
 - `lib/engine` and `lib/bots` stay pure Dart, so `tool/` can compile them.

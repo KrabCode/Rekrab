@@ -4,6 +4,13 @@ import 'updater.dart' show isNewer;
 /// an entry, translated in l10n.dart.
 const patchNotes = <(String, List<String>)>[
   (
+    '1.5.0',
+    [
+      'The trophy opens your achievements. Some are for playing well.',
+      'The stakes are now 5/10, 10/20, 25/50 and 50/100.',
+    ]
+  ),
+  (
     '1.4.1',
     [
       'Click a grade or its values to keep them up. The table waits until you click somewhere else.',

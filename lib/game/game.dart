@@ -11,6 +11,7 @@ import '../engine/cards.dart';
 import '../engine/evaluator.dart';
 import '../engine/holdem.dart';
 import '../l10n.dart';
+import 'achievements.dart';
 import 'grading.dart';
 import 'hand_record.dart';
 import 'keybinds.dart';
@@ -25,7 +26,12 @@ class Stakes {
   int get buyIn => big * 100;
 }
 
-const allStakes = [Stakes(1, 2), Stakes(2, 5), Stakes(5, 10), Stakes(10, 20)];
+const allStakes = [
+  Stakes(5, 10), Stakes(10, 20), Stakes(25, 50), Stakes(50, 100), //
+];
+
+/// How many lower ones there were before 1.5.0, which older saves count.
+const _goneStakes = 2;
 const bankroll = 1000;
 const hero = 0;
 
@@ -88,9 +94,12 @@ class Game extends ChangeNotifier {
   /// Everything the hero owns, at the table or not, as of the last hand.
   int stack = bankroll;
 
+  /// The most that [stack] ever was after a hand.
+  int bestStack = bankroll;
+
   /// The part of [stack] brought to the table.
   int tableStack = 0;
-  int stakesIndex = 1;
+  int stakesIndex = 0;
 
   /// Bot types by stakes and then by seat. The hero's seat is null. Only used
   /// with [useTypes].
@@ -168,6 +177,11 @@ class Game extends ChangeNotifier {
 
   /// Chips won or lost in every hand ever played, oldest first.
   final List<int> nets = [];
+
+  final Set<Feat> feats = {};
+
+  /// Told the titles of achievements, each only once.
+  void Function(List<String> titles)? onReached;
 
   /// How many hands had been played at each Rekrab.
   final List<int> rekrabs = [];
@@ -395,6 +409,8 @@ class Game extends ChangeNotifier {
     nets.clear();
     rekrabs.clear();
     names = playerNames;
+    bestStack = bankroll;
+    feats.clear();
     _changed();
   }
 
@@ -709,6 +725,10 @@ class Game extends ChangeNotifier {
     sessionHands++;
     sessionNet += net;
     nets.add(net);
+    final targets = reached(bestStack, stack);
+    bestStack = max(bestStack, stack);
+    if (targets.isNotEmpty) onReached?.call([...targets.map(targetTitle)]);
+    if (stack == 0) _award(const {Feat.broke});
     // Winning the hand can make a queued refill unnecessary.
     if ((rekrabQueued || autoRefill) && canRekrab) {
       _refill();
@@ -719,9 +739,7 @@ class Game extends ChangeNotifier {
     rekrabQueued = rebuyQueued = false;
     final (hands, total) = results[stakes.name] ?? (0, 0);
     results[stakes.name] = (hands + 1, total + net);
-    history.insert(
-        0,
-        HandRecord(
+    final record = HandRecord(
           number: _handNumber,
           date: DateTime.now(),
           stakes: stakes.name,
@@ -732,8 +750,18 @@ class Game extends ChangeNotifier {
           log: _log(h),
           decisions: decisions,
           types: _typesKnown ? _playing : const [],
-        ));
+        );
+    history.insert(0, record);
+    unawaited(_grading.then((_) => _award(featsOf(record))));
     if (history.length > _historyLimit) history.removeLast();
+  }
+
+  void _award(Set<Feat> done) {
+    final fresh = done.difference(feats);
+    if (_disposed || fresh.isEmpty) return;
+    feats.addAll(fresh);
+    onReached?.call([for (final feat in fresh) t(feat.title)]);
+    _changed();
   }
 
   List<String> _log(HoldemHand h) {
@@ -793,7 +821,10 @@ class Game extends ChangeNotifier {
   Map<String, dynamic> _toJson() => {
         'notesSeen': _notesSeen,
         'stack': stack,
+        'bestStack': bestStack,
+        'feats': [for (final feat in feats) feat.name],
         'stakes': stakesIndex,
+        'newStakes': true,
         // Versions before 1.0.35 need this one.
         'levels': [for (final l in types.skip(1)) l!.name],
         'newLineups': true,
@@ -830,13 +861,15 @@ class Game extends ChangeNotifier {
   void _fromJson(Map<String, dynamic> j) {
     _notesSeen = j['notesSeen'] as String? ?? beforeNotes;
     stack = j['stack'] as int;
+    final moved = j['newStakes'] == null;
     stakesIndex = j['stakes'] as int;
+    if (moved) stakesIndex = max(0, stakesIndex - _goneStakes);
     if (j['lineups'] case final List saved) {
       _lineups = [
         for (final (i, lineup) in saved.indexed)
           if (j['newLineups'] == null &&
               _oldLineups.elementAtOrNull(i) == (lineup as List).join(' '))
-            _defaultLineups[i]
+            _mixed
           else
             [
               null,
@@ -844,6 +877,14 @@ class Game extends ChangeNotifier {
                 PlayerType.values.byName(name as String)
             ]
       ];
+      if (moved) {
+        // 10/20 was the highest, with only regulars.
+        final kept = [
+          for (final lineup in _lineups.skip(_goneStakes))
+            listEquals(lineup, _regulars) ? _mixed : lineup
+        ];
+        _lineups = [...kept, ..._defaultLineups.skip(kept.length)];
+      }
     }
     useTypes = j['useTypes'] as bool? ??
         (j['levels'] as List).any((name) => name != PlayerType.reg.name);
@@ -881,6 +922,27 @@ class Game extends ChangeNotifier {
     rekrabs.addAll((j['rekrabs'] as List? ?? const []).cast<int>());
     nets.addAll((j['nets'] as List?)?.cast<int>() ??
         [for (final h in history.reversed) h.net]);
+    bestStack = j['bestStack'] as int? ?? _bestBefore();
+    if (j['feats'] case final List saved) {
+      feats.addAll([
+        for (final feat in Feat.values)
+          if (saved.contains(feat.name)) feat
+      ]);
+    } else {
+      feats.addAll(history.expand(featsOf));
+    }
+  }
+
+  /// Versions before 1.5.0 did not save it. Automatic refills are not in the
+  /// save, so it can come out too low.
+  int _bestBefore() {
+    var now = bankroll, best = max(bankroll, stack);
+    for (final (i, net) in nets.indexed) {
+      if (rekrabs.contains(i)) now = bankroll;
+      now = max(0, now + net);
+      best = max(best, now);
+    }
+    return best;
   }
 
   @override

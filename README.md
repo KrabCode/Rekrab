@@ -21,6 +21,8 @@ your personal achievement.
 
 ![Review](docs/screenshots/review.png)
 
+**Achievements:** the trophy lists them. Some are for playing well, others for winning with 72.
+
 **Stats:** find out what kind of player you are, and which mistakes you keep making.
 
 ![Stats](docs/screenshots/stats.png)
@@ -50,7 +52,7 @@ Your bankroll and history are kept in `%APPDATA%\Rekrab`, so updating or moving 
 ## Player types
 
 Everyone at the table is a Reg until you turn on **Opponent types** in the main menu. Then everyone has a type of their own,
-except at 10/20, where all five stay Regs. You can pick other types for each stake, and the coach grades you
+except at 50/100, where all five stay Regs. You can pick other types for each stake, and the coach grades you
 against the types you are playing.
 
 - **Reg** plays close to theory: solved ranges before the flop, and a small neural network that learned from a solver
@@ -170,5 +172,5 @@ the others learned heads-up, and work with any number of players.
 
 Sounds are from Casino Audio by Kenney (www.kenney.nl), CC0.
 
-Code is under the MIT licence, see `LICENSE`. The portraits are Microsoft's Fluent Emoji,
+Code is under the MIT licence, see `LICENSE`. The portraits and the trophy are Microsoft's Fluent Emoji,
 also MIT, see `assets/portraits/LICENSE`.

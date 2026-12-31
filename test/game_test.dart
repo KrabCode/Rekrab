@@ -218,8 +218,10 @@ void main() {
 
   test('a save from the first version still loads', () {
     final path = '${dir.path}/save.json';
+    // It was the third of four then, and is the first now.
     Game(save: SaveFile(path)).setStakes(2);
     final json = SaveFile(path).read()!
+      ..remove('newStakes')
       ..remove('volume')
       ..remove('useTypes')
       ..remove('lineups')
@@ -227,7 +229,7 @@ void main() {
       ..['levels'] = ['shrimp', 'lobster', 'shark', 'lobster', 'shark'];
     SaveFile(path).write(json);
     final game = Game(save: SaveFile(path));
-    expect(game.stakesIndex, 2);
+    expect(game.stakes.name, '5/10');
     expect(game.volume, 0);
     game.setVolume(.8);
     game.saveVolume();
@@ -382,11 +384,12 @@ void main() {
 
   test('sits down with 100 big blinds, or everything', () {
     for (final (stakes, stack, chips) in [
-      (0, 1000, 200),
-      (1, 1000, 500),
-      (2, 1700, 1000),
+      (0, 1000, 1000),
+      (0, 1700, 1000),
+      (1, 1000, 1000),
+      (2, 7000, 5000),
       (3, 1000, 1000),
-      (3, 5000, 2000),
+      (3, 50000, 10000),
     ]) {
       final game = Game(random: Random(1), pace: 0, grader: quickGrader)
         ..setStakes(stakes)

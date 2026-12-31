@@ -8,6 +8,7 @@ Future<void> loadPortraits(WidgetTester tester) async {
   await tester.runAsync(() => Future.wait([
         for (final asset in [
           crabAsset,
+          trophyAsset,
           for (var seat = 1; seat < 6; seat++) portraitAsset(seat)
         ])
           precacheImage(AssetImage(asset), context),

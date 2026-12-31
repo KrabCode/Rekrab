@@ -53,6 +53,14 @@ const words = <String, (String, String)>{
     'Kouč se o něco častěji trefuje na turnu s víc Regama, na střední a přesný úrovni.',
     'Тренер трохи частіше має рацію на turn з кількома Reg, на середньому й точному рівнях.'
   ),
+  'The trophy opens your achievements. Some are for playing well.': (
+    'Pohárek otevře tvoje úspěchy. Některý jsou i za dobrou hru.',
+    'Кубок відкриває твої досягнення. Деякі навіть за добру гру.'
+  ),
+  'The stakes are now 5/10, 10/20, 25/50 and 50/100.': (
+    'Hraje se teď 5/10, 10/20, 25/50 a 50/100.',
+    'Тепер ставки 5/10, 10/20, 25/50 і 50/100.'
+  ),
   'What is new shows up here after an update.': (
     'Po aktualizaci se tu ukážou novinky.',
     'Після оновлення тут з’являтимуться новини.'
@@ -113,6 +121,44 @@ const words = <String, (String, String)>{
   'Checking': ('Kontroluju', 'Перевіряю'),
   'Up to date': ('Máš nejnovější', 'Маєш останню'),
   'Check failed, retry': ('Nepovedlo se, zkusit znovu', 'Не вийшло, ще раз'),
+
+  // Achievements
+  'Achievements': ('Úspěchy', 'Досягнення'),
+  'Reached {} chips': ('{} žetonů na kontě', '{} фішок на рахунку'),
+  'Bluffed a Station': ('Vyblafovat Station', 'Блеф проти Station вдався'),
+  'Caught a LAG bluffing': ('Nachytat LAGa při blafu', 'Спіймати LAG на блефі'),
+  'Paid off a Nit': ('Zaplatit Nitovi', 'Заплатити Nit'),
+  'Won 500 chips with a blunder': (
+    'Vyhrát 500 žetonů s blunderem',
+    'Виграти 500 фішок з blunder'
+  ),
+  'Made three blunders in one hand': (
+    'Tři blundery v jedný handě',
+    'Три blunder за одну роздачу'
+  ),
+  'Lost 1000 chips on a good idea': (
+    'Prohrát 1000 žetonů na dobrým nápadu',
+    'Програти 1000 фішок на добрій ідеї'
+  ),
+  'Lost 5000 chips on a good idea': (
+    'Prohrát 5000 žetonů na dobrým nápadu',
+    'Програти 5000 фішок на добрій ідеї'
+  ),
+  'Won with 72': ('Vyhrát se 72', 'Виграти з 72'),
+  'Won with 32': ('Vyhrát s 32', 'Виграти з 32'),
+  'Cracked aces': ('Porazit esa', 'Перемогти тузи'),
+  'Lost with aces': ('Prohrát s esama', 'Програти з тузами'),
+  'Folded aces before the flop': (
+    'Zahodit esa před flopem',
+    'Скинути тузи до флопу'
+  ),
+  'Lost with a full house': ('Prohrát s full housem', 'Програти з фул-хаусом'),
+  'Won with four of a kind': ('Vyhrát s pokerem', 'Виграти з каре'),
+  'Won with a straight flush': (
+    'Vyhrát se straight flushem',
+    'Виграти зі стріт-флешем'
+  ),
+  'Lost everything': ('Prohrát všechno', 'Програти все'),
 
   // Settings
   'Back': ('Zpět', 'Назад'),

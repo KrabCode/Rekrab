@@ -8,11 +8,13 @@ import '../game/game.dart';
 import '../game/grading.dart';
 import '../game/updater.dart';
 import '../l10n.dart';
+import 'achievements_screen.dart';
 import 'back_link.dart';
 import 'canvas.dart';
 import 'keys_dialog.dart';
 import 'mouse_navigation.dart';
 import 'name_field.dart';
+import 'portrait.dart';
 import 'theme.dart';
 import 'update_button.dart';
 
@@ -25,12 +27,12 @@ void openSettings(BuildContext context, Game game, [Updater? updater]) =>
 /// With the time it was built. Only `tool/web.ps1` sets it.
 const _browserVersion = String.fromEnvironment('VERSION');
 
-/// In the same corner of every screen that has it, next to the button for full
-/// screen in browsers.
+/// In the same corner of every screen that has it, next to the achievements and
+/// the button for full screen in browsers.
 class SettingsButton extends StatelessWidget {
   const SettingsButton(this.game, this.updater, {super.key});
 
-  static double get width => canFillScreen ? 86 : 46;
+  static double get width => canFillScreen ? 126 : 86;
 
   final Game game;
   final Updater? updater;
@@ -42,6 +44,11 @@ class SettingsButton extends StatelessWidget {
         child: Row(
           children: [
             if (canFillScreen) _fullscreen(context),
+            IconButton(
+              onPressed: () => openAchievements(context, game),
+              icon: Semantics(
+                  label: t('Achievements'), child: const Trophy(size: 24)),
+            ),
             IconButton(
               color: mist,
               onPressed: () => openSettings(context, game, updater),
