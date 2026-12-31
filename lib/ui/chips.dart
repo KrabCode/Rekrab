@@ -61,7 +61,7 @@ class ChipPiles extends StatelessWidget {
                   min(_tallest, chips.where((c) => c == value).length)),
             ),
         const SizedBox(width: 5),
-        Text(label ?? '$amount',
+        Text(label ?? short(amount),
             style: const TextStyle(
                 fontSize: 18, height: 1.1, fontWeight: FontWeight.w700)),
       ],

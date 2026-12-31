@@ -3,148 +3,147 @@ import 'dart:ui';
 
 import 'canvas.dart';
 
-/// Where everything at the table goes. Seats are clockwise from the hero.
+/// Where everything at the table goes: the opponents in a row, clockwise from
+/// the hero, then their bets, the pot, the board and the hero.
 class TableLayout {
-  const TableLayout._({
-    required this.seats,
-    required this.bets,
-    required this.felt,
+  factory TableLayout(CanvasShape shape, Size size) {
+    switch (shape) {
+      case CanvasShape.wide:
+        return TableLayout._(
+          width: size.width,
+          panel: Rect.fromLTRB(0, 552, size.width, size.height),
+          spacing: 200,
+          pod: const Size(150, 68),
+          portrait: 72,
+          portraitsAt: 64,
+          betsAt: 248,
+          potAt: 302,
+          boardCard: 70,
+          boardAt: 310,
+          heroBetAt: 426,
+          heroCard: 66,
+          heroAt: 444,
+        );
+      case CanvasShape.short:
+        // The panel is on the right.
+        final width = size.width - 420;
+        return TableLayout._(
+          width: width,
+          panel: Rect.fromLTRB(width, 56, size.width, size.height),
+          stacked: true,
+          spacing: min(200, (width - 20) / 5),
+          pod: const Size(140, 68),
+          portrait: 62,
+          portraitsAt: 64,
+          betsAt: 232,
+          potAt: 284,
+          boardCard: 64,
+          boardAt: 292,
+          heroBetAt: 399,
+          heroCard: 66,
+          heroAt: 420,
+        );
+      case CanvasShape.tall:
+        // Whatever is left spreads the rows out.
+        final extra = min(160.0, size.height - tallHeight);
+        return TableLayout._(
+          width: size.width,
+          panel: Rect.fromLTRB(0, size.height - 280, size.width, size.height),
+          stacked: true,
+          tall: true,
+          spacing: 86,
+          pod: const Size(84, 68),
+          portrait: 60,
+          portraitsAt: 92 + extra * .1,
+          betsAt: 259 + extra * .2,
+          potAt: 305 + extra * .35,
+          boardCard: 62,
+          boardAt: 310 + extra * .4,
+          heroBetAt: 411 + extra * .65,
+          heroCard: 60,
+          heroAt: 428 + extra * .8,
+        );
+    }
+  }
+
+  TableLayout._({
+    required double width,
     required this.panel,
-    required this.pot,
-    required this.board,
-    this.pod = const Size(172, 56),
-    this.boardCard = 62,
-    this.boardGap = 8,
-    this.heroCard = 66,
-    this.card = 44,
-    this.button = 38,
-    this.buttonAt = const Offset(89, -39),
-    this.heroButtonAt = const Offset(-115, 0),
-    this.pfrAt = const Offset(-78, 20),
-    this.stacked = true,
+    required double spacing,
+    required this.pod,
+    required this.portrait,
+    required double portraitsAt,
+    required double betsAt,
+    required double potAt,
+    required this.boardCard,
+    required double boardAt,
+    required double heroBetAt,
+    required this.heroCard,
+    required double heroAt,
+    this.stacked = false,
     this.tall = false,
-  });
+  })  : betWidth = spacing - 6,
+        pot = Rect.fromLTRB(
+            width / 2 - min(250, width / 2 - 20), potAt - 46,
+            width / 2 + min(250, width / 2 - 20), potAt),
+        board = Offset(width / 2 - 2.5 * (boardCard + boardGap), boardAt),
+        heroCards = Offset(
+            width / 2 - (2 * heroCard + 22 + heroPod.width) / 2, heroAt) {
+    final podAt = portraitsAt + portrait + 5;
+    seats = [
+      Offset(heroCards.dx + 2 * heroCard + 22 + heroPod.width / 2,
+          heroAt + heroCard * .7),
+      for (var i = -2; i <= 2; i++)
+        Offset(width / 2 + i * spacing, podAt + pod.height / 2),
+    ];
+    portraits = [
+      seats[0],
+      for (final seat in seats.skip(1))
+        Offset(seat.dx, portraitsAt + portrait / 2),
+    ];
+    final podEnd = podAt + pod.height, potText = potAt - 24;
+    shownCard = min(min(48, spacing / 2 - 7), (potText - podEnd - 3) / 1.4);
+    shownCards = [
+      for (final seat in seats) Offset(seat.dx, (podEnd + potText) / 2),
+    ];
+    bets = [
+      Offset(width / 2, heroBetAt),
+      for (var i = -2; i <= 2; i++) Offset(width / 2 + i * spacing, betsAt),
+    ];
+    betsFrom = [
+      Offset(seats[0].dx, heroBetAt),
+      for (final seat in seats.skip(1))
+        Offset(seat.dx, min(betsAt, seat.dy + pod.height / 2 + 14)),
+    ];
+  }
 
-  factory TableLayout(CanvasShape shape, Size size) => switch (shape) {
-        CanvasShape.wide => _wide,
-        CanvasShape.short => _short(size),
-        CanvasShape.tall => _tall(size),
-      };
+  static const heroPod = Size(104, 84);
+  static const boardGap = 8.0;
 
-  final List<Offset> seats;
-  final List<Offset> bets;
-  final Rect felt;
+  /// The middles of the players, and of what they bet. The hero is first.
+  late final List<Offset> seats, bets;
+
+  /// The middles of the portraits. The hero's is the middle of their stack.
+  late final List<Offset> portraits;
+
+  /// The middles of the opponents' cards at showdown, where their bets were.
+  late final List<Offset> shownCards;
+  late final double shownCard;
+
+  /// Where bets start their slide, next to the player but clear of the text.
+  late final List<Offset> betsFrom;
+  final double betWidth;
   final Rect panel;
 
   /// The pot, or who won it.
   final Rect pot;
 
-  /// The top left corner of a full board.
-  final Offset board;
+  /// The top left corner of a full board, and of the hero's cards.
+  final Offset board, heroCards;
   final Size pod;
-  final double boardCard, boardGap, heroCard, card;
-
-  /// The dealer button's size, and its middle from the middle of a pod.
-  final double button;
-  final Offset buttonAt, heroButtonAt;
-  final Offset pfrAt;
+  final double boardCard, heroCard, portrait;
 
   /// The grade above the buttons instead of next to them.
   final bool stacked;
   final bool tall;
-
-  static const _wide = TableLayout._(
-    seats: [
-      Offset(640, 500),
-      Offset(196, 392),
-      Offset(226, 176),
-      Offset(640, 146),
-      Offset(1054, 176),
-      Offset(1084, 392),
-    ],
-    bets: [
-      Offset(796, 420),
-      Offset(376, 350),
-      Offset(396, 222),
-      Offset(806, 190),
-      Offset(884, 222),
-      Offset(904, 350),
-    ],
-    felt: Rect.fromLTWH(180, 104, 920, 392),
-    panel: Rect.fromLTWH(0, 552, 1280, 168),
-    pot: Rect.fromLTWH(390, 186, 500, 50),
-    board: Offset(465, 244),
-    stacked: false,
-  );
-
-  /// Like the wide one, with the panel on the right.
-  static TableLayout _short(Size size) {
-    const side = 420.0;
-    final width = size.width - side;
-    final middle = width / 2;
-    final room = min(500.0, width - 620);
-    return TableLayout._(
-      seats: [
-        Offset(middle, 500),
-        const Offset(110, 392),
-        const Offset(140, 176),
-        Offset(middle, 146),
-        Offset(width - 140, 176),
-        Offset(width - 110, 392),
-      ],
-      bets: [
-        Offset(middle + 140, 420),
-        const Offset(236, 350),
-        const Offset(272, 200),
-        Offset(middle + 138, 150),
-        Offset(width - 272, 200),
-        Offset(width - 236, 350),
-      ],
-      felt: Rect.fromLTRB(100, 104, width - 100, 496),
-      panel: Rect.fromLTRB(width, 56, size.width, size.height),
-      pot: Rect.fromLTWH(middle - room / 2, 186, room, 50),
-      board: Offset(middle - 175, 244),
-    );
-  }
-
-  static TableLayout _tall(Size size) {
-    const panel = 280.0;
-    // Whatever is left spreads the seats out.
-    final extra = min(160.0, size.height - tallHeight);
-    final half = extra / 2;
-    final bottom = 520 + extra;
-    return TableLayout._(
-      seats: [
-        Offset(220, bottom - 36),
-        Offset(68, 406 + half),
-        Offset(68, 226 + half / 2),
-        const Offset(220, 160),
-        Offset(372, 226 + half / 2),
-        Offset(372, 406 + half),
-      ],
-      bets: [
-        // On the felt: one row under the board, the others around the pot.
-        Offset(220, 359 + half * 1.375),
-        Offset(162, 359 + half * 1.375),
-        Offset(163, 264 + half * .65),
-        Offset(220, 207 + half * .15),
-        Offset(277, 264 + half * .65),
-        Offset(278, 359 + half * 1.375),
-      ],
-      felt: Rect.fromLTRB(50, 134, 390, bottom - 36),
-      panel: Rect.fromLTRB(0, size.height - panel, size.width, size.height),
-      pot: Rect.fromLTWH(134, 206 + half * .45, 172, 54),
-      board: Offset(100, 278 + half * .75),
-      pod: const Size(124, 52),
-      boardCard: 44,
-      boardGap: 4,
-      heroCard: 56,
-      card: 34,
-      button: 28,
-      buttonAt: const Offset(50, -40),
-      heroButtonAt: const Offset(-84, 0),
-      pfrAt: const Offset(-56, 18),
-      tall: true,
-    );
-  }
 }

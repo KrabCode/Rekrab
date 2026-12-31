@@ -107,9 +107,21 @@ Color typeColor(PlayerType type) => switch (type) {
       PlayerType.reg => const Color(0xFFA9BED0),
     };
 
+/// Like 10.4k or 20.2m from 10000 on, rounded towards zero.
+String short(int n) {
+  final size = n.abs();
+  if (size < 10000) return '$n';
+  final (unit, letter) = size < 1000000 ? (1000, 'k') : (1000000, 'm');
+  final tenths = size * 10 ~/ unit;
+  final digits = tenths < 1000 && tenths % 10 > 0
+      ? '${tenths ~/ 10}.${tenths % 10}'
+      : '${tenths ~/ 10}';
+  return '${n < 0 ? '-' : ''}$digits$letter';
+}
+
 String signed(num value) {
   final n = value.round();
-  return n > 0 ? '+$n' : '$n';
+  return n > 0 ? '+${short(n)}' : short(n);
 }
 
 Color netColor(int net) => net > 0

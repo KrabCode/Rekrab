@@ -18,6 +18,8 @@ import 'package:rekrab/ui/mini_table.dart';
 import 'package:rekrab/ui/tag_chip.dart';
 import 'package:rekrab/ui/theme.dart';
 
+import 'portraits.dart';
+
 Future<void> _font(String family, List<int> bytes) => (FontLoader(family)
       ..addFont(Future.value(
           ByteData.sublistView(Uint8List.fromList(bytes)))))
@@ -41,8 +43,6 @@ void main() {
       await tester.runAsync(() async {
         await _font('Bahnschrift',
             File(r'C:\Windows\Fonts\bahnschrift.ttf').readAsBytesSync());
-        await _font('Segoe UI Emoji',
-            File(r'C:\Windows\Fonts\seguiemj.ttf').readAsBytesSync());
         final icons = await rootBundle.load('fonts/MaterialIcons-Regular.otf');
         await _font('MaterialIcons', icons.buffer.asUint8List());
       });
@@ -53,6 +53,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: what);
         final shots = Platform.environment['REKRAB_SHOTS'];
         if (shots == null) return;
+        await loadPortraits(tester);
         final view = tester.renderObject<RenderRepaintBoundary>(
             find.byKey(const ValueKey('shot')));
         await tester.runAsync(() async {
@@ -105,7 +106,7 @@ void main() {
       game.setUseTypes(true);
       await shot('refill');
 
-      expect(find.byType(TypeChip), tall ? findsNWidgets(5) : findsNothing);
+      expect(find.byType(TypeChip), findsNWidgets(5));
 
       // The buttons are inside the screen.
       final bar = tester.getRect(find.byType(ActionBar));

@@ -17,6 +17,7 @@ import 'crab_button.dart';
 import 'grade_glow.dart';
 import 'hand_bricks.dart';
 import 'playing_card.dart';
+import 'portrait.dart';
 import 'reveal_card.dart';
 import 'review_screen.dart';
 import 'settings_screen.dart';
@@ -24,6 +25,18 @@ import 'table_layout.dart';
 import 'tag_chip.dart';
 import 'theme.dart';
 import 'thinking.dart';
+
+/// Who shares the pot and with what, unless side pots went to different hands.
+String splitText(
+    HoldemHand h, List<int> winners, String Function(int seat) nameOf) {
+  final names = winners.map(nameOf).join(t(' and '));
+  final scores = winners.map(h.scoreOf).toSet();
+  if (scores.length > 1) return t('{} win a share', [names]);
+  final made = madeHandText(describe(scores.first));
+  return evaluate(h.board) == scores.first
+      ? t('{} split, the board has {}', [names, made])
+      : t('{} split with {}', [names, made]);
+}
 
 class TableScreen extends StatelessWidget {
   const TableScreen({super.key, required this.game, this.updater});
@@ -46,7 +59,8 @@ class TableScreen extends StatelessWidget {
               builder: (context, _) => ScaledCanvas(
                   hasShort: true,
                   builder: (context, shape, size) =>
-                      _canvas(context, TableLayout(shape, size), size)),
+                      _canvas(
+                      context, TableLayout(shape, size))),
             ),
           ),
         ),
@@ -80,7 +94,7 @@ class TableScreen extends StatelessWidget {
         builder: (context) => AlertDialog(
           title: Text(t('Leave during this hand?')),
           content: Text(t('You give up the {} you have in the pot.',
-              [h.seats[hero].totalBet])),
+              [short(h.seats[hero].totalBet)])),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -112,20 +126,10 @@ class TableScreen extends StatelessWidget {
         .reduce((a, b) => b.grade.index > a.grade.index ? b : a);
   }
 
-  Widget _canvas(BuildContext context, TableLayout at, Size size) {
+  Widget _canvas(BuildContext context, TableLayout at) {
     final h = game.hand;
     return Stack(
       children: [
-        Positioned.fromRect(
-          rect: at.felt,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: felt,
-              borderRadius: BorderRadius.circular(196),
-              border: Border.all(color: line, width: 2),
-            ),
-          ),
-        ),
         Positioned.fromRect(
             rect: at.panel, child: const ColoredBox(color: panel)),
         Positioned.fromRect(
@@ -141,8 +145,23 @@ class TableScreen extends StatelessWidget {
         if (h != null) ...[
           if (!h.finished)
             _inPot(at, ChipPiles(h.pot, label: _potText(h), single: at.tall))
-          else if (!at.tall)
+          else
             _inPot(at, _result(context, h, at)),
+          for (var i = 0; i < 5; i++)
+            Positioned(
+              left: at.board.dx +
+                  TableLayout.boardGap / 2 +
+                  i * (at.boardCard + TableLayout.boardGap),
+              top: at.board.dy,
+              child: Container(
+                width: at.boardCard,
+                height: at.boardCard * 1.4,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(at.boardCard * .11),
+                  border: Border.all(color: line),
+                ),
+              ),
+            ),
           Positioned(
             key: ValueKey((h, 'board')),
             // Where a full board is centred, so dealt cards never move.
@@ -152,7 +171,8 @@ class TableScreen extends StatelessWidget {
               children: [
                 for (final (i, card) in h.board.indexed)
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: at.boardGap / 2),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: TableLayout.boardGap / 2),
                     child: RevealCard(card,
                         width: at.boardCard, order: i < 3 ? i : 0, speed: game.rate),
                   ),
@@ -188,23 +208,11 @@ class TableScreen extends StatelessWidget {
         if (h != null) ..._hero(h, at),
         Positioned(
           key: const ValueKey('refill'),
-          left: at.seats[hero].dx + at.pod.width / 2 + 2,
+          left: at.seats[hero].dx + TableLayout.heroPod.width / 2 + 2,
           // Level with the stack.
-          top: at.seats[hero].dy + 10 - 18,
+          top: at.seats[hero].dy + 8 - 18,
           child: _refill(context),
         ),
-        if (preflopRaiser(h?.events ?? const []) case final seat?)
-          Positioned(
-              left: at.seats[seat].dx + at.pfrAt.dx,
-              top: at.seats[seat].dy + at.pfrAt.dy,
-              child: const PfrChip()),
-        if (h != null && game.useTypes && at.tall)
-          for (final (seat, type) in game.types.indexed)
-            if (type != null)
-              Positioned(
-                  right: size.width - at.seats[seat].dx + at.pfrAt.dx,
-                  top: at.seats[seat].dy + at.pfrAt.dy,
-                  child: TypeChip(type)),
         if (h != null)
           for (final MapEntry(key: seat, value: amount) in game.refills.entries)
             Positioned.fill(
@@ -212,8 +220,8 @@ class TableScreen extends StatelessWidget {
               child: IgnorePointer(
                   child: RefillSlide(
                       amount: amount,
-                      to: at.seats[seat],
-                      middle: at.felt.center,
+                      to: at.portraits[seat],
+                      from: at.portraits[seat] + Offset(0, seat == hero ? 110 : -110),
                       speed: game.rate)),
             ),
         if (h != null && h.finished)
@@ -223,41 +231,25 @@ class TableScreen extends StatelessWidget {
                 key: ValueKey((h, i)),
                 child: IgnorePointer(child: _PotSlide(
                     amount: h.seats[i].won,
-                    to: at.seats[i],
+                    to: at.portraits[i],
                     from: at.pot.topCenter + const Offset(0, 6),
                     speed: game.rate)),
               ),
-        // There is no room next to the chips on their way to the winner.
-        if (h != null && h.finished && at.tall)
-          _inPot(
-            at,
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(8)),
-              child: _result(context, h, at),
-            ),
-          ),
       ],
     );
   }
 
   Widget _result(BuildContext context, HoldemHand h, TableLayout at) =>
-      ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: at.pot.width),
-        child: Text(_potText(h),
-            textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium!
-                .copyWith(fontSize: at.tall ? 15 : null)),
-      );
+      Text(_potText(h),
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium!
+              .copyWith(fontSize: at.tall ? 15 : null));
 
   Widget _inPot(TableLayout at, Widget child) => Positioned.fromRect(
         rect: at.pot,
         child: Align(
-          alignment: at.tall ? Alignment.center : Alignment.bottomCenter,
+          alignment: Alignment.bottomCenter,
           child: FittedBox(fit: BoxFit.scaleDown, child: child),
         ),
       );
@@ -266,16 +258,15 @@ class TableScreen extends StatelessWidget {
     if (!h.finished) {
       final side = h.runningOut ? h.pots().where((p) => p.amount > 0) : const <Pot>[];
       return side.length > 1
-          ? 'Pots ${side.map((p) => p.amount).join(', ')}'
-          : 'Pot ${h.pot}';
+          ? 'Pots ${side.map((p) => short(p.amount)).join(', ')}'
+          : 'Pot ${short(h.pot)}';
     }
     final winners = [for (var i = 0; i < 6; i++) if (h.seats[i].won > 0) i];
     if (winners.length > 1) {
-      return t('{} win a share',
-          [winners.map((i) => game.nameOf(i)).join(t(' and '))]);
+      return splitText(h, winners, game.nameOf);
     }
     final won = h.seats[winners.first].won;
-    final result = t('{} wins {}', [game.nameOf(winners.first), won]);
+    final result = t('{} wins {}', [game.nameOf(winners.first), short(won)]);
     final folder = h.lastFolder;
     if (h.showdown) {
       final made = madeHandText(describe(h.scoreOf(winners.first)));
@@ -299,7 +290,7 @@ class TableScreen extends StatelessWidget {
             Text(netIn(signed(game.sessionNet), game.sessionHands),
                 style: TextStyle(color: netColor(game.sessionNet))),
             const SizedBox(width: 24),
-            Text('Bankroll ${game.stack}', style: const TextStyle(color: mist)),
+            Text('Bankroll ${short(game.stack)}', style: const TextStyle(color: mist)),
             const Spacer(),
             HandBricks(game.history,
                 playing: game.handRunning,
@@ -332,7 +323,7 @@ class TableScreen extends StatelessWidget {
                   Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text('Bankroll ${game.stack}',
+                      child: Text('Bankroll ${short(game.stack)}',
                           style: const TextStyle(color: mist)),
                     ),
                   ),
@@ -376,85 +367,100 @@ class TableScreen extends StatelessWidget {
   List<Widget> _seat(HoldemHand h, int seat, TableLayout at) {
     final s = h.seats[seat];
     final spot = at.seats[seat];
-    final button = spot + (seat == hero ? at.heroButtonAt : at.buttonAt);
+    final type = game.useTypes ? game.types[seat] : null;
     final showing = !s.folded && (h.runningOut || h.showdown);
     return [
-      if (seat != hero && !s.folded)
-        Positioned(
-          left: spot.dx - at.card - 4,
-          top: spot.dy - at.pod.height / 2 - (at.card * 60 / 44).round(),
-          child: Row(
+      if (seat != hero) ...[
+        Positioned.fromRect(
+          rect: Rect.fromCenter(
+              center: at.portraits[seat],
+              width: at.portrait + 24,
+              height: at.portrait + 8),
+          child: Stack(
             children: [
-              for (final card in s.hole)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: PlayingCard(showing ? card : null, width: at.card),
-                ),
+              Center(
+                  child:
+                      Portrait(seat, size: at.portrait, folded: s.folded)),
+              if (type != null)
+                Align(
+                    alignment: Alignment.topRight,
+                    child: Opacity(
+                        opacity: s.folded ? .5 : 1, child: TypeChip(type))),
+              if (preflopRaiser(h.events) == seat)
+                const Align(
+                    alignment: Alignment.bottomLeft, child: PfrChip()),
+              if (h.button == seat)
+                const Align(
+                    alignment: Alignment.bottomRight,
+                    child: _DealerButton(size: 20)),
             ],
           ),
         ),
+        if (showing)
+          _centered(
+            at.shownCards[seat],
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final card in s.hole)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: PlayingCard(card, width: at.shownCard),
+                  ),
+              ],
+            ),
+          ),
+      ],
       if (seat != hero)
-        Positioned(
-          left: spot.dx - at.pod.width / 2,
-          top: spot.dy - at.pod.height / 2,
-          child: _Pod(game: game, hand: h, seat: seat, size: at.pod),
+        Positioned.fromRect(
+          rect: Rect.fromCenter(
+              center: spot, width: at.pod.width, height: at.pod.height),
+          child: _Pod(game: game, hand: h, seat: seat),
         ),
-      if (s.streetBet > 0 && !h.finished)
+      // They are in the pot once cards turn up in their place.
+      if (s.streetBet > 0 && !h.finished && !h.runningOut)
         Positioned.fill(
           key: ValueKey((h, h.street, 'bet', seat)),
           child: IgnorePointer(
               child: BetSlide(
                   amount: s.streetBet,
-                  from: spot,
+                  from: at.betsFrom[seat],
                   to: at.bets[seat],
-                  tall: at.tall,
+                  width: at.betWidth,
+                  single: at.tall,
                   speed: game.rate)),
-        ),
-      if (h.button == seat)
-        Positioned(
-          left: button.dx - at.button / 2,
-          top: button.dy - at.button / 2,
-          child: Container(
-            width: at.button,
-            height: at.button,
-            alignment: Alignment.center,
-            decoration:
-                const BoxDecoration(color: foam, shape: BoxShape.circle),
-            child: Text('D',
-                style: TextStyle(
-                    color: ink,
-                    fontSize: at.button * 22 / 38,
-                    fontWeight: FontWeight.w700,
-                    height: 1)),
-          ),
         ),
     ];
   }
 
-  List<Widget> _hero(HoldemHand h, TableLayout at) {
-    final spot = at.seats[hero];
-    return [
-      Positioned(
-        left: spot.dx - at.heroCard - 6,
-        top: spot.dy - at.pod.height / 2 - (at.heroCard * 94 / 66).round(),
-        child: Row(
-          children: [
-            for (final card in h.seats[hero].hole)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: PlayingCard(card,
-                    width: at.heroCard, dim: h.seats[hero].folded),
-              ),
-          ],
+  Widget _centered(Offset at, Widget child) => Positioned.fromRect(
+        rect: Rect.fromCenter(center: at, width: 110, height: 70),
+        child: Center(child: child),
+      );
+
+  List<Widget> _hero(HoldemHand h, TableLayout at) => [
+        Positioned(
+          left: at.heroCards.dx,
+          top: at.heroCards.dy,
+          child: Row(
+            children: [
+              for (final card in h.seats[hero].hole)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: PlayingCard(card,
+                      width: at.heroCard, dim: h.seats[hero].folded),
+                ),
+            ],
+          ),
         ),
-      ),
-      Positioned(
-        left: spot.dx - at.pod.width / 2,
-        top: spot.dy - at.pod.height / 2,
-        child: _Pod(game: game, hand: h, seat: hero, size: at.pod),
-      ),
-    ];
-  }
+        Positioned.fromRect(
+          rect: Rect.fromCenter(
+              center: at.seats[hero],
+              width: TableLayout.heroPod.width,
+              height: TableLayout.heroPod.height),
+          child: _Pod(game: game, hand: h, seat: hero),
+        ),
+      ];
 
   Widget _bottom(BuildContext context, HoldemHand? h, TableLayout at) =>
       at.stacked ? _bottomColumn(context, h) : _bottomRow(context, h);
@@ -674,36 +680,28 @@ class TableScreen extends StatelessWidget {
 }
 
 class _Pod extends StatelessWidget {
-  const _Pod(
-      {required this.game,
-      required this.hand,
-      required this.seat,
-      required this.size});
+  const _Pod({required this.game, required this.hand, required this.seat});
 
   final Game game;
   final HoldemHand hand;
   final int seat;
-  final Size size;
 
   @override
   Widget build(BuildContext context) {
     final s = hand.seats[seat];
     final acting = hand.toAct == seat;
     final won = hand.finished && s.won > 0;
-    final type = game.useTypes ? game.types[seat] : null;
     final stack = seat == hero ? game.heroStack : s.stack;
-    // Too narrow for the type, which has a chip there instead.
-    final narrow = size.width < 150;
+    Widget row(double height, Widget child) => SizedBox(
+        height: height,
+        child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: child)));
     return Container(
-      width: size.width,
-      height: size.height,
-      padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: won ? foam : raised,
+        color: won ? foam : null,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-            color: acting ? foam : (won ? foam : line),
-            width: acting ? 2 : 1),
+            color: acting || won ? foam : Colors.transparent, width: 2),
       ),
       child: DefaultTextStyle.merge(
         style: TextStyle(
@@ -712,48 +710,44 @@ class _Pod extends StatelessWidget {
                 : s.folded
                     ? mist
                     : foam,
-            height: 1.25),
+            height: 1.2),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: Text(game.nameOf(seat),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700)),
-                      ),
-                      if (type != null && !narrow)
-                        Text('  ${typeName(type)} ',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: won
-                                    ? Color.lerp(typeColor(type), ink, .45)
-                                    : typeColor(type))),
-                    ],
-                  ),
-                ),
-                Text(positionName(hand.positionOf(seat)),
-                    style: const TextStyle(fontSize: 12)),
-              ],
+            SizedBox(
+              height: 22,
+              child: Center(
+                child: Text(game.nameOf(seat),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(s.allIn && !hand.finished ? 'All in' : '$stack',
-                      style: const TextStyle(fontSize: 16)),
-                ),
-                Text(_status(s), style: const TextStyle(fontSize: 13)),
-              ],
+            // The others only have the dealer button.
+            if (seat == hero)
+            row(
+              17,
+              Row(
+                children: [
+                  Text(positionName(hand.positionOf(seat)),
+                      style: const TextStyle(fontSize: 12)),
+                  if (hand.button == seat) ...[
+                    const SizedBox(width: 4),
+                    _DealerButton(),
+                  ],
+                  if (preflopRaiser(hand.events) == seat) ...[
+                    const SizedBox(width: 4),
+                    const PfrChip(),
+                  ],
+                ],
+              ),
             ),
+            row(
+              20,
+              Text(s.allIn && !hand.finished ? 'All in' : short(stack),
+                  style: const TextStyle(fontSize: 16)),
+            ),
+            row(17, Text(_status(s), style: const TextStyle(fontSize: 13))),
           ],
         ),
       ),
@@ -761,16 +755,13 @@ class _Pod extends StatelessWidget {
   }
 
   String _status(SeatState s) {
-    if (hand.finished && s.net != 0) {
-      return s.folded ? '${t('Folded')} ${signed(s.net)}' : signed(s.net);
-    }
-    if (s.folded) return t('Folded');
+    if (hand.finished && s.net != 0) return signed(s.net);
+    if (s.folded) return '';
     for (final e in hand.events.reversed) {
       if (e.street != hand.street) break;
       if (e.seat != seat) continue;
       return switch (e.kind) {
-        EventKind.blind => '',
-        EventKind.fold => t('Folded'),
+        EventKind.blind || EventKind.fold => '',
         EventKind.check => 'Check',
         EventKind.call => 'Call',
         EventKind.bet => 'Bet',
@@ -779,6 +770,29 @@ class _Pod extends StatelessWidget {
     }
     return '';
   }
+}
+
+class _DealerButton extends StatelessWidget {
+  const _DealerButton({this.size = 16});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            color: foam,
+            shape: BoxShape.circle,
+            border: Border.all(color: ink)),
+        child: Text('D',
+            style: TextStyle(
+                color: ink,
+                fontSize: size * .65,
+                fontWeight: FontWeight.w700,
+                height: 1)),
+      );
 }
 
 /// Holds the pot in place for a moment, then slides it to a winner. The timing
@@ -834,30 +848,31 @@ class _PotSlide extends StatelessWidget {
   }
 }
 
-/// A player's bet on this street. Whatever they add slides in from their seat.
+/// A player's bet on this street. Whatever they add grows as it slides in.
 class BetSlide extends StatefulWidget {
   const BetSlide(
       {super.key,
       required this.amount,
       required this.from,
       required this.to,
-      this.tall = false,
+      this.width = 220,
+      this.single = false,
       required this.speed});
 
   final int amount;
   final Offset from;
   final Offset to;
 
-  /// A portrait table has room for one chip and the amount.
-  final bool tall;
+  /// The most it takes up.
+  final double width;
+
+  /// One chip and the amount instead of piles.
+  final bool single;
   final double speed;
 
   @override
   State<BetSlide> createState() => _BetSlideState();
 }
-
-/// The most a bet takes up on a portrait table.
-const betWidth = 56.0;
 
 class _BetSlideState extends State<BetSlide> {
   /// Already in front of them before the last action.
@@ -884,20 +899,27 @@ class _BetSlideState extends State<BetSlide> {
           else ...[
             if (_before > 0) _pile(widget.to, _before),
             _pile(Offset.lerp(widget.from, widget.to, t)!,
-                widget.amount - _before),
+                widget.amount - _before,
+                shown: t),
           ],
         ],
       ),
     );
   }
 
-  Widget _pile(Offset at, int amount) => Positioned.fromRect(
+  Widget _pile(Offset at, int amount, {double shown = 1}) => Positioned.fromRect(
         rect: Rect.fromCenter(
-            center: at, width: widget.tall ? betWidth : 220, height: 48),
+            center: at, width: widget.width, height: 28),
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: ChipPiles(amount, single: widget.tall),
+            child: Opacity(
+              opacity: shown,
+              child: Transform.scale(
+                scale: .5 + shown / 2,
+                child: ChipPiles(amount, single: widget.single),
+              ),
+            ),
           ),
         ),
       );
@@ -909,14 +931,12 @@ class RefillSlide extends StatelessWidget {
       {super.key,
       required this.amount,
       required this.to,
-      required this.middle,
+      required this.from,
       required this.speed});
 
   final int amount;
   final Offset to;
-
-  /// Of the table.
-  final Offset middle;
+  final Offset from;
   final double speed;
 
   static const _size = 20.0;
@@ -926,20 +946,19 @@ class RefillSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return const SizedBox();
     final chips = chipsFor(amount).take(_most).toList();
-    final from = to + Offset.fromDirection((to - middle).direction, 110);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 800) * (1 / speed),
       builder: (_, t, __) => Stack(
         children: [
           if (t < 1)
-            for (final (i, value) in chips.indexed) _chip(value, i, t, from),
+            for (final (i, value) in chips.indexed) _chip(value, i, t),
         ],
       ),
     );
   }
 
-  Widget _chip(int value, int i, double t, Offset from) {
+  Widget _chip(int value, int i, double t) {
     final start = i * .08;
     final moved = Interval(start, start + .6, curve: Curves.easeInOutCubic)
         .transform(t);

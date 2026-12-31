@@ -2,43 +2,73 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/ui/canvas.dart';
 import 'package:rekrab/ui/table_layout.dart';
-import 'package:rekrab/ui/table_screen.dart';
 
 void main() {
-  for (final extra in const [0.0, 40.0, 100.0, 160.0]) {
-    test('bets have their own place on a portrait table, $extra taller', () {
-      final at =
-          TableLayout(CanvasShape.tall, Size(440, tallHeight + extra));
-      Rect card(Offset corner, double width, int count, double gap) =>
-          Rect.fromLTWH(corner.dx, corner.dy, count * (width + gap),
-              (width * 94 / 66).roundToDouble());
-      final taken = {
+  for (final (shape, size) in const [
+    (CanvasShape.wide, Size(1280, 720)),
+    (CanvasShape.short, Size(1242, 540)),
+    (CanvasShape.short, Size(1572, 540)),
+    (CanvasShape.tall, Size(tallWidth, tallHeight)),
+    (CanvasShape.tall, Size(tallWidth, tallHeight + 160)),
+  ]) {
+    test('nothing overlaps in ${shape.name} $size', () {
+      final at = TableLayout(shape, size);
+      final parts = {
         for (final (i, bet) in at.bets.indexed)
-          'bet $i': Rect.fromCenter(center: bet, width: betWidth, height: 20),
-        for (final (i, seat) in at.seats.indexed)
+          'bet $i':
+              Rect.fromCenter(center: bet, width: at.betWidth, height: 28),
+        for (var i = 1; i < 6; i++) ...{
           'seat $i': Rect.fromCenter(
-              center: seat, width: at.pod.width, height: at.pod.height),
-        'pot': Rect.fromCenter(center: at.pot.center, width: 110, height: 20),
-        'board': card(at.board, at.boardCard, 5, at.boardGap),
-        'hero cards': card(
-            at.seats[0] -
-                Offset(at.heroCard + 6,
-                    at.pod.height / 2 + (at.heroCard * 94 / 66).round()),
-            at.heroCard, 2, 6),
-        for (var i = 1; i < 6; i++)
-          'button $i': Rect.fromCenter(
-              center: at.seats[i] + at.buttonAt,
-              width: at.button,
-              height: at.button),
-      };
+              center: at.seats[i], width: at.pod.width, height: at.pod.height),
+          'portrait $i': Rect.fromCenter(
+              center: at.portraits[i],
+              width: at.portrait + 24,
+              height: at.portrait + 8),
+        },
+        'hero': Rect.fromCenter(
+            center: at.seats[0],
+            width: TableLayout.heroPod.width,
+            height: TableLayout.heroPod.height),
+        'hero cards':
+            at.heroCards & Size(at.heroCard * 2 + 12, at.heroCard * 1.4),
+        'pot': Rect.fromLTRB(
+            at.pot.left, at.pot.bottom - 24, at.pot.right, at.pot.bottom),
+        'board': at.board &
+            Size(5 * (at.boardCard + TableLayout.boardGap), at.boardCard * 1.4),
+        'panel': at.panel,
+        'top': Rect.fromLTWH(
+            0, 0, size.width, shape == CanvasShape.tall ? 84 : 56),
+      }.entries.toList();
       for (var i = 0; i < 6; i++) {
-        final bet = taken['bet $i']!;
-        expect(at.felt.contains(bet.topLeft), isTrue);
-        expect(at.felt.contains(bet.bottomRight), isTrue);
-        for (final MapEntry(:key, :value) in taken.entries) {
-          if (key != 'bet $i') {
-            expect(bet.overlaps(value), isFalse, reason: 'bet $i and $key');
+        final slide =
+            Rect.fromCenter(center: at.betsFrom[i], width: 60, height: 28);
+        for (final MapEntry(:key, :value) in parts) {
+          if (key.startsWith('seat') || key.startsWith('hero')) {
+            expect(slide.deflate(.5).overlaps(value), isFalse,
+                reason: 'start of bet $i and $key');
           }
+        }
+      }
+      for (var i = 1; i < 6; i++) {
+        final cards = Rect.fromCenter(
+            center: at.shownCards[i],
+            width: at.shownCard * 2 + 8,
+            height: at.shownCard * 1.4);
+        expect(at.shownCard, greaterThan(30));
+        for (final MapEntry(:key, :value) in parts) {
+          // Bets are gone by then.
+          if (!key.startsWith('bet')) {
+            expect(cards.deflate(.5).overlaps(value), isFalse,
+                reason: 'shown cards $i and $key');
+          }
+        }
+      }
+      for (var a = 0; a < parts.length; a++) {
+        expect(parts[a].value.left, greaterThanOrEqualTo(0));
+        for (var b = a + 1; b < parts.length; b++) {
+          // Rounding aside.
+          expect(parts[a].value.deflate(.5).overlaps(parts[b].value), isFalse,
+              reason: '${parts[a].key} and ${parts[b].key}');
         }
       }
     });

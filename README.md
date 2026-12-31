@@ -157,4 +157,5 @@ where it solves the hand itself, it was about 1 in 5 and 1 in 16. Playing those 
 
 Sounds are from Casino Audio by Kenney (www.kenney.nl), CC0.
 
-Code is under the MIT licence, see `LICENSE`.
+Code is under the MIT licence, see `LICENSE`. The portraits are Microsoft's Fluent Emoji,
+also MIT, see `assets/portraits/LICENSE`.

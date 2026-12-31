@@ -18,6 +18,8 @@ import 'package:rekrab/ui/mini_table.dart';
 import 'package:rekrab/ui/reveal_card.dart';
 import 'package:rekrab/ui/winnings_chart.dart';
 
+import 'portraits.dart';
+
 /// Set REKRAB_SHOTS to a folder to also save a picture of every screen.
 final _shots = Platform.environment['REKRAB_SHOTS'];
 
@@ -25,6 +27,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
   await tester.pump(const Duration(milliseconds: 400));
   expect(tester.takeException(), isNull);
   if (_shots == null) return;
+  await loadPortraits(tester);
   final view = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const ValueKey('shot')));
   await tester.runAsync(() async {
@@ -147,8 +150,6 @@ void main() {
     await tester.runAsync(
         () => _loadFont('Bahnschrift', r'C:\Windows\Fonts\bahnschrift.ttf'));
     final flutter = Platform.environment['FLUTTER_ROOT'];
-    await tester.runAsync(
-        () => _loadFont('Segoe UI Emoji', r'C:\Windows\Fonts\seguiemj.ttf'));
     await tester.runAsync(() => _loadFont('MaterialIcons',
         '$flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'));
     tester.view
@@ -175,7 +176,7 @@ void main() {
       if (board.isEmpty) return;
       final at = tester
           .getTopLeft(find.byWidgetPredicate((w) =>
-              w is RevealCard && w.width == 62 && w.card == board.first))
+              w is RevealCard && w.card == board.first))
           .dx;
       expect(at, flopAt ??= at);
     }

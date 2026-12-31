@@ -21,6 +21,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
+    - assets/portraits/
     # So the app knows its own version.
     - pubspec.yaml
   fonts:

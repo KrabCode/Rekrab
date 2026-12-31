@@ -166,6 +166,8 @@ class SettingsScreen extends StatelessWidget {
                             game.setAutoDeal),
                         _toggle(t('Skip hands folded preflop'), game.skipFolded,
                             game.setSkipFolded),
+                        _toggle(t('Refill to 1000 automatically'),
+                            game.autoRefill, game.setAutoRefill),
                         if (!kIsWeb) ...[
                           const SizedBox(height: 10),
                           Text(t('Window'), style: text.headlineSmall),

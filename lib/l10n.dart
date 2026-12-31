@@ -29,6 +29,7 @@ String t(String english, [List<Object> values = const []]) {
 /// English to Czech and Ukrainian.
 const words = <String, (String, String)>{
   // Lobby
+  'Refill chips': ('Doplnit žetony', 'Поповнити фішки'),
   'Back to {}': ('Zpátky na {}', 'Назад до {}'),
   'Review': ('Rozbor', 'Розбір'),
   'Settings': ('Nastavení', 'Налаштування'),
@@ -120,6 +121,10 @@ const words = <String, (String, String)>{
     'Po foldu preflop přeskočit zbytek',
     'Після fold на preflop пропускати решту'
   ),
+  'Refill to 1000 automatically': (
+    'Automaticky doplnit na 1000',
+    'Автоматично поповнювати до 1000'
+  ),
   'Window': ('Okno', 'Вікно'),
   'Always on top': ('Vždycky navrchu', 'Завжди зверху'),
   'Opacity': ('Krytí', 'Непрозорість'),
@@ -148,10 +153,14 @@ const words = <String, (String, String)>{
   '{} with {}': ('{}, {}', '{}, {}'),
   ', {} folds': (', {} fold', ', {} fold'),
   '{} win a share': ('Split pot: {}', 'Split pot: {}'),
+  '{} split with {}': ('Split pot: {}, {}', 'Split pot: {}, {}'),
+  '{} split, the board has {}': (
+    'Split pot: {}, na boardu je {}',
+    'Split pot: {}, на борді {}'
+  ),
   ' and ': (' a ', ' і '),
   'is thinking': ('přemýšlí', 'думає'),
   'Grading': ('Hodnotím', 'Оцінюю'),
-  'Folded': ('Fold', 'Fold'),
   'After this hand (undo)': (
     'Po týhle handě (zrušit)',
     'Після цієї роздачі (назад)'

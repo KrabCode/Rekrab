@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'portrait.dart';
 import 'theme.dart';
 
 /// A small round button next to a chip count.
@@ -35,7 +36,11 @@ class CrabButton extends StatelessWidget {
       {super.key,
       required this.caption,
       required this.onPressed,
+      this.label,
       this.queued = false});
+
+  /// Shown next to the crab.
+  final String? label;
 
   /// Only read out loud.
   final String caption;
@@ -43,14 +48,16 @@ class CrabButton extends StatelessWidget {
   final bool queued;
 
   @override
-  Widget build(BuildContext context) => RefillButton(
-        onPressed: onPressed,
-        queued: queued,
-        icon: Text('🦀',
-            semanticsLabel: 'Rekrab, $caption',
-            style: const TextStyle(
-                fontSize: 20,
-                height: 1,
-                fontFamilyFallback: ['Segoe UI Emoji'])),
-      );
+  Widget build(BuildContext context) {
+    final crab = Image.asset(crabAsset,
+        width: 24,
+        height: 24,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: 'Rekrab, $caption');
+    return switch (label) {
+      final label? => TextButton.icon(
+          onPressed: onPressed, icon: crab, label: Text(label)),
+      null => RefillButton(onPressed: onPressed, queued: queued, icon: crab),
+    };
+  }
 }

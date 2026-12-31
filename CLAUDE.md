@@ -36,7 +36,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   coach always grades against who is really playing.
 - With types on, every stake has its own line-up, and higher stakes are harder.
   Names belong to the seats and never change with it.
-- Types are always spelled out, as a chip where the name has no room for it.
+- Types are always spelled out, as a chip on the portrait.
 - Player types use cool colours. Grades use green to red, and crab red is for
   the crab and warnings. Keep the groups apart. The PFR chip is a darker red.
 - Screens are laid out at 1280x720 and scaled (`canvas.dart`). Portrait windows get
@@ -48,8 +48,17 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Buy-in is 100 big blinds, or the whole bankroll if that is less. The crab
   refills the bankroll to 1000 and only shows below 1000. Re-buy tops up the
   table stack and shows when the bankroll is 1000 or more. Both are small icons next
-  to the chip count, 🦀 and +, with a ring while they wait for the hand to end.
-- Bets slide from the player to their spot in front of the pot.
+  to the chip count, a crab and +, with a ring while they wait for the hand to end.
+  The menu says "Refill chips" next to the crab. A setting refills after every hand.
+- Numbers from 10000 on are short, like 10.4k. The action bar, where you pick an
+  amount, and the saved logs stay exact.
+- The table has no table: the opponents are a row at the top, clockwise from the hero,
+  with their bets under them, then the pot, the board and the hero. Every screen size
+  uses it. Bets slide from the player to their spot, never over their text.
+- Portraits are sea creatures in `portrait.dart`, one per seat, and turn grey on a fold.
+  Cards turn up under them at showdown, where the bets were. No fish, whale or shark, which mean something in
+  poker. They are pictures and not emoji text, to look the same everywhere.
+- Only the hero's position is written out. The others just have the dealer button.
 - The winnings graph restarts at 0 on each Rekrab but stays visible. It is only
   hidden when there is no hand history.
 - `lib/engine` and `lib/bots` stay pure Dart, so `tool/` can compile them.

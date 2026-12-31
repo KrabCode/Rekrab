@@ -113,6 +113,9 @@ class Game extends ChangeNotifier {
 
   /// Rushes through every hand the hero folds before the flop.
   bool skipFolded = false;
+
+  /// Rekrabs after every hand that ends below 1000.
+  bool autoRefill = false;
   double volume = .5;
   double zoom = 1;
   bool alwaysOnTop = false;
@@ -324,6 +327,11 @@ class Game extends ChangeNotifier {
   void saveVolume() {
     _changed();
     if (volume > 0) onWin?.call();
+  }
+
+  void setAutoRefill(bool value) {
+    autoRefill = value;
+    _changed();
   }
 
   void setSkipFolded(bool value) {
@@ -618,7 +626,7 @@ class Game extends ChangeNotifier {
     sessionNet += net;
     nets.add(net);
     // Winning the hand can make a queued refill unnecessary.
-    if (rekrabQueued && canRekrab) _refill();
+    if ((rekrabQueued || autoRefill) && canRekrab) _refill();
     if (rebuyQueued) _topUp();
     rekrabQueued = rebuyQueued = false;
     final (hands, total) = results[stakes.name] ?? (0, 0);
@@ -708,6 +716,7 @@ class Game extends ChangeNotifier {
         'gradeLive': gradeLive,
         'autoDeal': autoDeal,
         'skipFolded': skipFolded,
+        'autoRefill': autoRefill,
         'volume': volume,
         'language': language.name,
         'zoom': zoom,
@@ -750,6 +759,7 @@ class Game extends ChangeNotifier {
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;
     skipFolded = j['skipFolded'] as bool? ?? false;
+    autoRefill = j['autoRefill'] as bool? ?? false;
     volume = (j['volume'] as num? ?? (j['sound'] == false ? 0 : .5)).toDouble();
     language = Language.values.asNameMap()[j['language']] ?? Language.en;
     zoom = (j['zoom'] as num? ?? 1).toDouble();

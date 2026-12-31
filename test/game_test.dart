@@ -92,6 +92,28 @@ void main() {
     expect(game.rekrabs, [1]);
   });
 
+  test('refills by itself after a hand that ends below 1000', () async {
+    final path = '${dir.path}/save.json';
+    expect(Game().autoRefill, isFalse);
+    Game(save: SaveFile(path)).setAutoRefill(true);
+    expect(Game(save: SaveFile(path)).autoRefill, isTrue);
+
+    for (final auto in [true, false]) {
+      final game = Game(random: Random(1), pace: 0, grader: quickGrader)
+        ..setAutoRefill(auto)
+        ..stack = 700
+        ..sitDown();
+      while (game.handRunning) {
+        if (game.heroToAct) game.act(const PlayerAction.fold());
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(game.stack, auto ? 1000 : lessThan(1000));
+      expect(game.tableStack, auto ? 500 : lessThan(501));
+      expect(game.rekrabs, hasLength(auto ? 1 : 0));
+      game.leave();
+    }
+  });
+
   test('hands folded before the flop can be skipped', () async {
     final path = '${dir.path}/save.json';
     expect(Game().skipFolded, isFalse);

@@ -63,7 +63,7 @@ class MiniTable extends StatelessWidget {
             ),
             _centered(
               const Offset(170, 66),
-              Text('Pot ${decision.pot}',
+              Text('Pot ${short(decision.pot)}',
                   style: const TextStyle(
                       fontSize: 12, height: 1, fontWeight: FontWeight.w700)),
             ),
@@ -113,7 +113,7 @@ class MiniTable extends StatelessWidget {
       children: [
         PokerChip(chipsFor(amount).first, size: 13),
         const SizedBox(width: 3),
-        Text('$amount', style: const TextStyle(fontSize: 12, height: 1)),
+        Text(short(amount), style: const TextStyle(fontSize: 12, height: 1)),
       ],
     );
   }
@@ -153,7 +153,7 @@ class MiniTable extends StatelessWidget {
               ),
               Row(
                 children: [
-                  Expanded(child: Text(stack == 0 ? 'All in' : '$stack')),
+                  Expanded(child: Text(stack == 0 ? 'All in' : short(stack))),
                   if (type != null)
                     Text(typeName(type),
                         style: TextStyle(

@@ -157,15 +157,21 @@ class LobbyScreen extends StatelessWidget {
             maxLines: 1, style: text.displayLarge),
       );
 
-  Widget _bankroll(TextStyle style) => Row(
-        children: [
-          Text('${game.stack}', style: style),
-          if (game.canRekrab) ...[
-            const SizedBox(width: 12),
-            CrabButton(
-                caption: t('Back to {}', [bankroll]), onPressed: game.rekrab),
+  Widget _bankroll(TextStyle style) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          children: [
+            Text(short(game.stack), style: style),
+            if (game.canRekrab) ...[
+              const SizedBox(width: 12),
+              CrabButton(
+                  label: t('Refill chips'),
+                  caption: t('Back to {}', [bankroll]),
+                  onPressed: game.rekrab),
+            ],
           ],
-        ],
+        ),
       );
 
   List<Widget> _typesHelp(BuildContext context) => [
