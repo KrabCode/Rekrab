@@ -37,8 +37,7 @@ class HandLog extends StatelessWidget {
     }
     final name = text.split(' ').first;
     final rest = text.substring(name.length);
-    // Hands saved before 1.0.31 say "You raise".
-    final seat = name == 'You' ? hero : playerNames.indexOf(name);
+    final seat = seatOf(name);
     final type = hand.types.elementAtOrNull(seat);
     final verb = rest.trim().split(' ').first;
     final shown = ' ${logText(rest.trim())}';

@@ -25,7 +25,7 @@ import '../test/portraits.dart';
 const _folder = 'docs/screenshots';
 const _hands = 200;
 
-/// A session with ups, downs and a crab at the end.
+/// A session with ups and downs.
 final _seed = int.parse(Platform.environment['SEED'] ?? '10');
 
 final _random = Random(_seed);

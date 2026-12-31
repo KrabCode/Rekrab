@@ -34,7 +34,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Opponent types are a switch in the main menu, off for new players: everyone is
   then a Reg, nothing shows types and the menu only has their portraits and names. The
   coach always grades against who is really playing.
-- With types on, every stake has its own line-up, and higher stakes are harder.
+- With types on, everyone has the same type at every stake, except for five Regs at
+  10/20. The player can change them for each stake.
   Names belong to the seats and never change with it.
 - Types are always spelled out, as a chip on the portrait.
 - Player types use cool colours. Grades use green to red, and crab red is for

@@ -29,7 +29,14 @@ const bankroll = 1000;
 const hero = 0;
 
 /// By seat. Hands are logged with these, and shown with the names in [Game].
-const playerNames = ['Hero', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Oyster'];
+const playerNames = ['Hero', 'Finn', 'Coral', 'Marlow', 'Pearl', 'Crush'];
+
+/// Names from before 1.0.31 and 1.1.1, which older saves and logs still have.
+const oldNames = {'You': hero, 'Oyster': 5};
+
+/// The seat behind a name in a log, or -1.
+int seatOf(String name) => oldNames[name] ?? playerNames.indexOf(name);
+
 const maxNameLength = 12;
 
 /// How long the result stands before the pot moves, and how long it moves.
@@ -76,27 +83,22 @@ class Game extends ChangeNotifier {
   List<List<PlayerType?>> _lineups = _defaultLineups;
   List<PlayerType?> get types => _lineups[stakesIndex];
 
-  /// Higher stakes are harder.
-  static const _defaultLineups = <List<PlayerType?>>[
-    [
-      null, PlayerType.station, PlayerType.nit, PlayerType.station, //
-      PlayerType.lag, PlayerType.station,
-    ],
-    [
-      null, PlayerType.station, PlayerType.nit, PlayerType.tag, //
-      PlayerType.station, PlayerType.lag,
-    ],
-    [
-      null, PlayerType.station, PlayerType.reg, PlayerType.tag, //
-      PlayerType.reg, PlayerType.lag,
-    ],
-    [
-      null, PlayerType.reg, PlayerType.reg, PlayerType.reg, //
-      PlayerType.reg, PlayerType.reg,
-    ],
+  static const _mixed = <PlayerType?>[
+    null, PlayerType.station, PlayerType.lag, PlayerType.tag, //
+    PlayerType.station, PlayerType.nit,
   ];
   static final _regulars = List<PlayerType?>.unmodifiable(
       [null, for (var i = 1; i < 6; i++) PlayerType.reg]);
+
+  /// Everyone is the same at every table, except for the highest.
+  static final _defaultLineups = [_mixed, _mixed, _mixed, _regulars];
+
+  /// The defaults before 1.1.1, by stakes. Saves have them written out.
+  static const _oldLineups = [
+    'station nit station lag station',
+    'station nit tag station lag',
+    'station reg tag reg lag',
+  ];
 
   /// Without this everyone is a regular, and types are not shown.
   bool useTypes = false;
@@ -728,6 +730,7 @@ class Game extends ChangeNotifier {
         'stakes': stakesIndex,
         // Versions before 1.0.35 need this one.
         'levels': [for (final l in types.skip(1)) l!.name],
+        'newLineups': true,
         'lineups': [
           for (final lineup in _lineups)
             [for (final type in lineup.skip(1)) type!.name]
@@ -763,19 +766,25 @@ class Game extends ChangeNotifier {
     stakesIndex = j['stakes'] as int;
     if (j['lineups'] case final List saved) {
       _lineups = [
-        for (final lineup in saved)
-          [
-            null,
-            for (final name in lineup as List)
-              PlayerType.values.byName(name as String)
-          ]
+        for (final (i, lineup) in saved.indexed)
+          if (j['newLineups'] == null &&
+              _oldLineups.elementAtOrNull(i) == (lineup as List).join(' '))
+            _defaultLineups[i]
+          else
+            [
+              null,
+              for (final name in lineup as List)
+                PlayerType.values.byName(name as String)
+            ]
       ];
     }
     useTypes = j['useTypes'] as bool? ??
         (j['levels'] as List).any((name) => name != PlayerType.reg.name);
     names = (j['names'] as List?)?.cast<String>() ?? playerNames;
-    // What the hero was called before 1.0.31.
-    if (names[hero] == 'You') names = [...names]..[hero] = playerNames[hero];
+    names = [
+      for (final (seat, name) in names.indexed)
+        oldNames[name] == seat ? playerNames[seat] : name
+    ];
     gradeLive = j['gradeLive'] as bool;
     autoDeal = j['autoDeal'] as bool;
     skipFolded = j['skipFolded'] as bool? ?? false;

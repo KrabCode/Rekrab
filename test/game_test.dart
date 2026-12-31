@@ -235,7 +235,7 @@ void main() {
     expect(game.useTypes, isTrue);
   });
 
-  test('every stake has its own opponents, and names stay', () {
+  test('every stake has its own types to change, and names stay', () {
     final path = '${dir.path}/save.json';
     int count(Game game, int stakes, PlayerType type) {
       game.setStakes(stakes);
@@ -244,9 +244,9 @@ void main() {
 
     final game = Game(save: SaveFile(path))..setName(1, 'Humr');
     expect([for (var i = 0; i < 4; i++) count(game, i, PlayerType.station)],
-        [3, 2, 1, 0]);
+        [2, 2, 2, 0]);
     expect([for (var i = 0; i < 4; i++) count(game, i, PlayerType.reg)],
-        [0, 0, 2, 5]);
+        [0, 0, 0, 5]);
     game
       ..setStakes(0)
       ..setAllTypes(PlayerType.nit)

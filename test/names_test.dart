@@ -28,7 +28,7 @@ void main() {
       ..setName(2, 'Al')
       ..setName(2, ' ');
     expect(Game(save: save).names,
-        ['Hero', 'Big Bob', 'Coral', 'Marlow', 'Pearl', 'Oyster']);
+        ['Hero', 'Big Bob', 'Coral', 'Marlow', 'Pearl', 'Crush']);
   });
 
   test('the player can have a name of their own', () {
@@ -47,6 +47,39 @@ void main() {
     // Older saves have the old name of the hero.
     save.write(save.read()!..['names'] = ['You', ...playerNames.skip(1)]);
     expect(Game(save: save).heroNamed, isFalse);
+  });
+
+  test('older saves get the new name and types, but keep what was changed', () {
+    final dir = Directory.systemTemp.createTempSync('rekrab');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final save = SaveFile('${dir.path}/save.json');
+    Game(save: save).setName(1, 'Humr');
+    save.write(save.read()!
+      ..remove('newLineups')
+      ..['names'] = ['You', 'Humr', 'Coral', 'Marlow', 'Pearl', 'Oyster']
+      ..['lineups'] = [
+        ['station', 'nit', 'station', 'lag', 'station'],
+        ['station', 'nit', 'tag', 'station', 'tag'],
+        ['station', 'reg', 'tag', 'reg', 'lag'],
+        ['reg', 'reg', 'reg', 'reg', 'reg'],
+      ]);
+    final game = Game(save: save);
+    expect(game.names, ['Hero', 'Humr', 'Coral', 'Marlow', 'Pearl', 'Crush']);
+    expect(seatOf('Oyster'), 5);
+    for (final (stakes, type) in [
+      (0, PlayerType.nit),
+      (1, PlayerType.tag),
+      (2, PlayerType.nit),
+      (3, PlayerType.reg),
+    ]) {
+      game.setStakes(stakes);
+      expect(game.types[5], type);
+      expect(game.lineupChanged, stakes == 1);
+    }
+    // Picking the old types again is a choice now.
+    game.setStakes(2);
+    game.setType(5, PlayerType.lag);
+    expect(Game(save: save).types[5], PlayerType.lag);
   });
 
   testWidgets('a click on a name in the lobby renames an opponent',
