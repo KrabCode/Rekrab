@@ -4,13 +4,23 @@
 //
 // dart run tool/solve_postflop.dart <seed> <seconds>
 //   Adds to coach/data/postflop_spots.jsonl, about 25 seconds per flop with a GPU.
+// dart run tool/solve_postflop.dart <seed> <seconds> flops
+//   Three players, to coach/data/three_spots.jsonl. A whole flop only fits on a
+//   graphics card with some of everyone's hands and few sizes.
+// dart run tool/solve_postflop.dart <seed> <seconds> shoves
+//   Two players again, who can go all in at any time.
+// dart run tool/solve_postflop.dart <seed> <seconds> turns
+//   Three players from the turn on, to coach/data/three_turns.jsonl, with all
+//   the hands the networks think they still have. Takes 6 seconds each.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:rekrab/bots/charts.dart';
 import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/ranges.dart';
 import 'package:rekrab/bots/table_view.dart';
+import 'package:rekrab/bots/tracked_ranges.dart';
 import 'package:rekrab/engine/cards.dart';
 import 'package:rekrab/engine/holdem.dart';
 
@@ -34,9 +44,28 @@ const _raises = ['80', '80', '50', '120', '60,130'];
 
 final _client = HttpClient();
 
+/// Opener and both callers.
+const _threes = [
+  (0, 1, 2), (0, 1, 2), (5, 0, 2), (5, 0, 2), (5, 0, 2), (4, 0, 2), //
+  (3, 0, 2), (4, 5, 2), (5, 1, 2), (3, 1, 2),
+];
+
+const _biggest = 4e8;
+
+/// GTOpen has its own calls for three players.
+String _api = '';
+
 Future<void> main(List<String> args) async {
   final random = Random(int.parse(args[0]));
   final seconds = int.parse(args[1]);
+  if (args.elementAtOrNull(2) == 'turns') {
+    await _solveTurns(args[0], seconds, random);
+    return;
+  }
+  if (args.elementAtOrNull(2) == 'flops') {
+    await _solveFlops(args[0], seconds, random);
+    return;
+  }
   final out = File('coach/data/postflop_spots.jsonl');
   final clock = Stopwatch()..start();
   for (var n = 0; clock.elapsed.inSeconds < seconds; n++) {
@@ -58,7 +87,14 @@ Future<void> main(List<String> args) async {
     }
 
     String one(List<String> of) => of[random.nextInt(of.length)];
-    final raise = one(_raises), flopBets = one(_flops);
+    final shoves = args.elementAtOrNull(2) == 'shoves';
+    final raise = shoves ? one(const ['80,a', 'a', '60,a']) : one(_raises);
+    final flopBets =
+        shoves ? one(const ['33,a', '67,a', '33,100,a', '50,200,a']) : one(_flops);
+    final turnBets =
+        shoves ? const ['67,a', '33,a', '50,150,a', '100,a'] : _turns;
+    final riverBets =
+        shoves ? const ['75,a', '33,a', '50,200,a', '150,a'] : _rivers;
     Map<String, String> sizes(String bet, String raise) =>
         {'bet': bet, 'raise': raise, 'donk': bet};
     final ranges = [range(players[0]), range(players[1])];
@@ -87,13 +123,13 @@ Future<void> main(List<String> args) async {
     final few = raise.split(',').first;
     if (!await build(1, [
           sizes(flopBets, raise),
-          sizes(raise == few ? one(_turns) : '67', raise),
-          sizes(raise == few ? one(_rivers) : '75', raise),
+          sizes(raise == few || shoves ? one(turnBets) : '67', raise),
+          sizes(raise == few || shoves ? one(riverBets) : '75', raise),
         ]) &&
         !await build(3, [
           sizes(flopBets, few),
-          sizes(one(const ['67', '50', '100']), few),
-          sizes(one(const ['75', '50', '120']), few),
+          sizes(one(shoves ? const ['67,a'] : const ['67', '50', '100']), few),
+          sizes(one(shoves ? const ['75,a'] : const ['75', '50', '120']), few),
         ])) {
       stdout.writeln('$pot $stack bb skipped, too big');
       continue;
@@ -108,7 +144,8 @@ Future<void> main(List<String> args) async {
     // Looking up a flop or a turn takes GTOpen about a second.
     final seen = <String, Map<String, dynamic>>{};
     for (var walk = 0; walk < 24; walk++) {
-      await _walk('${args[0]}-$n', pot, stack, walk < 12, random, rows, seen);
+      await _walk('${args[0]}-$n', [pot.$1, pot.$2, pot.$3], stack, walk < 12,
+          random, rows, seen);
     }
     out.writeAsStringSync(rows.join(), mode: FileMode.append);
     stdout.writeln('$pot $stack bb ${board.map(_text).join()} off by '
@@ -118,8 +155,189 @@ Future<void> main(List<String> args) async {
   _client.close();
 }
 
+/// Every turn comes from another flop, which the networks play.
+Future<void> _solveTurns(String seed, int seconds, Random random) async {
+  _api = 'mw/';
+  final out = File('coach/data/three_turns.jsonl');
+  final clock = Stopwatch()..start();
+  String one(List<String> of) => of[random.nextInt(of.length)];
+  for (var n = 0; clock.elapsed.inSeconds < seconds;) {
+    final (opener, first, second) = _threes[random.nextInt(_threes.length)];
+    final deck = [for (var c = 0; c < 52; c++) c]..shuffle(random);
+    final board = deck.take(4).toList();
+    final stack = _stacks[random.nextInt(_stacks.length)];
+    final hand = preflop(
+        (opener, first, 0), board, stack, second);
+    final players = [...hand.liveSeats]
+      ..sort((a, b) => (a + 5) % 6 - (b + 5) % 6);
+    // Half of the flops are checked, and in the others somebody bets.
+    final better = random.nextInt(6);
+    final bet = const [.33, .5, .67, 1.0][random.nextInt(4)];
+    final line = <Object>[];
+    while (hand.toAct != null) {
+      final seat = hand.toAct!;
+      final view = TableView.of(hand, seat);
+      if (seat == players.elementAtOrNull(better) && view.toCall == 0) {
+        final to = view.potRaiseTo(bet);
+        line.add(['bet', to]);
+        hand.act(PlayerAction.raise(to));
+      } else {
+        line.add([view.toCall > 0 ? 'call' : 'check', view.toCall]);
+        hand.act(const PlayerAction.call());
+      }
+    }
+    if (hand.finished) continue;
+    line.add(_text(board.last));
+    hand.advance();
+    final view = TableView.of(hand, players.first);
+    final known = trackRanges(view);
+    final ranges = [
+      for (final seat in players)
+        () {
+          final range = known[seat]!;
+          final most = range.reduce(max);
+          return [
+            for (var i = 0; i < range.length; i++)
+              if (range[i] > most * .01)
+                '${_text(combos[i].$1)}${_text(combos[i].$2)}:'
+                    '${(range[i] / most).toStringAsFixed(4)}'
+          ].join(',');
+        }()
+    ];
+    Map<String, String> sizes(List<String> bets) => {
+          'bet': one(bets),
+          'raise': one(const ['80', '60,a', '100,a', 'a', '80']),
+        };
+    try {
+      await _ask('spot', {
+        'board': board.map(_text).join(),
+        'ranges': ranges,
+        'starting_pot': hand.pot / _bb,
+        'stacks': [for (final p in players) hand.seats[p].stack / _bb],
+        'sizes': [
+          {'bet': '67', 'raise': '80'},
+          sizes(const ['33,75', '67', '50,130', '67,a', '100,a', '75,200']),
+          sizes(const ['33,75', '75', '50,150', '75,a', '100,a', '75,250']),
+        ],
+        'allin_threshold': 60,
+        'max_raises': 2,
+      });
+      await _ask('solve', {'max_iterations': 120, 'target_exploit_pct': 1});
+      Map<String, dynamic> status;
+      do {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        status = await _ask('status');
+      } while (status['state'] == 'running');
+      if (status['state'] == 'error') throw HttpException('${status['error']}');
+      final solved = clock.elapsed.inSeconds;
+      final rows = <String>[];
+      final seen = <String, Map<String, dynamic>>{};
+      for (var walk = 0; walk < 14; walk++) {
+        await _walk('$seed-$n', [opener, first, 0, second], stack, walk < 7,
+            random, rows, seen,
+            before: line);
+      }
+      n++;
+      out.writeAsStringSync(rows.join(), mode: FileMode.append);
+      stdout.writeln('$opener $first $second $stack bb '
+          '${board.map(_text).join()} $line off by '
+          '${(status['exploit_pct'] as num).toStringAsFixed(2)}% after '
+          '${status['iteration']}, ${ranges.map((r) => r.split(',').length)} '
+          'hands, ${rows.length} decisions, solved $solved, '
+          'done ${clock.elapsed.inSeconds} s');
+    } on HttpException catch (e) {
+      stdout.writeln('$opener $first $second $stack bb skipped: $e');
+    }
+  }
+  _client.close();
+}
+
+/// Solved with some of everyone's hands and one size, or it would not fit.
+Future<void> _solveFlops(String seed, int seconds, Random random) async {
+  _api = 'mw/';
+  final out = File('coach/data/three_spots.jsonl');
+  final clock = Stopwatch()..start();
+  String one(List<String> of) => of[random.nextInt(of.length)];
+  final types = List<PlayerType?>.filled(6, PlayerType.reg);
+  for (var n = 0; clock.elapsed.inSeconds < seconds; n++) {
+    final (opener, first, second) = _threes[random.nextInt(_threes.length)];
+    final deck = [for (var c = 0; c < 52; c++) c]..shuffle(random);
+    final board = deck.take(3).toList();
+    final stack = const [100, 100, 100, 100, 60, 40, 150][random.nextInt(7)];
+    final hand = preflop((opener, first, 0), board, stack, second);
+    final players = [...hand.liveSeats]
+      ..sort((a, b) => (a + 5) % 6 - (b + 5) % 6);
+    final view = TableView.of(hand, players[0]);
+    final ranges = [
+      for (final seat in players)
+        () {
+          final w = readOpponent(view, seat, types: types).weights!;
+          final hands = [
+            for (var i = 0; i < 169; i++)
+              if (w[i] > .02)
+                for (final h in handsOfClass[i])
+                  if (!h.any(board.contains)) (h, w[i])
+          ]..shuffle(random);
+          return hands
+              .take(100)
+              .map((h) => '${h.$1.map(_text).join()}:${h.$2.toStringAsFixed(3)}')
+              .join(',');
+        }()
+    ];
+    final flop = '$seed-$n', pot = [opener, first, 0, second];
+    Future<String> solve(List<int> cards, List<String> ranges, num size,
+        List<num> stacks, List<Map<String, String>> sizes, double off) async {
+      Future<num> build(int most) async => (await _ask('spot', {
+        'board': cards.map(_text).join(),
+        'ranges': [for (final r in ranges) r.split(',').take(most).join(',')],
+        'starting_pot': size,
+        'stacks': stacks,
+        'sizes': sizes,
+        'allin_threshold': 60,
+        'max_raises': 2,
+      }))['entries'] as num;
+      // GTOpen only works out best answers in trees up to this size.
+      final most = cards.length == 3 ? 100 : 1326;
+      final entries = await build(most);
+      if (cards.length == 3 && entries > _biggest) {
+        await build((most * _biggest / entries * .97).floor());
+      }
+      await _ask('solve', {'max_iterations': 200, 'target_exploit_pct': off});
+      Map<String, dynamic> status;
+      do {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        status = await _ask('status');
+      } while (status['state'] == 'running');
+      if (status['state'] == 'error') throw StateError('${status['error']}');
+      return (status['exploit_pct'] as num).toStringAsFixed(2);
+    }
+
+    try {
+      final stacks = [for (final p in players) hand.seats[p].stack / _bb];
+      Map<String, String> sizes(String bet) => {'bet': bet, 'raise': '80'};
+      final off = await solve(board, ranges, hand.pot / _bb, stacks,
+          [sizes(one(const ['33', '50', '67', '100'])), {'bet': '67', 'raise': ''}, {'bet': '75', 'raise': ''}], 1.5);
+      final rows = <String>[];
+      final seen = <String, Map<String, dynamic>>{};
+      final solved = clock.elapsed.inSeconds;
+      for (var walk = 0; walk < 12; walk++) {
+        await _walk(flop, pot, stack, walk < 7, random, rows, seen);
+      }
+      final walked = clock.elapsed.inSeconds;
+      out.writeAsStringSync(rows.join(), mode: FileMode.append);
+      stdout.writeln('$pot $stack bb ${board.map(_text).join()} off by $off%, '
+          '${rows.length} decisions, solved $solved, '
+          'walked $walked, done ${clock.elapsed.inSeconds} s');
+    } on Exception catch (e) {
+      stdout.writeln('$pot $stack bb skipped: $e');
+    }
+  }
+  _client.close();
+}
+
 /// Plays the hand to the flop, with the button in seat 0.
-HoldemHand preflop((int, int, int) pot, List<int> board, [int stack = 100]) {
+HoldemHand preflop((int, int, int) pot, List<int> board,
+    [int stack = 100, int? third]) {
   final (opener, other, again) = pot;
   final rest = [
     for (var c = 0; c < 52; c++)
@@ -137,7 +355,7 @@ HoldemHand preflop((int, int, int) pot, List<int> board, [int stack = 100]) {
         ? PlayerAction.raise(opener == 1 ? 300 : 250)
         : seat == other && again > 0 && hand.currentBet < again
             ? PlayerAction.raise(again)
-            : seat == opener || seat == other
+            : seat == opener || seat == other || seat == third
                 ? const PlayerAction.call()
                 : const PlayerAction.fold());
   }
@@ -153,9 +371,9 @@ TableView replay(Map<String, dynamic> row) {
     parseCard(cards.substring(0, 2)),
     parseCard(cards.substring(2)),
   ];
-  final [opener as int, other as int, again as int] = row['pot'] as List;
-  final hand = preflop(
-      (opener, other, again), board, row['stack'] as int? ?? 100);
+  final pot = (row['pot'] as List).cast<int>();
+  final hand = preflop((pot[0], pot[1], pot[2]), board,
+      row['stack'] as int? ?? 100, pot.length > 3 ? pot[3] : null);
   final players = [...hand.liveSeats]
     ..sort((a, b) => (a + 5) % 6 - (b + 5) % 6);
   for (final step in row['line'] as List) {
@@ -195,11 +413,12 @@ Future<Map<String, dynamic>> _look(List<Object> path) async {
 }
 
 /// Follows one line, by the solver's own play or, to see more of the rare
-/// ones, half at random.
-Future<void> _walk(String flop, (int, int, int) pot, int stack, bool real, Random random,
-    List<String> rows, Map<String, Map<String, dynamic>> seen) async {
+/// ones, half at random. [before] is what led to a tree that starts on the turn.
+Future<void> _walk(String flop, List<int> pot, int stack, bool real, Random random,
+    List<String> rows, Map<String, Map<String, dynamic>> seen,
+    {List<Object> before = const []}) async {
   final path = <Map<String, Object>>[];
-  final line = <Object>[];
+  final line = <Object>[...before];
   while (true) {
     final node = seen['$path'] ??= await _look(path);
     if (node['node_type'] == 'chance') {
@@ -236,7 +455,7 @@ Future<void> _walk(String flop, (int, int, int) pot, int stack, bool real, Rando
       if (h['evs'] == null) continue;
       rows.add('${jsonEncode({
             'flop': flop,
-            'pot': [pot.$1, pot.$2, pot.$3],
+            'pot': pot,
             'stack': stack,
             'board': node['board'],
             'line': line,
@@ -275,7 +494,7 @@ String _text(int card) =>
     '${rankChars[rankOf(card)]}${suitChars[suitOf(card)]}';
 
 Future<Map<String, dynamic>> _ask(String what, [Object? body]) async {
-  final url = Uri.parse('http://127.0.0.1:3737/api/$what');
+  final url = Uri.parse('http://127.0.0.1:3737/api/$_api$what');
   final request =
       body == null ? await _client.getUrl(url) : await _client.postUrl(url);
   // GTOpen closes idle connections.

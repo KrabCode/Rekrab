@@ -79,7 +79,7 @@ class PlayerStats {
 
   /// From 0 for tight to 1 for loose, and from 0 for passive to 1 for
   /// aggressive. The middles put each of the bots in its own quadrant.
-  double get looseness => _around(vpip, .30);
+  double get looseness => _around(vpip, .33);
   double get aggressiveness => _around(aggression, .64);
 
   PlayerType get type => aggressiveness >= .5

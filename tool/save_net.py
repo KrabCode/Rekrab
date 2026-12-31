@@ -3,6 +3,9 @@ several to tracked_net_weights.dart.
 
 python tool/save_net.py <net>.npz
 python tool/save_net.py tracked <net>.npz...
+python tool/save_net.py crowd <net>.npz
+python tool/save_net.py tracked_crowd <net>.npz...
+  The last two are for several opponents.
 """
 import base64, sys
 import numpy as np
@@ -26,8 +29,12 @@ def save(name, body):
         f'/// See solver_net.dart for how to read it.\n{body}')
 
 
-if sys.argv[1] == 'tracked':
+kind = sys.argv[1]
+if kind.startswith('tracked'):
     nets = ',\n'.join(text(p) for p in sys.argv[2:])
-    save('tracked_net_weights', f'const trackedNetWeights = [\n{nets},\n];\n')
+    name = 'Crowd' if kind == 'tracked_crowd' else ''
+    save(kind + '_net_weights', f'const tracked{name}NetWeights = [\n{nets},\n];\n')
+elif kind == 'crowd':
+    save('crowd_net_weights', f'const crowdNetWeights =\n{text(sys.argv[2])};\n')
 else:
     save('net_weights', f'const netWeights =\n{text(sys.argv[1])};\n')

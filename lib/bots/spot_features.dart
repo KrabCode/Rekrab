@@ -6,8 +6,8 @@ import '../engine/holdem.dart';
 import 'reads.dart';
 import 'table_view.dart';
 
-/// How the hands of both players do against each other on a board. Heads-up
-/// between regulars.
+/// How the hands of a player do against everyone else's on a board. Several
+/// opponents count as one, who has the best of their hands.
 class RangeField {
   /// Goes only by the play before the flop, unless it gets the [hands] both
   /// sides could have, the own ones first.
@@ -19,12 +19,12 @@ class RangeField {
     final used = CardSet(board);
     List<List<int>> some(int seat) {
       final read =
-          Read(0, 1, 0, readOpponent(view, seat, types: types).weights);
-      return [for (var i = 0; i < hands; i++) read.sample(used, board, random)];
+          Read(0, 1, readOpponent(view, seat, types: types).weights);
+      return [for (var i = 0; i < hands; i++) read.sample(used, random)];
     }
 
     final own = known?[0] ?? some(view.seat);
-    theirs = known?[1] ?? some(view.opponents.first);
+    theirs = known?[1] ?? together([for (final s in view.opponents) some(s)]);
     final left = [
       for (var c = 0; c < 52; c++)
         if (!used.contains(c)) c
@@ -37,7 +37,7 @@ class RangeField {
         ],
     };
     _scores = [for (final h in theirs) _run(h)];
-    _now = [for (final h in theirs) evaluate(h, board)];
+    _now = [for (final h in theirs) _best(h, board)];
 
     // Their hands from weak to strong, by how they do against the own range.
     final mine = [for (final h in own) _run(h)];
@@ -74,7 +74,10 @@ class RangeField {
   static const riverHands = 4;
 
   final List<int> board;
-  late final List<List<int>> theirs, boards;
+
+  /// Two cards for each opponent, one after another.
+  late final List<List<int>> theirs;
+  late final List<List<int>> boards;
   late final List<List<int>> _scores;
   late final List<int> _now, _part;
 
@@ -85,12 +88,9 @@ class RangeField {
   /// -1 where the hand holds one of the cards.
   List<int> _run(List<int> hole) => [
         for (final b in boards)
-          b.length > board.length &&
-                  b
-                      .skip(board.length)
-                      .any((c) => c == hole[0] || c == hole[1])
+          b.length > board.length && b.skip(board.length).any(hole.contains)
               ? -1
-              : evaluate(hole, b)
+              : _best(hole, b)
       ];
 
   double _against(List<int> hole, List<int> scores,
@@ -99,9 +99,7 @@ class RangeField {
     var count = 0;
     for (var j = 0; j < theirs.length; j++) {
       final o = theirs[j];
-      if (o[0] == hole[0] || o[0] == hole[1] || o[1] == hole[0] || o[1] == hole[1]) {
-        continue;
-      }
+      if (o.contains(hole[0]) || o.contains(hole[1])) continue;
       final other = _scores[j];
       var won = 0, n = 0;
       for (var r = 0; r < scores.length; r++) {
@@ -178,6 +176,37 @@ class RangeField {
   }
 }
 
+/// One hand of each opponent, again and again, without the same card twice.
+List<List<int>> together(List<List<List<int>>> hands) {
+  if (hands.length == 1) return hands.single;
+  return [
+    for (var i = 0; i < hands.first.length; i++)
+      () {
+        final cards = [...hands.first[i]];
+        for (final other in hands.skip(1)) {
+          // The next one that fits.
+          for (var n = 0; n < other.length; n++) {
+            final next = other[(i + n * 7) % other.length];
+            if (cards.contains(next[0]) || cards.contains(next[1])) continue;
+            cards.addAll(next);
+            break;
+          }
+        }
+        return cards;
+      }()
+  ];
+}
+
+/// The best of one or more hands.
+int _best(List<int> hands, List<int> board) {
+  if (hands.length == 2) return evaluate(hands, board);
+  var best = 0;
+  for (var i = 0; i < hands.length; i += 2) {
+    best = max(best, evaluate([hands[i], hands[i + 1]], board));
+  }
+  return best;
+}
+
 List<int> _two(List<int> from, Random random) {
   final a = random.nextInt(from.length);
   var b = random.nextInt(from.length - 1);
@@ -187,14 +216,75 @@ List<int> _two(List<int> from, Random random) {
 
 double _mean(List<double> of) => of.fold(0.0, (a, b) => a + b) / of.length;
 
+int _deepest(TableView view) =>
+    view.opponents.map((s) => view.stacks[s]).reduce(max);
+
+/// Who the decision is mostly about: the last to raise who is still in, or else
+/// the next to act.
+int mainOpponent(TableView view) {
+  for (final e in view.events.reversed) {
+    if (e.isAggressive && view.opponents.contains(e.seat)) return e.seat;
+  }
+  return view.opponents.first;
+}
+
+/// What else matters with several opponents.
+List<double> crowdFeatures(TableView view, RangeField field) {
+  final others = view.opponents, main = mainOpponent(view);
+  final hole = view.hole;
+  final won = List.filled(others.length, 0.0);
+  final seen = List.filled(others.length, 0);
+  // On some of the boards, which is close enough here.
+  final boards = field.boards.length <= 12
+      ? field.boards
+      : [for (var i = 0; i < 12; i++) field.boards[i * field.boards.length ~/ 12]];
+  for (final b in boards) {
+    if (b.skip(view.board.length).any(hole.contains)) continue;
+    final score = evaluate(hole, b);
+    for (final o in field.theirs) {
+      for (var k = 0; k < others.length && k * 2 < o.length; k++) {
+        final x = o[k * 2], y = o[k * 2 + 1];
+        if (hole.contains(x) || hole.contains(y)) continue;
+        if (b.contains(x) || b.contains(y)) continue;
+        final other = evaluate([x, y], b);
+        won[k] += score > other ? 1 : (score == other ? .5 : 0);
+        seen[k]++;
+      }
+    }
+  }
+  final each = [
+    for (var k = 0; k < others.length; k++) seen[k] == 0 ? .5 : won[k] / seen[k]
+  ];
+  bool acted(int seat) =>
+      view.events.any((e) => e.street == view.street && e.seat == seat);
+  final yet = others.where((s) => !acted(s) || view.bets[s] < view.currentBet);
+  final pot = view.pot + view.toCall;
+  return [
+    each[others.indexOf(main)],
+    each.reduce(min),
+    each.reduce(max),
+    yet.length / 3,
+    view.toCall == 0
+        ? 0
+        : others
+                .where((s) => s != main && view.bets[s] == view.currentBet)
+                .length /
+            2,
+    others.every(view.inPositionTo) ? 1 : 0,
+    others.any(view.inPositionTo) ? 1 : 0,
+    log(1 + min(view.stack, others.map((s) => view.stacks[s]).reduce(min)) / pot) / 3,
+    others.where((s) => view.stacks[s] == 0).length / 2,
+  ];
+}
+
 /// Everything the value model knows about a decision, all about 0 to 1.
 List<double> spotFeatures(
     TableView view, RangeField field, List<double> hand) {
   final board = view.board, hole = view.hole;
   double flag(bool on) => on ? 1 : 0;
-  final other = view.opponents.first;
+  final other = mainOpponent(view);
   final pot = view.pot + view.toCall;
-  final deep = min(view.stack, view.stacks[other] + view.toCall);
+  final deep = min(view.stack, _deepest(view) + view.toCall);
 
   final ranks = [for (final c in board) rankOf(c)]..sort((a, b) => b - a);
   final suits = List.filled(4, 0);
@@ -294,10 +384,9 @@ List<double> spotFeatures(
 List<double> optionFeatures(TableView view, PlayerAction action) {
   if (action.move != Move.raise) return const [0, 0, 0, 0];
   final pot = view.pot + view.toCall;
-  final other = view.opponents.first;
-  final more = min(action.to, view.bets[other] + view.stacks[other]) -
-      view.currentBet;
-  final deep = min(view.stack - view.toCall, view.stacks[other]);
+  final reach = view.opponents.map((s) => view.bets[s] + view.stacks[s]);
+  final more = min(action.to, reach.reduce(max)) - view.currentBet;
+  final deep = min(view.stack - view.toCall, _deepest(view));
   return [
     1,
     min(3, more / pot) / 3,

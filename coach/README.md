@@ -13,16 +13,15 @@ There is one well trained player, the Reg. Everything else is built on it.
 |---|---|---|
 | Quick network | `solver_net.dart`, `net_weights.dart` | Heads-up after the flop: what each option is worth and how often a solver picks it. Knows both ranges from the play before the flop |
 | Three tracked networks | same, `tracked_net_weights.dart` | The same, plus what both can still have after every action. The mildest grade of the three and their average counts |
-| Huge bets | `solver_net.dart`, `isHuge` | Over 1.6 pots nothing was solved. The Reg calls as much of its range as the price asks for, and `_hugeValue` works out what such a bet is worth |
 | Tracked ranges | `tracked_ranges.dart` | Weighs all 1326 hands by how often that type makes each move |
 | River solver | `river.dart` | CFR+ on the river, from the tracked ranges |
 | Habits | `habits.dart` | How each type strays from the Reg, and how the player best carries on against it |
-| Play-outs | `coach.dart`, `playOut` | Against anyone but one Reg: plays every option to the end against the biased Reg |
-| Several players | `reg.dart` | Rules by hand, with numbers for each type. The weakest part |
+| Play-outs | `coach.dart`, `playOut` | Against anyone but Regs: plays every option to the end against the biased Reg |
+| Networks for several opponents | same, `crowd_net_weights.dart`, `tracked_crowd_net_weights.dart` | The opponents count as one, who holds the best of their hands. So the inputs are the same as heads-up, and nine more say how many there are and who still has to act. They learned from pots with three players, starting from the heads-up networks |
 
-The three levels in the settings, against one Reg: Fast is the quick network,
-Medium the tracked ones, Accurate looks at more hands and averages in the river
-solver. Against the
+The three levels in the settings, against Regs: Fast is the quick network,
+Medium the tracked ones, Accurate looks at more hands and, against one Reg, averages
+in the river solver. Against the
 other types they set how many hands are played out.
 
 ## How to improve it
@@ -31,12 +30,19 @@ GTOpen has to be running for the first step, and only for that one.
 
 1. `solve_postflop.dart` solves random flops and saves what every move is worth
    with thousands of hands, in `coach/data/postflop_spots.jsonl`. It only ever adds.
+   `shoves` as the last argument allows all ins everywhere. `turns` and `flops` are
+   for three players.
 2. `value_data.dart` turns them into numbers, and again with `tracked`.
 3. `train_values.py` trains, with numpy only. Every sixth flop is an exam.
 4. `save_net.py` puts a network into the app, and `save_net.py tracked` several.
+   `crowd` and `tracked_crowd` are the ones for several opponents.
+
+Set `WIDTH` to 120 or 140 for several opponents. `INIT` starts from another network,
+which helped only a little.
 
 The data is in `coach/data/`, which git ignores, so it is only on the owner's PC.
-`final.jsonl` is what the networks in the app learned from, and `networks/` has the
+`final.jsonl` and the flops 601 in `postflop_spots.jsonl` are what the heads-up networks
+in the app learned from, `three_*.jsonl` is for the others, and `networks/` has the
 networks themselves. `postflop_spots.jsonl` has more flops
 than the networks in the app learned from. Do not delete it, it took hours.
 
@@ -89,15 +95,20 @@ network means new tracked data and a new tracked network.
   much worse still.
 - Bigger networks. Twice as wide was no better. Longer training, more hands on the
   river and several networks together all helped.
+- Whole flops with three players. They only fit on the graphics card with some of
+  everyone's hands and one bet size. Turns with all hands take 6 seconds each, and
+  hundreds of different boards taught much more than many turns of a few flops.
+- Rules by hand for huge bets. They marked down 13% of the good moves after all ins,
+  and the networks 0.5% once they had seen some.
 - Many more flops for the same networks. From 89 to 237 helped little, because the
   errors on seen and unseen flops were already alike.
 
 ## Next steps, best first
 
-1. **Solve flops with all ins and huge bets as options** (`a` as a size in GTOpen),
-   train on them, and drop the rule for huge bets.
-2. **Solve pots with three players**, or at least play them better. They still use
-   rules by hand, and the coach leans on them.
+1. **More pots with three players.** They have a third of the heads-up data, and only
+   75% of their grades match the solver's. Run `turns` for a night.
+2. **Four players and re-raised pots with several.** Nothing like them was solved. The
+   networks go by what they know from three.
 3. **The river.** It is the least certain street. Better inputs would help more than
    more data, such as which cards block the hands that call.
 4. **More solver play in rare lines**, such as raises on the turn and river, which

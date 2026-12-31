@@ -19,7 +19,7 @@ void main() {
   });
 
   test('equity matches known matchups', () {
-    final eq = equity(parseCards('As Ad'), const [], [Read(0, 1, 0)],
+    final eq = equity(parseCards('As Ad'), const [], [Read(0, 1)],
         Random(1), 20000);
     expect(eq, closeTo(.852, .015));
   });

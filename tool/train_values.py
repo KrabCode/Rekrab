@@ -3,6 +3,8 @@ tool/value_data.dart, for the coach and the regular.
 
 python tool/train_values.py <data>.bin <seconds> <size> <seed> <out>.npz [<all>]
   Every sixth flop is only used to score it, unless <all> is given.
+  WIDTH is how many numbers a decision has. INIT is a network to start from,
+  which can know fewer numbers about the spot, and RATE how fast to learn.
   Needs numpy and nothing else.
 """
 import os
@@ -124,6 +126,17 @@ def main():
     rng = np.random.default_rng(seed)
     mean, std = spots[train].mean(0), spots[train].std(0) + .02
     net = Net(spots.shape[1] + EACH - 3, size, rng)
+    if init := os.environ.get('INIT'):
+        old = np.load(init)
+        known = len(old['mean'])
+        # What is new comes last and does nothing at first.
+        mean[:known], std[:known] = old['mean'], old['std']
+        w0 = np.zeros_like(net.w[0])
+        w0[:known], w0[-(EACH - 3):] = old['w0'][:known], old['w0'][known:]
+        net.w = [w0, old['w1'].copy(), old['w2'].copy()]
+        net.b = [old[f'b{i}'].copy() for i in range(3)]
+        if len(check):
+            print(score(predict(net, spots[check], options[check], mean, std), options[check], meta[check], 'before '))
     m = [np.zeros_like(p) for p in net.params()]
     v = [np.zeros_like(p) for p in net.params()]
     average = [p.copy() for p in net.params()]
@@ -159,7 +172,7 @@ def main():
         both = np.stack([g[row, col], h[row, col]], 1)
         gw, gb = net.backward(acts, (both / batch).astype(np.float32))
         step += 1
-        rate = 2e-3 * min(1, step / 300) * (.02 + .98 * .5 * (1 + np.cos(np.pi * now)))
+        rate = float(os.environ.get('RATE', 2e-3)) * min(1, step / 300) * (.02 + .98 * .5 * (1 + np.cos(np.pi * now)))
         for i, (p, d) in enumerate(zip(net.params(), gw + gb)):
             m[i] += .1 * (d - m[i])
             v[i] += .001 * (d * d - v[i])

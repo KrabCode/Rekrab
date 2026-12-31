@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../engine/holdem.dart';
 import 'charts.dart';
+import 'habits.dart';
 import 'ranges.dart';
 import 'reads.dart';
 import 'reg.dart';
@@ -18,7 +19,7 @@ PlayerAction decide(TableView view, PlayerType type, Random random,
           PlayerType.lag => _preflop(view, looseRanges, random, bluffs: .35, effort: effort),
           PlayerType.reg => _chartPreflop(view, random, effort),
         }
-      : regPostflop(view, type, random, effort);
+      : playByNet(view, random, effort, habits[type]!);
   // Never fold for free.
   if (action.move == Move.fold && view.toCall == 0) {
     return const PlayerAction.call();

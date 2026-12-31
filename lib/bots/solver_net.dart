@@ -3,14 +3,17 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../engine/holdem.dart';
+import 'crowd_net_weights.dart';
 import 'net_weights.dart';
+import 'tracked_crowd_net_weights.dart';
 import 'tracked_net_weights.dart';
 import 'tracked_ranges.dart';
 import 'spot_features.dart';
 import 'table_view.dart';
 
 /// A small neural network that has seen what a solver thinks of many thousands
-/// of heads-up spots after the flop, made by tool/train_values.py.
+/// of spots after the flop, made by tool/train_values.py. There are others for
+/// more than one opponent, which learned from pots with three players.
 
 /// What each option is worth in chips from here, where folding is 0, and how
 /// often a solver would play it.
@@ -24,14 +27,19 @@ NetAnswer askNet(TableView view, List<PlayerAction> options,
     {double detail = 1, Random? random}) {
   final field = _fieldFor(view, detail, random ?? Random(1));
   final hand = field.handFeatures(view.hole);
-  if (isHuge(view.toCall, view.pot - view.toCall)) {
-    return _facingHuge(view, options, hand);
+  if (view.opponents.length > 1) {
+    return _answer(
+        view,
+        options,
+        _crowdNet,
+        [...spotFeatures(view, field, hand), ...crowdFeatures(view, field)],
+        hand.first);
   }
   return _answer(view, options, _net, spotFeatures(view, field, hand),
       hand.first);
 }
 
-/// Slower and closer. These also know what both players could still have after
+/// Slower and closer. These also know what everyone could still have after
 /// everything they did. They learned the same from different starts, so where
 /// they disagree, none of them really knows.
 Opinions askTrackedNets(TableView view, List<PlayerAction> options,
@@ -41,17 +49,15 @@ Opinions askTrackedNets(TableView view, List<PlayerAction> options,
   final later = trackedField(view, random,
       hands: (120 * detail).round(), deals: (60 * detail).round());
   final hand = later.handFeatures(view.hole);
-  if (isHuge(view.toCall, view.pot - view.toCall)) {
-    final answer = _facingHuge(view, options, hand);
-    return (average: answer, each: [answer]);
-  }
+  final crowd = view.opponents.length > 1;
   final spot = [
     ...spotFeatures(view, field, field.handFeatures(view.hole)),
     ...later.shape,
     ...hand,
+    if (crowd) ...crowdFeatures(view, field),
   ];
   final each = [
-    for (final net in _trackedNets)
+    for (final net in crowd ? _trackedCrowdNets : _trackedNets)
       _answer(view, options, net, spot, hand.first)
   ];
   List<double> mean(List<double> Function(NetAnswer) of) => [
@@ -65,32 +71,6 @@ Opinions askTrackedNets(TableView view, List<PlayerAction> options,
       equity: hand.first,
     ),
     each: each,
-  );
-}
-
-/// Bets this far over the pot were never solved, so the networks can only guess.
-bool isHuge(int bet, int pot) => bet > pot * 1.6;
-
-/// Calls with the best hands of the own range, just enough of them to stop any
-/// bluff from paying.
-NetAnswer _facingHuge(
-    TableView view, List<PlayerAction> options, List<double> hand) {
-  final before = view.pot - view.toCall;
-  final defend = before / (before + view.toCall);
-  final equity = hand.first, stronger = hand.last;
-  final calls = 1 / (1 + exp((stronger - defend) / .01));
-  final value = equity * (view.pot + view.toCall) - view.toCall;
-  return (
-    values: [for (final o in options) o.move == Move.fold ? 0 : value],
-    mix: [
-      for (final o in options)
-        switch (o.move) {
-          Move.fold => 1 - calls,
-          Move.call => calls,
-          Move.raise => 0,
-        }
-    ],
-    equity: equity,
   );
 }
 
@@ -122,7 +102,7 @@ final _fields = <String, RangeField>{};
 
 RangeField _fieldFor(TableView view, double detail, Random random) {
   final key = [
-    view.seat, view.opponents.first, view.button, detail, view.bigBlind, //
+    view.seat, ...view.opponents, view.button, detail, view.bigBlind, //
     for (final e in view.preflop) ...[e.seat, e.kind.index, e.to],
     ...view.board,
   ].join(' ');
@@ -134,6 +114,10 @@ RangeField _fieldFor(TableView view, double detail, Random random) {
 
 final _net = _Net(netWeights);
 final _trackedNets = [for (final text in trackedNetWeights) _Net(text)];
+final _crowdNet = _Net(crowdNetWeights);
+final _trackedCrowdNets = [
+  for (final text in trackedCrowdNetWeights) _Net(text)
+];
 
 class _Net {
   _Net(String text) {

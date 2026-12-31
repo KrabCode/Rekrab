@@ -28,7 +28,7 @@ const habits = {
   PlayerType.station: Habit(sloppy: .6, call: 2.4, bet: -.9, raise: -1.6, bluff: -1.2),
   PlayerType.nit: Habit(sloppy: .2, call: -.7, bet: -.3, raise: -.6, bluff: -1.4),
   PlayerType.tag: Habit(sloppy: .1, call: -.2, bet: .1, bluff: -.2),
-  PlayerType.lag: Habit(sloppy: .15, call: .3, bet: .7, raise: .4, bluff: .8),
+  PlayerType.lag: Habit(sloppy: .15, call: .3, bet: .4, raise: .2, bluff: .3),
   PlayerType.reg: Habit(),
 };
 
@@ -41,6 +41,20 @@ const answers = {
   PlayerType.lag: Habit(call: .8),
   PlayerType.reg: Habit(),
 };
+
+/// The middle of several habits.
+Habit between(List<Habit> all) {
+  double mean(double Function(Habit) of) =>
+      all.fold(0.0, (sum, h) => sum + of(h)) / all.length;
+  return all.length == 1
+      ? all.single
+      : Habit(
+          sloppy: mean((h) => h.sloppy),
+          call: mean((h) => h.call),
+          bet: mean((h) => h.bet),
+          raise: mean((h) => h.raise),
+          bluff: mean((h) => h.bluff));
+}
 
 /// How often the regular would pick each option, with a [habit]. [pot] is what
 /// there is to win after calling.

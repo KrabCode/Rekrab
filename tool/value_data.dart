@@ -2,6 +2,8 @@
 // tool/train_values.py.
 //
 // dart run tool/value_data.dart <workers> <from>.jsonl <to>.bin [tracked]
+//   From three_spots.jsonl it takes the ones with everyone still in, and adds
+//   what matters with several opponents.
 //   With tracked it adds what the hands do against those the network thinks
 //   both still have, for the second network.
 //   Rows of 32-bit floats: flop, street, bets on it, whether the line was the
@@ -73,6 +75,8 @@ Future<(int, Float32List)> _start(
       final evs = row['evs'] as List;
       if (evs.contains(null)) continue;
       final view = replay(row);
+      final crowd = (row['pot'] as List).length > 3;
+      if (crowd && view.opponents.length < 2) continue;
       final key = '${row['line']}${row['player']}';
       if (key != last) {
         field = RangeField(view, random);
@@ -102,6 +106,7 @@ Future<(int, Float32List)> _start(
           ...later.shape,
           ...later.handFeatures(view.hole),
         ],
+        if (crowd) ...crowdFeatures(view, field),
       ]);
       final menu = row['menu'] as List;
       for (var i = 0; i < _options; i++) {

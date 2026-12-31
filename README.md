@@ -75,7 +75,7 @@ more than one good move are Good either way. Against a raiser who plays much tig
 a range like theirs is used instead, and calling with a pair is always fine unless the raiser is a Reg. Limped pots, and
 raises from a Nit who re-raises, use simple charts or a ranking of all starting hands.
 
-**After the flop against one Reg**, a neural network answers what folding, checking or calling, and each bet size is worth.
+**After the flop against Regs**, a neural network answers what folding, checking or calling, and each bet size is worth.
 It learned that from a solver. The grade is how much your choice loses against the best option, as a share of the pot: up
 to 3% is Good, up to 8% Close, up to 25% a Mistake, and more is a Blunder. A move that the solver itself makes more than 15% of
 the time is Good too, and so is checking the flop to a Reg who raised before it. **Coach** in the settings sets how closely it looks:
@@ -83,7 +83,7 @@ the time is Good too, and so is checking the flop to a Reg who raised before it.
 - **Fast** asks one quick network.
 - **Medium** first works out which hands you both could still have after everything you did. Then three networks judge
   each option, and the mildest grade counts.
-- **Accurate** looks at more hands and boards, and on the river it also solves the hand and takes the middle of both.
+- **Accurate** looks at more hands and boards, and on the river against one Reg it also solves the hand and takes the middle of both.
 
 **After the flop against anyone else**, and before it when a call costs a large part of your stack, every option is played out:
 
@@ -91,8 +91,8 @@ the time is Good too, and so is checking the flop to a Reg who raised before it.
    the pot, and the size you chose.
 2. Opponents are dealt hands that fit their type and what they have done so far.
 3. The rest of the hand is played up to 800, 2400 or 8000 times for each option, depending on **Coach**, with the same
-   cards for every option. It stops early once the grade is clear. Opponents play like their types. Against one of them
-   you carry on in the way that wins the most from that type.
+   cards for every option. It stops early once the grade is clear. Opponents play like their types. You carry on in
+   the way that wins the most from their types.
 4. The grade is how many chips your choice loses on average against the best option, as a share of the pot: up to 5% is
    Good, up to 15% Close, up to 40% a Mistake, and more is a Blunder. A gap that could be chance does not count.
 
@@ -102,7 +102,8 @@ A bet with a weak hand is called a good bluff when it earns at least as much as 
 often enough to pay for it. Other weak bets that are graded Good are just called a bluff.
 
 Clear mistakes are reliable, close spots are not. Against a Reg the coach goes by theory. Against the other types it finds
-what works against them, not balanced play that nobody could exploit. Pots with several players are the least certain.
+what works against them, not balanced play that nobody could exploit. The river, and pots with several
+players, are the least certain.
 
 ## Preflop solutions
 
@@ -120,21 +121,23 @@ saves how often each of the 169 kinds of hands calls and raises in 140 spots, an
 
 **After the flop** there are far too many boards for that, so small neural networks learned from the solver instead:
 
-1. `tool/solve_postflop.dart` solves flops in common heads-up pots, with different stacks and bet sizes, and the hands a
-   Reg would really have there. It follows lines through each one and saves what every move is worth and how often the
-   solver makes it. The networks learned from 456 flops and about 1.1 million decisions.
+1. `tool/solve_postflop.dart` solves flops in common heads-up pots, with different stacks and bet sizes up to all in, and
+   the hands a Reg would really have there. It does the same with three players, where most start on the turn, since
+   whole flops hardly fit on a graphics card. It follows lines through each one and saves what every move is worth and
+   how often the solver makes it. The networks learned from about 550 heads-up flops and 1.3 million decisions, and
+   370 with three players and 424,000 decisions.
 2. `tool/value_data.dart` describes each decision in numbers: how the hand does against what the opponent could have, now
    and on the cards to come, plus position, stacks, bets and the board.
 3. `tool/train_values.py` trains the networks. Every sixth flop is kept out and used as an exam, so they cannot just
    remember boards.
 
-Bets of more than 1.6 times the pot were not solved. There the Reg calls with just enough of its best hands to stop bluffs from paying,
-and the coach works out what such a bet of yours is worth from that. Pots with more players use rules written by hand.
+Several opponents count as one, who holds the best of their hands. That way the networks for them could start from what
+the others learned heads-up, and work with any number of players.
 
 **Checks:**
 
-- `tool/check_coach.dart` compares the coach with the solver on flops the networks have never seen. On 186,000 decisions,
-  only 4% of the moves that Medium calls a mistake or worse were really good, and it noticed 96% of the real blunders.
+- `tool/check_coach.dart` compares the coach with the solver on flops the networks have never seen. Only 3 to 4% of
+  the moves that Medium calls a mistake or worse were really good, heads-up, after all ins and with three players.
 - `tool/exploit.dart` looks for ways to beat the Reg. It found that the Reg called far too many huge bets, which nothing
   else had noticed.
 - `tool/pokerbench.dart` compares the coach and the Reg with solver answers from

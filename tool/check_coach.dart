@@ -34,7 +34,9 @@ Future<void> main(List<String> args) async {
       .transform(const LineSplitter())) {
     final from = line.indexOf('-') + 1;
     if (!line.endsWith('}')) continue;
-    if (int.parse(line.substring(from, line.indexOf('"', from))) % 6 == 0) {
+    // ALL is for ways that never learned from any of them.
+    if (Platform.environment.containsKey('ALL') ||
+        int.parse(line.substring(from, line.indexOf('"', from))) % 6 == 0) {
       lines.add(line);
     }
   }
@@ -101,6 +103,9 @@ Future<List<_Row>> _start(
         final row = jsonDecode(line) as Map<String, dynamic>;
         if ((row['evs'] as List).contains(null)) continue;
         final view = replay(row);
+        if ((row['pot'] as List).length > 3 && view.opponents.length < 2) {
+          continue;
+        }
         if ((ways.contains('river') || ways.contains('both')) && view.street != Street.river) continue;
         final pot = view.pot + view.toCall;
         List<double> gaps(List<double> values) {
@@ -143,14 +148,19 @@ Future<List<_Row>> _start(
             ]);
             continue;
           }
-          grades.add(const []);
-          guessed.add(gaps(way == 'river'
-              ? solveRiver(view, options).values
-              : [
-                  for (final r in playOut(
-                      view, options, types, random.nextInt(1 << 31), 1200))
-                    r.reduce((a, b) => a + b) / r.length
-                ]));
+          if (way == 'river') {
+            grades.add(const []);
+            guessed.add(gaps(solveRiver(view, options).values));
+            continue;
+          }
+          final played = playOut(
+              view, options, types, random.nextInt(1 << 31), 2400);
+          final values = [
+            for (final r in played) r.reduce((a, b) => a + b) / r.length
+          ];
+          final best = played[values.indexOf(values.reduce(max))];
+          guessed.add(gaps(values));
+          grades.add([for (final r in played) gradeOf(view, best, r)]);
         }
         rows.add((view.street.index, lost, guessed, grades));
       }

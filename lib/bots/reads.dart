@@ -13,7 +13,7 @@ enum PlayerType { station, nit, tag, lag, reg }
 
 /// An estimate of what an opponent holds, from their actions alone.
 class Read {
-  Read(this.from, this.to, this.strength, [this.weights]);
+  Read(this.from, this.to, [this.weights]);
 
   /// Preflop percentile band.
   final double from;
@@ -23,26 +23,8 @@ class Read {
   /// a band.
   final List<double>? weights;
 
-  /// How much postflop action points at a made hand. 0 is no information.
-  final int strength;
-
   /// Samples a plausible holding that avoids [used] cards.
-  List<int> sample(CardSet used, List<int> board, Random random) {
-    // Some strong lines are bluffs, so part of the range stays unweighted.
-    final tries = random.nextInt(4) == 0 ? 1 : 1 + strength;
-    var best = _sampleOne(used, random);
-    if (tries == 1 || board.isEmpty) return best;
-    var bestScore = evaluate(best, board);
-    for (var i = 1; i < tries; i++) {
-      final next = _sampleOne(used, random);
-      final score = evaluate(next, board);
-      if (score > bestScore) {
-        best = next;
-        bestScore = score;
-      }
-    }
-    return best;
-  }
+  List<int> sample(CardSet used, Random random) => _sampleOne(used, random);
 
   /// Where the band starts and ends in [handsByStrength].
   late final _first = _countBelow((p) => p < from);
@@ -117,7 +99,6 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
   var raiser = 0;
   var size = 1.0;
   var opened = false;
-  var strength = 0.0;
 
   for (final e in view.events) {
     final mine = e.seat == seat;
@@ -168,22 +149,9 @@ Read readOpponent(TableView view, int seat, {List<PlayerType?>? types}) {
       } else if (e.kind == EventKind.check) {
         (from, to) = (.08, 1);
       }
-    } else if (mine) {
-      strength += switch (e.kind) {
-        EventKind.bet => loose ? 2 : (type == PlayerType.lag ? .7 : 1),
-        EventKind.raise => 2,
-        // Stations only need a real hand to call a big bet after the flop.
-        EventKind.call => !loose
-            ? .5
-            : e.street != Street.flop && e.added >= (e.potBefore - e.added) * .6
-                ? 1
-                : .25,
-        _ => 0,
-      };
-      if (e.isAggressive && e.added > e.potBefore) strength += 1;
     }
   }
-  return Read(from, to, min(strength.floor(), 5),
+  return Read(from, to,
       type == PlayerType.reg ? _regWeights(view, seat) : null);
 }
 
@@ -292,7 +260,7 @@ double equity(List<int> hole, List<int> board, List<Read> reads, Random random,
     final used = CardSet.of(known);
     final others = <List<int>>[];
     for (final read in reads) {
-      final cards = read.sample(used, board, random);
+      final cards = read.sample(used, random);
       used.addAll(cards);
       others.add(cards);
     }

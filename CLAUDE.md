@@ -76,8 +76,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - Read `coach/README.md` before changing the coach or the bots after the flop. It
   has how to improve and measure it, and what did not work.
-- The Coach slider (`Effort` in `grading.dart`): against one Reg it is the quick
-  network, the tracked one, or that one with the river solver. Against others it is
+- The Coach slider (`Effort` in `grading.dart`): against Regs it is the quick
+  network, the tracked ones, or those with the river solver. Against others it is
   up to 800, 2400 or 8000 hands per option, stopping from a quarter on once the
   grade is clear. Browsers start on Fast, Windows on Accurate. The tooltip quotes
   measured numbers, so measure again after changes.
@@ -91,9 +91,10 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   opens about as much, such as UTG for a station on the BTN.
 - Calling a raise or a re-raise with a pair is Good unless the raiser is a Reg.
   The solver mostly folds small pairs, but they earn well against the bots.
-- After the flop against one Reg, a small neural network answers what every option
-  is worth. It learned from GTOpen, `solver_net.dart`. The river solver
-  (`river.dart`, CFR+) is averaged in on Accurate.
+- After the flop against Regs, small neural networks answer what every option is
+  worth. They learned from GTOpen, `solver_net.dart`. There are others for several
+  opponents, who count as one with the best of their hands. The river solver
+  (`river.dart`, CFR+) is averaged in on Accurate, against one Reg only.
 - Against others it deals hands that fit all their actions, plays every option to
   the end many times and grades the chips lost against the best one. A gap has to
   be bigger than chance to count.
@@ -131,10 +132,11 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   4-bets then break even against a TAG and still win a little from a LAG.
 - The Reg (`reg.dart`) is there to teach theory, so it never adjusts to the
   player. New players start against five of them. Before the flop it mixes like the
-  solved data, after it heads-up like the quick network.
-- After the flop every other type is the Reg with a habit, `habits.dart` heads-up and
-  `_strays` in `reg.dart` with more players. Improve the Reg and all of them improve.
-- The networks are `net_weights.dart` and `tracked_net_weights.dart`, made by
+  solved data, after it like the quick network.
+- After the flop every other type is the Reg with a habit, `habits.dart`, with any
+  number of players. Improve the Reg and all of them improve. No rules by hand: teach
+  the networks instead.
+- The networks are the four `*net_weights.dart`, two of them for several opponents, made by
   `tool/solve_postflop.dart`, `value_data.dart`, `train_values.py` and `save_net.py`.
   Never edit them by hand.
 - `tool/exploit.dart` learns the best answers to a type and scores them on other
@@ -147,7 +149,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Stats
 
-- The quadrant borders, 30% of hands played and 64% raises among raises and
+- The quadrant borders, 33% of hands played and 64% raises among raises and
   calls, put each bot in its own corner. Nit and TAG are close, 61% and 67%.
 - `leakOf` in `lib/game/stats.dart` reads the English labels of a decision.
 

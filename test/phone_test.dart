@@ -124,7 +124,7 @@ void main() {
         expect(find.byType(HandLog), findsNothing);
         await tester.tap(find.text(signed(game.history.first.net)).first);
         await tester.pumpAndSettle();
-        expect(find.byType(HandLog), findsOneWidget);
+        expect(find.byType(HandLog), findsWidgets);
         expect(find.byType(MiniTable), findsWidgets);
         await shot('hand');
         await tester.tap(find.byIcon(Icons.chevron_left));

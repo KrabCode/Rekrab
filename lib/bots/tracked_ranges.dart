@@ -20,12 +20,12 @@ final _known = <String, Float64List>{};
 
 final _regulars = List<PlayerType?>.filled(6, PlayerType.reg);
 
-/// How likely each of the 1326 hands is for the two players left, if both have
-/// played like their [types], or else like regulars.
+/// How likely each of the 1326 hands is for everyone left, if they have played
+/// like their [types], or else like regulars.
 Map<int, Float64List> trackRanges(TableView view, {List<PlayerType?>? types}) {
   final board = {...view.board};
   types ??= _regulars;
-  final seats = [view.seat, view.opponents.single];
+  final seats = [view.seat, ...view.opponents];
   final ranges = <int, Float64List>{};
   for (final seat in seats) {
     final weights = _before(view, seat, types);
@@ -56,7 +56,7 @@ Map<int, Float64List> trackRanges(TableView view, {List<PlayerType?>? types}) {
   // Everything that led here, to find what was worked out before.
   final done = StringBuffer(
       '${view.button} ${view.bigBlind} ${hand.seats.map((s) => s.startStack)}'
-      ' ${seats.map((s) => types![s]?.index)}');
+      ' ${types.map((t) => t?.index)}');
   for (final e in view.events) {
     if (e.kind == EventKind.blind) continue;
     while (hand.toAct == null && !hand.finished) {
@@ -157,13 +157,24 @@ List<List<int>> drawHands(Float64List range, int count, Random random) {
   ];
 }
 
-/// How both ranges do now, after all that was played.
+/// A hand from each of the [ranges], [count] times.
+List<List<int>> drawTogether(
+    List<Float64List> ranges, int count, Random random) {
+  final hands = [for (final r in ranges) drawHands(r, count, random)];
+  // They come in order, which would pair up similar hands.
+  for (final h in hands.skip(1)) {
+    h.shuffle(random);
+  }
+  return together(hands);
+}
+
+/// How the ranges do now, after all that was played.
 RangeField trackedField(TableView view, Random random,
     {int hands = 120, int deals = 60}) {
   final ranges = trackRanges(view);
   if (view.street == Street.river) hands *= RangeField.riverHands;
   return RangeField(view, random, deals: deals, known: [
     drawHands(ranges[view.seat]!, hands, random),
-    drawHands(ranges[view.opponents.first]!, hands, random),
+    drawTogether([for (final s in view.opponents) ranges[s]!], hands, random),
   ]);
 }

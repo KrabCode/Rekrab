@@ -155,95 +155,36 @@ Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
       random);
 }
 
-/// Whether the network knows this kind of spot: one regular, after the flop.
+/// Whether the networks know this kind of spot: only regulars, after the flop.
 bool canAskNet(TableView view, List<PlayerType?> types) =>
     view.street != Street.preflop &&
-    view.opponents.length == 1 &&
-    types[view.opponents.single] == PlayerType.reg;
+    view.opponents.every((s) => types[s] == PlayerType.reg);
 
-/// How hard the coach looks at a spot against one regular.
+/// How hard the coach looks at a spot against regulars.
 enum Depth {
   /// Only the quick network.
   quick,
 
-  /// The networks that know what both could still have.
+  /// The networks that know what everyone could still have.
   tracked,
 
-  /// The same with more hands and boards, and the river is also solved.
+  /// The same with more hands and boards, and the river is also solved against
+  /// one opponent.
   solved
 }
 
 Opinions askCoach(TableView view, List<PlayerAction> options, Depth depth) {
-  final opinions = _askNets(view, options, depth);
-  if (!options.any((o) => _isHugeRaise(view, o))) return opinions;
-  final huge = [
-    for (final o in options)
-      _isHugeRaise(view, o) ? _hugeValue(view, o, _regulars) : null
-  ];
-  NetAnswer fixed(NetAnswer answer) => (
-        values: [
-          for (var i = 0; i < options.length; i++) huge[i] ?? answer.values[i]
-        ],
-        mix: [
-          for (var i = 0; i < options.length; i++)
-            huge[i] == null ? answer.mix[i] : 0
-        ],
-        equity: answer.equity,
-      );
-  return (
-    average: fixed(opinions.average),
-    each: [for (final answer in opinions.each) fixed(answer)],
-  );
-}
-
-bool _isHugeRaise(TableView view, PlayerAction action) =>
-    action.move == Move.raise &&
-    isHuge(action.to - view.currentBet, view.pot + view.toCall);
-
-/// What a bet far over the pot is worth: the pot when it gets a fold, and a
-/// showdown when it gets a call.
-double _hugeValue(
-    TableView view, PlayerAction action, List<PlayerType?> types) {
-  final villain = view.opponents.single;
-  final range = _handsOf(view, types);
-  final random = Random(1);
-  final reach = min(action.to, view.bets[villain] + view.stacks[villain]);
-  final risk = reach - view.bets[view.seat];
-  final wins = view.pot + reach - view.bets[villain];
-  var sum = 0.0, all = 0.0;
-  for (var i = 0; i < range.length; i++) {
-    if (range[i] == 0) continue;
-    final folds = _foldsWith(view, action, villain, i, types);
-    final (a, b) = combos[i];
-    var share = 0.0;
-    if (folds < .999) {
-      const boards = 12;
-      final times = view.board.length == 5 ? 1 : boards;
-      for (var n = 0; n < times; n++) {
-        final used = CardSet(view.hole)
-          ..addAll(view.board)
-          ..addAll([a, b]);
-        share += potShare(view.hole, [
-              [b, a]
-            ], runOut(view.board, used, random)) /
-            times;
-      }
-    }
-    sum += range[i] *
-        (folds * view.pot + (1 - folds) * (share * (wins + risk) - risk));
-    all += range[i];
-  }
-  return all == 0 ? 0 : sum / all;
-}
-
-Opinions _askNets(TableView view, List<PlayerAction> options, Depth depth) {
   if (depth == Depth.quick) {
     final answer = askNet(view, options, detail: 2);
     return (average: answer, each: [answer]);
   }
   final opinions = askTrackedNets(view, options,
       detail: depth == Depth.tracked ? 1 : 3);
-  if (depth == Depth.tracked || view.street != Street.river) return opinions;
+  if (depth == Depth.tracked ||
+      view.street != Street.river ||
+      view.opponents.length > 1) {
+    return opinions;
+  }
   final solved = solveRiver(view, options);
   // Both are off in their own way, so the middle is closer than either.
   NetAnswer between(NetAnswer answer) => (
@@ -513,16 +454,14 @@ List<PlayerAction> optionsFor(TableView view, PlayerAction action) {
 }
 
 /// Plays every option to the end of the hand [count] times. Opponents hold
-/// cards that fit their actions and play their own style. The player carries
-/// on as [self], for the coach a solid TAG, or a regular against regulars.
+/// cards that fit their actions and play their own style. Before the flop the
+/// player carries on as [self], a solid TAG, or a regular against regulars.
 Rollouts playOut(TableView view, List<PlayerAction> options,
     List<PlayerType?> types, int seed, int count,
     {PlayerType? self}) {
   final random = Random(seed);
-  if (self == null &&
-      view.street != Street.preflop &&
-      view.opponents.length == 1) {
-    return _playOutAlone(view, options, types, random, count);
+  if (self == null && view.street != Street.preflop) {
+    return _playOutAfter(view, options, types, random, count);
   }
   self ??= _selfAgainst(view, types);
   final known = CardSet(view.hole)..addAll(view.board);
@@ -535,7 +474,7 @@ Rollouts playOut(TableView view, List<PlayerAction> options,
     final holes = <int, List<int>>{};
     // A random order keeps the first seat from always getting first pick.
     for (final seat in [...view.opponents]..shuffle(random)) {
-      used.addAll(holes[seat] = reads[seat]!.sample(used, view.board, random));
+      used.addAll(holes[seat] = reads[seat]!.sample(used, random));
     }
     return holes;
   }
@@ -565,62 +504,91 @@ Rollouts playOut(TableView view, List<PlayerAction> options,
   return results;
 }
 
-/// Against one opponent, whose hands are known better from all they did. Every
-/// board is played against several hands at once and gives one result, their
-/// average.
-Rollouts _playOutAlone(TableView view, List<PlayerAction> options,
+/// After the flop, where everything that opponents did says what they have.
+/// Every board is played against several hands at once and gives one result,
+/// their average.
+Rollouts _playOutAfter(TableView view, List<PlayerAction> options,
     List<PlayerType?> types, Random random, int count) {
-  final villain = view.opponents.single, type = types[villain]!;
-  final range = _handsOf(view, types);
+  final ranges = _handsOf(view, types);
+  final self = between([for (final s in view.opponents) answers[types[s]]!]);
+  final cards = view.opponents.length * 2;
   final results = [for (final _ in options) <double>[]];
-  for (final first in drawHands(range, max(1, count ~/ handsPerBoard), random)) {
+  for (final first
+      in _deals(view, ranges, max(1, count ~/ handsPerBoard), random)) {
     final used = CardSet(view.hole)
       ..addAll(view.board)
       ..addAll(first);
     final deck = runOut(view.board, used, random).sublist(view.board.length);
-    final holes = [
+    final all = [
       first,
-      for (final h in drawHands(range, handsPerBoard - 1, random))
-        if (!deck.contains(h[0]) && !deck.contains(h[1])) h
+      for (final h in drawTogether(ranges, handsPerBoard - 1, random))
+        if (h.length == cards && !deck.any(h.contains)) h
     ];
     final luck = random.nextInt(1 << 31);
     for (var o = 0; o < options.length; o++) {
       var won = 0;
       if (options[o].move != Move.fold) {
-        for (var n = 0; n < holes.length; n++) {
-          won += _playAlone(
-              view, options[o], villain, holes[n], deck, type, Random(luck + n));
+        for (var n = 0; n < all.length; n++) {
+          won += _playOn(view, options[o], _dealt(view, all[n]), deck, types,
+              self, Random(luck + n));
         }
       }
-      results[o].add(won / holes.length);
+      results[o].add(won / all.length);
     }
   }
   return results;
 }
 
-const handsPerBoard = 8;
-
-final _regulars = List<PlayerType?>.filled(6, PlayerType.reg);
-
-/// How likely the one opponent holds each hand.
-Float64List _handsOf(TableView view, List<PlayerType?> types) {
-  final range = trackRanges(view, types: types)[view.opponents.single]!;
-  for (var i = 0; i < range.length; i++) {
-    final (a, b) = combos[i];
-    if (view.hole.contains(a) || view.hole.contains(b)) range[i] = 0;
+/// Cards for all opponents at once, without the draws where two of them wanted
+/// the same card. Never empty, even if no two of their hands go together.
+List<List<int>> _deals(
+    TableView view, List<Float64List> ranges, int count, Random random) {
+  final cards = view.opponents.length * 2;
+  for (var tries = 0; tries < 20; tries++) {
+    final deals = drawTogether(ranges, count, random)
+        .where((d) => d.length == cards)
+        .toList();
+    if (deals.isNotEmpty) return deals;
   }
-  return range;
+  final known = [...view.hole, ...view.board];
+  final deck = [
+    for (var c = 0; c < 52; c++)
+      if (!known.contains(c)) c
+  ]..shuffle(random);
+  return [deck.sublist(0, cards)];
 }
 
-int _playAlone(TableView view, PlayerAction first, int villain, List<int> hole,
-    List<int> deck, PlayerType type, Random dice) {
-  final hand = view.imagine({villain: hole}, deck)..act(first);
+/// The cards from [drawTogether] by seat.
+Map<int, List<int>> _dealt(TableView view, List<int> cards) => {
+      for (final (i, seat) in view.opponents.indexed)
+        seat: [cards[i * 2], cards[i * 2 + 1]]
+    };
+
+const handsPerBoard = 8;
+
+
+/// How likely each opponent holds each hand.
+List<Float64List> _handsOf(TableView view, List<PlayerType?> types) {
+  final ranges = trackRanges(view, types: types);
+  for (final seat in view.opponents) {
+    final range = ranges[seat]!;
+    for (var i = 0; i < range.length; i++) {
+      final (a, b) = combos[i];
+      if (view.hole.contains(a) || view.hole.contains(b)) range[i] = 0;
+    }
+  }
+  return [for (final seat in view.opponents) ranges[seat]!];
+}
+
+int _playOn(TableView view, PlayerAction first, Map<int, List<int>> holes,
+    List<int> deck, List<PlayerType?> types, Habit self, Random dice) {
+  final hand = view.imagine(holes, deck)..act(first);
   while (!hand.finished && !hand.seats[view.seat].folded) {
     final seat = hand.toAct;
     seat == null
         ? hand.advance()
         : hand.act(playByNet(TableView.of(hand, seat), dice, .25,
-            (seat == villain ? habits : answers)[type]!));
+            seat == view.seat ? self : habits[types[seat]]!));
   }
   return hand.seats[view.seat].stack - view.stack;
 }
@@ -714,8 +682,8 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
           e.seat == s && (e.isAggressive || e.kind == EventKind.call)))
       : view.opponents;
   final eq = known?.equity ??
-      (view.street != Street.preflop && view.opponents.length == 1
-          ? _equityAlone(view, types, random)
+      (view.street != Street.preflop
+          ? _equityAfter(view, types, random)
           : equity(
       view.hole,
       view.board,
@@ -749,16 +717,21 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
   );
 }
 
-double _equityAlone(TableView view, List<PlayerType?> types, Random random) {
-  final hands = drawHands(_handsOf(view, types), 2500, random);
-  return hands.fold(0.0, (sum, h) {
+double _equityAfter(TableView view, List<PlayerType?> types, Random random) {
+  final cards = view.opponents.length * 2;
+  final all = [
+    for (final h in drawTogether(_handsOf(view, types), 2500, random))
+      if (h.length == cards) h
+  ];
+  return all.fold(0.0, (sum, h) {
         final used = CardSet(view.hole)
           ..addAll(view.board)
           ..addAll(h);
         return sum +
-            potShare(view.hole, [h], runOut(view.board, used, random));
+            potShare(view.hole, _dealt(view, h).values.toList(),
+                runOut(view.board, used, random));
       }) /
-      hands.length;
+      max(1, all.length);
 }
 
 /// Checking the flop to a regular who raised last before it. The solver does so
@@ -855,9 +828,9 @@ double boardShift(TableView view, List<PlayerType?> types, Random random,
     var total = 0.0;
     for (var n = 0; n < count; n++) {
       final used = CardSet(board);
-      final mine = own.sample(used, board, random);
+      final mine = own.sample(used, random);
       used.addAll(mine);
-      final theirs = other.sample(used, board, random);
+      final theirs = other.sample(used, random);
       used.addAll(theirs);
       total += potShare(mine, [theirs], runOut(board, used, random));
     }
@@ -883,8 +856,10 @@ String? _bluff(TableView view, PlayerAction action, double eq,
 /// How often everyone folds to a bet or raise right away.
 double foldsTo(TableView view, PlayerAction action, List<PlayerType?> types,
     Random random, {int count = 600}) {
-  if (view.street != Street.preflop && view.opponents.length == 1) {
-    return _foldsAlone(view, action, types);
+  if (view.street != Street.preflop) {
+    return view.opponents.length == 1
+        ? _foldsAlone(view, action, types)
+        : _foldsTogether(view, action, types, random, count);
   }
   final reads = {
     for (final seat in view.opponents)
@@ -895,7 +870,7 @@ double foldsTo(TableView view, PlayerAction action, List<PlayerType?> types,
     final used = CardSet(view.hole)..addAll(view.board);
     final holes = <int, List<int>>{};
     for (final seat in [...view.opponents]..shuffle(random)) {
-      used.addAll(holes[seat] = reads[seat]!.sample(used, view.board, random));
+      used.addAll(holes[seat] = reads[seat]!.sample(used, random));
     }
     final hand = view.imagine(holes, const [])..act(action);
     while (!hand.finished) {
@@ -914,7 +889,7 @@ double foldsTo(TableView view, PlayerAction action, List<PlayerType?> types,
 double _foldsAlone(
     TableView view, PlayerAction action, List<PlayerType?> types) {
   final villain = view.opponents.single;
-  final range = _handsOf(view, types);
+  final range = _handsOf(view, types).single;
   var folds = 0.0, all = 0.0;
   for (var i = 0; i < range.length; i++) {
     if (range[i] == 0) continue;
@@ -924,16 +899,37 @@ double _foldsAlone(
   return all == 0 ? 0 : folds / all;
 }
 
+double _foldsTogether(TableView view, PlayerAction action,
+    List<PlayerType?> types, Random random, int count) {
+  var folds = 0.0, all = 0;
+  for (final cards in drawTogether(_handsOf(view, types), count, random)) {
+    if (cards.length < view.opponents.length * 2) continue;
+    final hand = view.imagine(_dealt(view, cards), const [])..act(action);
+    var chance = 1.0;
+    while (!hand.finished && hand.toAct != null && hand.toAct != view.seat) {
+      final seat = hand.toAct!;
+      chance *= _foldShare(TableView.of(hand, seat), types[seat]!);
+      hand.act(const PlayerAction.fold());
+    }
+    folds += chance;
+    all++;
+  }
+  return all == 0 ? 0 : folds / all;
+}
+
+double _foldShare(TableView reply, PlayerType type) {
+  final options = regOptions(reply);
+  return withHabit(askNet(reply, options, detail: .5), options, habits[type]!,
+          reply.pot + reply.toCall)
+      .first;
+}
+
 /// How often [villain] folds the hand at [combo] to [action].
 double _foldsWith(TableView view, PlayerAction action, int villain, int combo,
     List<PlayerType?> types) {
   final (a, b) = combos[combo];
   final hand = view.imagine({villain: [b, a]}, const [])..act(action);
-  final reply = TableView.of(hand, villain);
-  final options = regOptions(reply);
-  return withHabit(askNet(reply, options, detail: .5), options,
-          habits[types[villain]]!, reply.pot + reply.toCall)
-      .first;
+  return _foldShare(TableView.of(hand, villain), types[villain]!);
 }
 
 double _mean(List<double> values) =>
