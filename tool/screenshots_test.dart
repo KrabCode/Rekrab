@@ -34,7 +34,7 @@ Future<Decision> _grade(TableView view, PlayerAction action,
         List<PlayerType?> types, Random _) async =>
     // Its own chance, so grading differently does not deal other hands.
     review(view, action, types, Random(1),
-        rollouts: 200, depth: Depth.quick);
+        rollouts: 1200, depth: Depth.quick);
 
 PlayerAction _choose(Game game) {
   final h = game.hand!;
