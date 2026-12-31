@@ -1,5 +1,10 @@
 import '../bots/coach.dart';
 import '../bots/reads.dart';
+import '../engine/cards.dart';
+import '../engine/evaluator.dart';
+
+int _card(String text) =>
+    rankChars.indexOf(text[0]) * 4 + '♠♥♦♣'.indexOf(text[1]);
 
 class HandRecord {
   const HandRecord({
@@ -31,6 +36,28 @@ class HandRecord {
   Grade? get worst => decisions.isEmpty
       ? null
       : decisions.map((d) => d.grade).reduce((a, b) => a.index > b.index ? a : b);
+
+  static final _shows = RegExp(r'^(\S+) shows (\S+) (\S+),');
+  static final _wins = RegExp(r'^(\S+) wins ');
+
+  /// The cards everyone turned up, by the name in the log.
+  Map<String, List<int>> get shown => {
+        for (final line in log)
+          if (_shows.firstMatch(line) case final m?)
+            m[1]!: [_card(m[2]!), _card(m[3]!)]
+      };
+
+  /// What was said and won at showdown, if there was one.
+  List<String> get showdown => shown.isEmpty
+      ? const []
+      : log.where((l) => _shows.hasMatch(l) || _wins.hasMatch(l)).toList();
+
+  /// The cards that made the winning hands.
+  Set<int> get winningCards => {
+        for (final line in log)
+          if (_wins.firstMatch(line) case final m?)
+            if (shown[m[1]] case final hole?) ...bestFive(hole, board)
+      };
 
   int get _bigBlind => int.parse(stakes.split('/').last);
 

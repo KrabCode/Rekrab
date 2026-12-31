@@ -344,6 +344,7 @@ class _HandReview extends StatelessWidget {
                 for (var i = 0; i < hand.decisions.length; i++)
                   _DecisionView(game, hand, hand.decisions[i],
                       tall: tall, key: i == target ? targetKey : null),
+                if (hand.showdown.isNotEmpty) _showdown(context),
                 if (tall) ...[
                   Text(played),
                   const SizedBox(height: 8),
@@ -369,6 +370,33 @@ class _HandReview extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _showdown(BuildContext context) {
+    final said = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Showdown', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        HandLog(game, hand, lines: hand.showdown),
+      ],
+    );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(left: 16),
+      decoration: const BoxDecoration(
+          border: Border(left: BorderSide(color: mist, width: 5))),
+      child: Flex(
+        direction: tall ? Axis.vertical : Axis.horizontal,
+        mainAxisSize: tall ? MainAxisSize.min : MainAxisSize.max,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          tall ? said : Expanded(child: said),
+          const SizedBox(width: 16, height: 16),
+          MiniShowdown(game, hand),
+        ],
+      ),
     );
   }
 }

@@ -69,10 +69,13 @@ class PlayingCard extends StatelessWidget {
 }
 
 class CardRow extends StatelessWidget {
-  const CardRow(this.cards, {super.key, this.width = 30});
+  const CardRow(this.cards, {super.key, this.width = 30, this.bright});
 
   final List<int> cards;
   final double width;
+
+  /// The others are dimmed.
+  final Set<int>? bright;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -81,7 +84,8 @@ class CardRow extends StatelessWidget {
           for (final c in cards)
             Padding(
               padding: EdgeInsets.only(right: width * .1),
-              child: PlayingCard(c, width: width),
+              child: PlayingCard(c,
+                  width: width, dim: !(bright?.contains(c) ?? true)),
             ),
         ],
       );

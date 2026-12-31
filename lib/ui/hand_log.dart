@@ -11,16 +11,19 @@ final _card = RegExp('([$rankChars])([♠♥♦♣])');
 
 /// The action of a hand: names in their type's colour, cards in their suit's.
 class HandLog extends StatelessWidget {
-  const HandLog(this.game, this.hand, {super.key});
+  const HandLog(this.game, this.hand, {super.key, this.lines});
 
   final Game game;
   final HandRecord hand;
+
+  /// Only these, instead of the whole hand.
+  final List<String>? lines;
 
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final text in hand.log)
+          for (final text in lines ?? hand.log)
             Padding(
               padding: EdgeInsets.only(top: text.contains(':') ? 10 : 2),
               child: Text.rich(_line(text)),

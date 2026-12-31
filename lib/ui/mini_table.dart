@@ -10,6 +10,67 @@ import 'portrait.dart';
 import 'tag_chip.dart';
 import 'theme.dart';
 
+/// The cards that were turned up, with only the winning ones bright.
+class MiniShowdown extends StatelessWidget {
+  const MiniShowdown(this.game, this.hand, {super.key});
+
+  final Game game;
+  final HandRecord hand;
+
+  @override
+  Widget build(BuildContext context) {
+    final bright = hand.winningCards;
+    final shown = {
+      for (final MapEntry(:key, :value) in hand.shown.entries) seatOf(key): value
+    };
+    return SizedBox.fromSize(
+      size: const Size(340, 170),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              for (var seat = 1; seat < 6; seat++)
+                SizedBox(
+                  width: 68,
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        height: 42,
+                        child: Center(
+                          child: switch (shown[seat]) {
+                            final cards? =>
+                              CardRow(cards, width: 28, bright: bright),
+                            _ => Portrait(seat, size: 36, folded: true),
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      _miniName(game, seat, shown.containsKey(seat)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          CardRow(hand.board, width: 28, bright: bright),
+          const SizedBox(height: 12),
+          CardRow(hand.hole, width: 28, bright: bright),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _miniName(Game game, int seat, bool live) => Text(game.nameOf(seat),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    textAlign: TextAlign.center,
+    style: TextStyle(
+        fontSize: 11,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        color: live ? foam : mist));
+
 /// A still picture of the table as it was when a decision was made, laid out
 /// like the real one.
 class MiniTable extends StatelessWidget {
@@ -103,21 +164,11 @@ class MiniTable extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(width: 66, height: 15, child: _name(seat, live)),
+        SizedBox(width: 66, height: 15, child: _miniName(game, seat, live)),
         SizedBox(height: 15, child: live ? _stack(seat) : null),
       ],
     );
   }
-
-  Widget _name(int seat, bool live) => Text(game.nameOf(seat),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-          fontSize: 11,
-          height: 1.3,
-          fontWeight: FontWeight.w700,
-          color: live ? foam : mist));
 
   Widget _stack(int seat) {
     final stack = table.stacks[seat];
@@ -154,7 +205,7 @@ class MiniTable extends StatelessWidget {
 
   Widget _hero() => Column(
         children: [
-          SizedBox(height: 15, child: _name(hero, true)),
+          SizedBox(height: 15, child: _miniName(game, hero, true)),
           SizedBox(height: 15, child: _stack(hero)),
         ],
       );
