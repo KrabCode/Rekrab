@@ -10,8 +10,10 @@
 // dart run tool/solve_postflop.dart <seed> <seconds> shoves
 //   Two players again, who can go all in at any time.
 // dart run tool/solve_postflop.dart <seed> <seconds> rivers
-//   Two players on the river only, to coach/data/rivers.jsonl, for raises over
-//   raises and boards with pairs. Whole flops hardly ever get there.
+// dart run tool/solve_postflop.dart <seed> <seconds> late_turns
+//   Two players on the river or from the turn on, to coach/data/rivers.jsonl or
+//   late_turns.jsonl, for raises over raises and boards with pairs. Whole flops
+//   hardly ever get there. WALKS sets how many lines to follow through each.
 // dart run tool/solve_postflop.dart <seed> <seconds> turns
 //   Three players from the turn on, to coach/data/three_turns.jsonl, with all
 //   the hands the networks think they still have. Takes 6 seconds each.
@@ -65,8 +67,9 @@ Future<void> main(List<String> args) async {
     await _solveTurns(args[0], seconds, random);
     return;
   }
-  if (args.elementAtOrNull(2) == 'rivers') {
-    await _solveRivers(args[0], seconds, random);
+  if (args.elementAtOrNull(2) == 'rivers' ||
+      args.elementAtOrNull(2) == 'late_turns') {
+    await _solveLate(args[0], seconds, random, args[2] == 'rivers');
     return;
   }
   if (args.elementAtOrNull(2) == 'flops') {
@@ -162,25 +165,27 @@ Future<void> main(List<String> args) async {
   _client.close();
 }
 
-/// Every river comes from another hand, with what the networks think both still
+/// Every board comes from another hand, with what the networks think both still
 /// have.
-Future<void> _solveRivers(String seed, int seconds, Random random) async {
-  final out = File('coach/data/rivers.jsonl');
+Future<void> _solveLate(
+    String seed, int seconds, Random random, bool river) async {
+  final out = File('coach/data/${river ? 'rivers' : 'late_turns'}.jsonl');
+  final walks = int.parse(Platform.environment['WALKS'] ?? '12');
   final clock = Stopwatch()..start();
   String one(List<String> of) => of[random.nextInt(of.length)];
   var n = 0;
   while (clock.elapsed.inSeconds < seconds) {
     final pot = _pots[random.nextInt(_pots.length)];
     final deck = [for (var c = 0; c < 52; c++) c]..shuffle(random);
-    final board = deck.take(5).toList();
+    final board = deck.take(river ? 5 : 4).toList();
     final ranks = {for (final c in board) rankOf(c)}.length;
     // Boards with pairs are half of them, and with two pairs or trips a quarter.
-    final wanted = const [5, 5, 4, 3][n % 4];
+    final wanted = board.length - const [0, 0, 1, 2][n % 4];
     if (ranks != wanted) continue;
     final stack = _stacks[random.nextInt(_stacks.length)];
     final hand = preflop(pot, board, stack);
     final line = <Object>[];
-    while (!hand.finished && hand.street != Street.river) {
+    while (!hand.finished && hand.board.length < board.length) {
       if (hand.toAct == null) {
         hand.advance();
         line.add(_text(hand.board.last));
@@ -202,12 +207,18 @@ Future<void> _solveRivers(String seed, int seconds, Random random) async {
       ..sort((a, b) => (a + 5) % 6 - (b + 5) % 6);
     final known = trackRanges(TableView.of(hand, players.first));
     final ranges = [for (final seat in players) _combosIn(known[seat]!)];
-    final menu = {
-      'bet': one(const ['33,75', '75', '50,150', '75,a', '33,100,a', '50,200']),
-      'raise': one(const ['50,100', '80', '60,a', '100,a', '40,150', '50,100,a']),
-      'donk': '',
-    };
-    menu['donk'] = menu['bet']!;
+    Map<String, String> menu() {
+      final bet = one(
+          const ['33,75', '75', '50,150', '75,a', '33,100,a', '50,200']);
+      return {
+        'bet': bet,
+        'raise': one(
+            const ['50,100', '80', '60,a', '100,a', '40,150', '50,100,a']),
+        'donk': bet,
+      };
+    }
+
+    final menus = [menu(), menu(), menu()];
     try {
       await _ask('spot', {
         'board': board.map(_text).join(),
@@ -215,10 +226,10 @@ Future<void> _solveRivers(String seed, int seconds, Random random) async {
         'range_ip': ranges[1],
         'starting_pot': hand.pot / _bb,
         'effective_stack': hand.seats[players[0]].stack / _bb,
-        'oop': [menu, menu, menu],
-        'ip': [menu, menu, menu],
+        'oop': menus,
+        'ip': menus,
         'allin_threshold': 60,
-        'max_raises': 4,
+        'max_raises': river ? 4 : 3,
       });
       await _ask('solve', {'max_iterations': 400, 'target_exploit_pct': .3});
       Map<String, dynamic> status;
@@ -228,8 +239,8 @@ Future<void> _solveRivers(String seed, int seconds, Random random) async {
       } while (status['state'] == 'running');
       final rows = <String>[];
       final seen = <String, Map<String, dynamic>>{};
-      for (var walk = 0; walk < 12; walk++) {
-        await _walk('$seed-$n', [pot.$1, pot.$2, pot.$3], stack, walk < 3,
+      for (var walk = 0; walk < walks; walk++) {
+        await _walk('$seed-$n', [pot.$1, pot.$2, pot.$3], stack, walk % 4 == 0,
             random, rows, seen,
             before: line);
       }
