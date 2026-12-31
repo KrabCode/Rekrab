@@ -7,7 +7,8 @@ import 'tracked_ranges.dart';
 import 'table_view.dart';
 
 /// Solves the river against one regular. No more cards come, so every hand
-/// both players could have fits in, and nothing is left to chance.
+/// both players could have fits in, and nothing is left to chance. It starts
+/// before anyone acted there, so it finds out by itself what the bets so far mean.
 
 /// What each option is worth in chips from here, where folding is 0, and the
 /// share of the pot the hand wins at showdown.
@@ -22,7 +23,7 @@ const riverRounds = 300;
 /// For solving a little at a time.
 class RiverSolver {
   RiverSolver(this._view, List<PlayerAction> options) {
-    final ranges = trackRanges(_view);
+    final ranges = trackRanges(_view, atRiver: true);
     _game = _River(_view, options, ranges[_view.seat]!,
         ranges[_view.opponents.single]!);
   }
@@ -41,7 +42,7 @@ class RiverSolver {
     final me = _game.order.indexWhere((c) =>
         _view.hole.contains(combos[c].$1) &&
         _view.hole.contains(combos[c].$2));
-    return (values: _game.values(me), equity: _game.equity(me));
+    return _game.answer(me);
   }
 }
 
@@ -121,6 +122,9 @@ class _Node {
   /// Chips put in from here.
   final List<int> added;
   final List<_Node> next;
+
+  /// Which of [next] really happened.
+  int? taken;
   final List<Float64List> regrets, plays;
 }
 
@@ -128,10 +132,18 @@ class _Node {
 class _River {
   _River(TableView view, List<PlayerAction> options, Float64List own,
       Float64List other)
-      : pot = view.pot,
-        bets = [view.bets[view.seat], view.bets[view.opponents.single]] {
+      : _options = options,
+        put = view.bets[view.seat],
+        pot = view.pot -
+            view.bets[view.seat] -
+            view.bets[view.opponents.single] {
     final villain = view.opponents.single;
-    most = min(bets[0] + view.stack, bets[1] + view.stacks[villain]);
+    most = min(put + view.stack, view.bets[villain] + view.stacks[villain]);
+    _line = [
+      for (final e in view.events)
+        if (e.street == Street.river && (e.seat == view.seat || e.seat == villain))
+          (e.seat == view.seat ? 0 : 1, e.isAggressive ? e.to : null)
+    ];
     final scores = <int, int>{
       for (var i = 0; i < combos.length; i++)
         if (!view.board.contains(combos[i].$1) &&
@@ -145,29 +157,16 @@ class _River {
       Float64List.fromList([for (final i in order) own[i]]),
       Float64List.fromList([for (final i in order) other[i]]),
     ];
-    final raised = view.events
-        .where((e) => e.street == Street.river && e.isAggressive)
-        .length;
-    final checked = view.events.any((e) =>
-        e.street == Street.river &&
-        e.seat == villain &&
-        e.kind == EventKind.check);
-    root = _Node(0, const [0, 0], [
-      for (final o in options)
-        switch (o.move) {
-          Move.fold => _end(0, bets),
-          // Checking behind ends the hand.
-          Move.call => view.toCall > 0 || checked
-              ? _end(-1, [min(bets[1], most), bets[1]])
-              : _toAct(1, bets, raised, checked: true),
-          Move.raise =>
-            _toAct(1, [min(o.to, most), bets[1]], raised + 1),
-        }
-    ], order.length);
+    root = _toAct(_line.isEmpty ? 0 : _line.first.$1, const [0, 0], 0, 0);
   }
 
-  final int pot;
-  final List<int> bets;
+  /// What was there before the river, and what the one asking put in since.
+  final int pot, put;
+  final List<PlayerAction> _options;
+
+  /// Who did what so far, with the size of a bet or raise.
+  late final List<(int, int?)> _line;
+  late final _Node asked;
 
   /// The most either can have in front of them.
   late final int most;
@@ -176,29 +175,57 @@ class _River {
   late final List<Float64List> start;
   late final _Node root;
 
-  _Node _end(int player, List<int> now) => _Node(
-      player, [now[0] - bets[0], now[1] - bets[1]], const [], 0);
+  _Node _end(int player, List<int> now) => _Node(player, now, const [], 0);
 
-  _Node _toAct(int player, List<int> now, int raises, {bool checked = false}) {
+  /// [step] is how far along what really happened this is, or null elsewhere.
+  _Node _toAct(int player, List<int> now, int raises, int? step,
+      {bool checked = false}) {
     final high = max(now[0], now[1]);
     final toCall = high - now[player];
-    final size = pot + now[0] - bets[0] + now[1] - bets[1] + toCall;
+    final size = pot + now[0] + now[1] + toCall;
     List<int> after(int to) => player == 0 ? [to, now[1]] : [now[0], to];
+    final here = step == _line.length;
+    final did = step == null || here ? null : _line[step];
+    final next = did == null ? null : step! + 1;
+    final real = did?.$2 == null ? null : min(did!.$2!, most);
     final raisesTo = <int>{
-      if (high < most && raises < 3)
+      if (here)
+        for (final o in _options)
+          if (o.move == Move.raise) min(o.to, most),
+      if (real != null) real,
+      if (!here && high < most && raises < 3)
         for (final f in toCall > 0 ? const [.8] : const [.33, .75, 1.5])
           // A bet of most of the stack is all in.
           high + size * f >= now[player] + (most - now[player]) * .6
               ? most
               : high + (size * f).round(),
     };
-    return _Node(player, const [0, 0], [
+    _Node call() => toCall > 0 || checked
+        ? _end(-1, after(high))
+        : _toAct(1 - player, now, raises, did != null && real == null ? next : null,
+            checked: true);
+    _Node raise(int to) => _toAct(
+        1 - player, after(to), raises + 1, real == to ? next : null);
+    if (here) {
+      return asked = _Node(player, const [0, 0], [
+        for (final o in _options)
+          switch (o.move) {
+            Move.fold => _end(player, now),
+            Move.call => call(),
+            Move.raise => raise(min(o.to, most)),
+          }
+      ], order.length);
+    }
+    final node = _Node(player, const [0, 0], [
       if (toCall > 0) _end(player, now),
-      toCall > 0 || checked
-          ? _end(-1, after(high))
-          : _toAct(1 - player, now, raises, checked: true),
-      for (final to in raisesTo) _toAct(1 - player, after(to), raises + 1),
+      call(),
+      for (final to in raisesTo) raise(to),
     ], order.length);
+    if (did != null) {
+      node.taken = (toCall > 0 ? 1 : 0) +
+          (real == null ? 0 : 1 + raisesTo.toList().indexOf(real));
+    }
+    return node;
   }
 
   void iterate(int n) {
@@ -290,26 +317,26 @@ class _River {
     return result;
   }
 
-  /// What the options are worth to hand [me] if it carries on in the best way.
-  List<double> values(int me) {
-    final met = _met(me);
-    return [for (final n in root.next) _best(n, start[1])[me] / met];
-  }
-
-  double equity(int me) {
-    var share = 0.0;
-    showdown.run(start[1], (n, win, tie, total) {
-      if (n == me && total > 0) share = (win + tie / 2) / total;
+  /// What the options are worth to hand [me] if it carries on in the best way,
+  /// against what the other one still has after everything they did.
+  RiverSolution answer(int me) {
+    var node = root, other = start[1];
+    while (!identical(node, asked)) {
+      if (node.player == 1) {
+        other = _times(other, _mix(node.plays)[node.taken!]);
+      }
+      node = node.next[node.taken!];
+    }
+    var met = 0.0, share = 0.0;
+    showdown.run(other, (n, win, tie, total) {
+      if (n != me) return;
+      met = max(total, 1e-12);
+      share = (win + tie / 2) / met;
     });
-    return share;
-  }
-
-  double _met(int me) {
-    var met = 0.0;
-    showdown.run(start[1], (n, _, __, total) {
-      if (n == me) met = total;
-    });
-    return max(met, 1e-12);
+    return (
+      values: [for (final n in node.next) _best(n, other)[me] / met + put],
+      equity: share,
+    );
   }
 
   Float64List _best(_Node node, Float64List other) {

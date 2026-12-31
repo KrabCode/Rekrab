@@ -1,11 +1,12 @@
 // Turns the decisions tool/solve_postflop.dart saved into numbers for
 // tool/train_values.py.
 //
-// dart run tool/value_data.dart <workers> <from>.jsonl <to>.bin [tracked]
+// dart run tool/value_data.dart <workers> <from>.jsonl <to>.bin [tracked] [late]
 //   From three_spots.jsonl it takes the ones with everyone still in, and adds
 //   what matters with several opponents.
 //   With tracked it adds what the hands do against those the network thinks
 //   both still have, for the second network.
+//   With late it takes only turns and rivers, and adds what matters there.
 //   Rows of 32-bit floats: flop, street, bets on it, whether the line was the
 //   solver's own, what the solver's own play loses, the spot, and for each of
 //   six options: whether it exists, how often it is played, its value in pots
@@ -43,7 +44,7 @@ Future<void> main(List<String> args) async {
   }
   groups.clear();
   final parts = await Future.wait([
-    for (final n in next) _start(n, args.length > 3)
+    for (final n in next) _start(n, args.contains('tracked'), args.contains('late'))
   ]);
   final out = File(args[2]).openWrite();
   var width = 0, rows = 0;
@@ -60,10 +61,11 @@ Future<void> main(List<String> args) async {
 }
 
 Future<(int, Float32List)> _start(
-        List<(int, List<String>)> flops, bool tracked) =>
-    Isolate.run(() => _work(flops, tracked));
+        List<(int, List<String>)> flops, bool tracked, bool late) =>
+    Isolate.run(() => _work(flops, tracked, late));
 
-(int, Float32List) _work(List<(int, List<String>)> flops, bool tracked) {
+(int, Float32List) _work(
+    List<(int, List<String>)> flops, bool tracked, bool late) {
   final all = <double>[];
   var width = 0;
   for (final (number, lines) in flops) {
@@ -74,6 +76,7 @@ Future<(int, Float32List)> _start(
       final row = jsonDecode(line) as Map<String, dynamic>;
       final evs = row['evs'] as List;
       if (evs.contains(null)) continue;
+      if (late && (row['board'] as List).length < 4) continue;
       final view = replay(row);
       final crowd = (row['pot'] as List).length > 3;
       if (crowd && view.opponents.length < 2) continue;
@@ -107,6 +110,7 @@ Future<(int, Float32List)> _start(
           ...later.handFeatures(view.hole),
         ],
         if (crowd) ...crowdFeatures(view, field),
+        if (late) ...lateFeatures(view, later ?? field),
       ]);
       final menu = row['menu'] as List;
       for (var i = 0; i < _options; i++) {

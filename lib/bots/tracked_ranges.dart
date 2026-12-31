@@ -21,8 +21,10 @@ final _known = <String, Float64List>{};
 final _regulars = List<PlayerType?>.filled(6, PlayerType.reg);
 
 /// How likely each of the 1326 hands is for everyone left, if they have played
-/// like their [types], or else like regulars.
-Map<int, Float64List> trackRanges(TableView view, {List<PlayerType?>? types}) {
+/// like their [types], or else like regulars. With [atRiver] it is what they
+/// had before anyone acted there.
+Map<int, Float64List> trackRanges(TableView view,
+    {List<PlayerType?>? types, bool atRiver = false}) {
   final board = {...view.board};
   types ??= _regulars;
   final seats = [view.seat, ...view.opponents];
@@ -64,7 +66,9 @@ Map<int, Float64List> trackRanges(TableView view, {List<PlayerType?>? types}) {
     }
     final range = ranges[e.seat];
     done.write(' ${e.seat} ${e.kind.index} ${e.to}');
-    if (range != null && e.street != Street.preflop) {
+    if (range != null &&
+        e.street != Street.preflop &&
+        !(atRiver && e.street == Street.river)) {
       final key = '$done | ${hand.board}';
       final known = _known[key];
       if (known != null) {

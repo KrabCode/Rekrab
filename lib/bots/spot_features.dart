@@ -57,7 +57,9 @@ class RangeField {
     final order = [for (var j = 0; j < theirs.length; j++) j]
       ..sort((a, b) => theirRange[a].compareTo(theirRange[b]));
     _part = List.filled(theirs.length, 0);
+    _place = List.filled(theirs.length, 0);
     for (var i = 0; i < order.length; i++) {
+      _place[order[i]] = (i + .5) / order.length;
       _part[order[i]] = i * parts ~/ order.length;
     }
     shape = [
@@ -80,6 +82,9 @@ class RangeField {
   late final List<List<int>> boards;
   late final List<List<int>> _scores;
   late final List<int> _now, _part;
+
+  /// From 0 for their weakest hand to 1 for the best.
+  late final List<double> _place;
 
   /// The equity of every sampled hand against the other range.
   late final List<double> range, theirRange;
@@ -174,6 +179,69 @@ class RangeField {
       range.where((e) => e > equity).length / range.length,
     ];
   }
+}
+
+/// What matters more once most of the board is out: the very best hands they can
+/// have, which ones the own cards rule out, and the bets on this street.
+List<double> lateFeatures(TableView view, RangeField field) {
+  final hole = view.hole, board = view.board;
+  final scores = field._run(hole);
+  const tops = [.95, .9, .8];
+  final won = List.filled(tops.length, 0.0), seen = List.filled(tops.length, 0);
+  final blocked = List.filled(4, 0), there = List.filled(4, 0);
+  for (var j = 0; j < field.theirs.length; j++) {
+    final o = field.theirs[j], place = field._place[j];
+    final part = place > .9 ? 3 : place > .7 ? 2 : place > .4 ? 1 : 0;
+    there[part]++;
+    if (o.any(hole.contains)) {
+      blocked[part]++;
+      continue;
+    }
+    if (place < tops.last) continue;
+    final other = field._scores[j];
+    var w = 0, n = 0;
+    for (var r = 0; r < scores.length; r++) {
+      if (scores[r] < 0 || other[r] < 0) continue;
+      n++;
+      w += scores[r] > other[r] ? 2 : (scores[r] == other[r] ? 1 : 0);
+    }
+    if (n == 0) continue;
+    for (var t = 0; t < tops.length; t++) {
+      if (place < tops[t]) continue;
+      won[t] += w / n / 2;
+      seen[t]++;
+    }
+  }
+  final times = List.filled(13, 0);
+  for (final c in board) {
+    times[rankOf(c)]++;
+  }
+  final twice = [for (var r = 12; r >= 0; r--) if (times[r] > 1) r];
+  final ranks = [for (final c in board) rankOf(c)]..sort((a, b) => b - a);
+  final now = [
+    for (final e in view.events)
+      if (e.street == view.street && e.isAggressive) e
+  ];
+  final own = [for (final e in now) if (e.seat == view.seat) e];
+  double size(Iterable<HandEvent> of) =>
+      of.isEmpty ? 0 : min(3, of.last.added / max(1, of.last.potBefore)) / 3;
+  final pot = view.pot + view.toCall;
+  double flag(bool on) => on ? 1 : 0;
+  return [
+    for (var t = 0; t < tops.length; t++) seen[t] == 0 ? .5 : won[t] / seen[t],
+    for (var p = 0; p < 4; p++) there[p] == 0 ? 0 : 3 * blocked[p] / there[p],
+    twice.isEmpty ? 0 : (twice.first + 1) / 13,
+    flag(twice.length > 1),
+    flag(times.any((n) => n > 2)),
+    twice.isEmpty ? 0 : hole.where((c) => twice.contains(rankOf(c))).length / 2,
+    ranks[min(3, ranks.length - 1)] / 12,
+    size(now),
+    size(own),
+    size([for (final e in now) if (e.seat != view.seat) e]),
+    flag(now.length > 1 && now[now.length - 2].seat == view.seat),
+    min(1, view.toCall / max(1, view.stack)),
+    pot / (pot + view.stack),
+  ];
 }
 
 /// One hand of each opponent, again and again, without the same card twice.
