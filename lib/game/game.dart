@@ -202,6 +202,10 @@ class Game extends ChangeNotifier {
   /// The last grade has not been up long enough yet.
   bool reading = false;
 
+  /// The grade the player wants to keep looking at. Nothing goes on until then.
+  Decision? held;
+  Completer<void>? _released;
+
   /// Bumped to make any running hand loop or auto-deal timer stop.
   int _run = 0;
 
@@ -379,6 +383,7 @@ class Game extends ChangeNotifier {
   /// Starts over with a fresh bankroll and no history. Settings stay.
   void clearData() {
     _run++;
+    release();
     hand = null;
     stack = bankroll;
     tableStack = 0;
@@ -452,6 +457,7 @@ class Game extends ChangeNotifier {
   /// Leaving mid-hand gives up whatever is already in the pot.
   void leave() {
     _run++;
+    release();
     if (handRunning) _settle();
     hand = null;
     _changed();
@@ -473,6 +479,7 @@ class Game extends ChangeNotifier {
   void deal() {
     if (handRunning || tableStack == 0) return;
     final run = ++_run;
+    release();
     _button = (_button + 1) % 6;
     _handNumber++;
     _skipping = false;
@@ -503,12 +510,35 @@ class Game extends ChangeNotifier {
 
   /// Acts now, or once it is the hero's turn. Choosing the same again undoes it.
   void choose(PlayerAction action) {
+    release();
     if (canQueue) {
       queued = queued?.move == action.move ? null : action;
       notifyListeners();
     } else if (heroToAct) {
       if (action.move == Move.fold && hand!.toCall(hero) == 0) return;
       act(action);
+    }
+  }
+
+  void hold(Decision decision) {
+    held = decision;
+    _released ??= Completer();
+    notifyListeners();
+  }
+
+  void release() {
+    if (held == null) return;
+    held = null;
+    _released?.complete();
+    _released = null;
+    notifyListeners();
+  }
+
+  Future<void> _whileHeld() async {
+    while (_released != null) {
+      await _released!.future;
+      // The click that let go may still be on its way to a button.
+      await _pause(700);
     }
   }
 
@@ -520,6 +550,7 @@ class Game extends ChangeNotifier {
 
   void act(PlayerAction action) {
     if (!heroToAct) return;
+    release();
     queued = null;
     final view = TableView.of(hand!, hero);
     _grading = _grade(_grading, view, action, decisions);
@@ -557,6 +588,7 @@ class Game extends ChangeNotifier {
 
   Future<void> _skipOnceRead(int run) async {
     await _read;
+    if (held != null) await _whileHeld();
     if (run == _run) skipToEnd();
   }
 
@@ -570,6 +602,7 @@ class Game extends ChangeNotifier {
   /// Rushes through the rest of a hand the hero is no longer in.
   void skipToEnd() {
     if (!heroFolded || !handRunning) return;
+    release();
     _skipping = true;
     unawaited(_play(++_run));
   }
@@ -582,6 +615,11 @@ class Game extends ChangeNotifier {
           final read = _read;
           await read;
           // Another action may have been played meanwhile.
+          if (run != _run || !identical(read, _read)) return;
+        }
+        if (queued != null && held != null) {
+          final read = _read;
+          await _whileHeld();
           if (run != _run || !identical(read, _read)) return;
         }
         final action = queued;
@@ -605,6 +643,7 @@ class Game extends ChangeNotifier {
             : 825 + _random.nextInt(675)),
         if (gradeLive && !heroFolded && _mayEnd(h)) _read,
       ]);
+      if (held != null) await _whileHeld();
       if (run != _run) return;
       final seat = h.toAct;
       if (seat == null) {
@@ -614,6 +653,7 @@ class Game extends ChangeNotifier {
         final action = await thought ??
             decide(TableView.of(h, seat), _playing[seat]!, _random,
                 effort: _skipping ? .5 : 1, types: _playing);
+        if (held != null) await _whileHeld();
         if (run != _run) return;
         h.act(action);
         if (h.currentBet != price && queued?.move != Move.fold) queued = null;
@@ -655,6 +695,7 @@ class Game extends ChangeNotifier {
       await Future<void>.delayed(
           (winHold + winSlide) * _tempo + _resultPause);
     }
+    if (held != null) await _whileHeld();
     if (run == _run && autoDeal && (hand?.finished ?? false)) deal();
   }
 

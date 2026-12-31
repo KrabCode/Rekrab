@@ -157,6 +157,61 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a held grade stops a folded hand and the next deal',
+      (tester) async {
+    final game = Game(
+        random: Random(1),
+        grader: (_, __, ___, ____) async => const Decision(
+              street: Street.preflop,
+              board: [],
+              pot: 10,
+              toCall: 5,
+              chosen: 'Fold',
+              best: 'Fold',
+              grade: Grade.good,
+              reason: 'Test reason',
+            ))
+      ..setAutoDeal(true)
+      ..setResultPause(5);
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(), home: TableScreen(game: game)));
+    Future<void> wait(int seconds) async {
+      for (var i = 0; i < seconds * 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    for (final skip in [false, true]) {
+      game
+        ..setSkipFolded(skip)
+        ..sitDown();
+      while (!game.heroToAct) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      game.act(const PlayerAction.fold());
+      await wait(1);
+      final hand = game.hand!;
+      game.hold(game.decisions.last);
+      await wait(60);
+      expect(game.hand, same(hand));
+      expect(find.text('Test reason'), findsOneWidget);
+      // Held again before the table went on.
+      game
+        ..release()
+        ..hold(game.decisions.last);
+      await wait(60);
+      expect(game.hand, same(hand));
+      game.release();
+      var waited = 0;
+      while (identical(game.hand, hand)) {
+        await wait(1);
+        expect(++waited, lessThan(60));
+      }
+      game.leave();
+      await wait(20);
+    }
+  });
+
   testWidgets('a queued action waits until the last grade has been read',
       (tester) async {
     final font = File(r'C:\Windows\Fonts\bahnschrift.ttf').readAsBytesSync();

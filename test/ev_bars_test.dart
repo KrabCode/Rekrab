@@ -86,6 +86,17 @@ void main() {
         final at = tester.getRect(find.byWidget(slider.widget));
         expect(bars.overlaps(at), isFalse);
       }
+      final hand = game.hand!, before = hand.events.length;
+      await tester.tap(find.byType(EvBars), warnIfMissed: false);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('held')),
+          findsNWidgets(size.width > size.height ? 2 : 1));
+      for (var i = 0; i < 600; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(hand.events.length, before);
+      expect(hand.finished, isFalse);
+      expect(find.textContaining('46% equity'), findsOneWidget);
       if (Platform.environment['REKRAB_SHOTS'] case final shots?) {
         await loadPortraits(tester);
         await tester.pump();
@@ -98,6 +109,20 @@ void main() {
               .writeAsBytesSync(png!.buffer.asUint8List());
         });
       }
+      await tester.tap(find.textContaining('46% equity'));
+      await tester.pump();
+      expect(game.held, isNull);
+      await tester.tap(find.textContaining('46% equity'));
+      await tester.pump();
+      expect(game.held, isNotNull);
+      await tester.tapAt(size.center(Offset.zero));
+      await tester.pump();
+      expect(game.held, isNull);
+      expect(find.byKey(const ValueKey('held')), findsNothing);
+      for (var i = 0; i < 100; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(hand.events.length > before || hand.finished || game.heroToAct, isTrue);
       game.leave();
       await tester.pump(const Duration(seconds: 5));
     });

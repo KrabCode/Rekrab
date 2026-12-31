@@ -45,6 +45,14 @@ const words = <String, (String, String)>{
     'Soupeři si river pořádně spočítaj, takže tam už nezahazujou hodně silný ruce.',
     'Суперники як слід прораховують river і вже не скидають там дуже сильні руки.'
   ),
+  'Click a grade or its values to keep them up. The table waits until you click somewhere else.': (
+    'Klikni na hodnocení nebo jeho čísla a zůstanou na stole. Hra počká, dokud neklikneš jinam.',
+    'Натисни на оцінку або її числа, і вони залишаться. Гра зачекає, доки не натиснеш деінде.'
+  ),
+  'The coach is right a little more often on the turn with several Regs, on Medium and Accurate.': (
+    'Kouč se o něco častěji trefuje na turnu s víc Regama, na střední a přesný úrovni.',
+    'Тренер трохи частіше має рацію на turn з кількома Reg, на середньому й точному рівнях.'
+  ),
   'What is new shows up here after an update.': (
     'Po aktualizaci se tu ukážou novinky.',
     'Після оновлення тут з’являтимуться новини.'

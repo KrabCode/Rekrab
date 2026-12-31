@@ -127,10 +127,11 @@ network means new tracked data and a new tracked network.
    are the weakest spot: 67% of grades match the solver, and 3.7% of the good moves are
    marked down. The networks had seen only 106,000 decisions there. `three_rivers.jsonl`
    now has 680,000 more, from boards solved on their own (`solve_postflop.dart` with
-   `three_rivers`, 1.5 seconds each), and nothing has learned from them yet. Turn networks
-   that learned from the new turns got 76.8% of the grades right instead of 74.8%, but
-   marked down a few more good moves, so they are not in the app. They are in
-   `coach/data/networks/several_wip/`, with a patch for `solver_net.dart` that uses them.
+   `three_rivers`, 1.5 seconds each), and nothing has learned from them yet. The tracked
+   turn networks learned from new turns and are in the app since 1.4.1
+   (`crowd_turn_net_weights.dart`): 76.8% of the grades right instead of 74.8%. The quick
+   one was no better, so it is not. `coach/data/networks/several_wip/` has all of them and
+   a patch for `solver_net.dart` that uses quick and river ones too.
    Make the data with `late`, train the rivers, and save with `save_net.py crowd_late`.
    Heads-up is probably near its ceiling. Check how often two solves of the same spot with
    other bet sizes agree before spending more time there.

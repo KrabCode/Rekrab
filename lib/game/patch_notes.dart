@@ -4,6 +4,13 @@ import 'updater.dart' show isNewer;
 /// an entry, translated in l10n.dart.
 const patchNotes = <(String, List<String>)>[
   (
+    '1.4.1',
+    [
+      'Click a grade or its values to keep them up. The table waits until you click somewhere else.',
+      'The coach is right a little more often on the turn with several Regs, on Medium and Accurate.',
+    ]
+  ),
+  (
     '1.4.0',
     [
       'The coach is right more often on the turn and the river, most of all on Accurate.',

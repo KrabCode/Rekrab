@@ -71,6 +71,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   hidden when there is no hand history.
 - `lib/engine` and `lib/bots` stay pure Dart, so `tool/` can compile them.
 - Ask before adding dependencies. `audioplayers` is the only one so far.
+- A click on a grade or its values holds them, outlined, and the table waits (`Game.hold`).
+  A click anywhere else, or any action, lets go.
 - The values of every option show with each grade, as the same bars as in the review
   (`ev_bars.dart`): left of the board, or next to the coach's text on phones.
 

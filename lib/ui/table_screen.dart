@@ -85,7 +85,10 @@ class TableScreen extends StatelessWidget {
     return KeyEventResult.handled;
   }
 
-  void _next() => game.handRunning ? game.skipToEnd() : game.deal();
+  void _next() {
+    game.release();
+    game.handRunning ? game.skipToEnd() : game.deal();
+  }
 
   Future<void> _leave(BuildContext context) async {
     final h = game.hand;
@@ -137,9 +140,10 @@ class TableScreen extends StatelessWidget {
           rect: at.panel,
           child: GradeGlow(_lit,
               grading: _showGrading,
-              held: game.gradeLive &&
-                  (game.handRunning || game.reading) &&
-                  (game.grading || game.decisions.isNotEmpty)),
+              held: game.held != null ||
+                  game.gradeLive &&
+                      (game.handRunning || game.reading) &&
+                      (game.grading || game.decisions.isNotEmpty)),
         ),
         Positioned(top: 0, left: 0, right: 0, height: at.tall ? 84 : 56, child: at.tall ? _tallTop(context) : _top(context)),
         SettingsButton(game, updater),
@@ -213,7 +217,8 @@ class TableScreen extends StatelessWidget {
             left: 28,
             width: 370,
             bottom: at.canvas.height - at.panel.top + 14,
-            child: _evs(context),
+            child: _holdable(_evs(context),
+                empty: _graded?.options.isEmpty ?? true),
           ),
         if (h != null) ..._hero(h, at),
         Positioned(
@@ -538,7 +543,7 @@ class TableScreen extends StatelessWidget {
             width: 626,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(28, 12, 16, 8),
-              child: _verdict(context, h, at),
+              child: _holdable(_verdict(context, h, at)),
             ),
           ),
           Expanded(
@@ -558,7 +563,7 @@ class TableScreen extends StatelessWidget {
             bottom: h?.finished ?? false ? 126 : 164,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: _verdict(context, h, at),
+              child: _holdable(_verdict(context, h, at)),
             ),
           ),
           Positioned(
@@ -605,10 +610,51 @@ class TableScreen extends StatelessWidget {
 
   /// The decision whose grade can be read now, and not yet the whole hand's.
   Decision? get _graded {
+    if (game.held case final held?) return held;
     final h = game.hand;
     if (h == null || _showGrading || game.decisions.isEmpty) return null;
     if (!game.gradeLive || h.finished && !game.reading) return null;
     return game.decisions.last;
+  }
+
+  /// A click keeps the grade up and the table still, and one anywhere else lets
+  /// go again.
+  Widget _holdable(Widget child, {bool empty = false}) {
+    final d = _graded, held = game.held != null;
+    return TapRegion(
+      groupId: 'coach',
+      onTapOutside: held ? (_) => game.release() : null,
+      child: MouseRegion(
+        cursor: d == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: d == null ? null : () => held ? game.release() : game.hold(d),
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.passthrough,
+            children: [
+              child,
+              if (held && !empty)
+                Positioned(
+                  left: -10,
+                  right: -10,
+                  top: -6,
+                  bottom: -6,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      key: const ValueKey('held'),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: foam, width: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// The values left of the board, where nothing else is.
@@ -658,7 +704,9 @@ class TableScreen extends StatelessWidget {
     }
     if (game.decisions.isEmpty) return nothing;
     // After a fold the hand can be over before its grade has been read.
-    if (h.finished && !(game.gradeLive && game.reading)) {
+    if (h.finished &&
+        game.held == null &&
+        !(game.gradeLive && game.reading)) {
       return _HandGrades(
         key: ObjectKey(h),
         decisions: game.decisions,

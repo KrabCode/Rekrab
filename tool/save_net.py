@@ -4,6 +4,7 @@ several to tracked_net_weights.dart.
 python tool/save_net.py <net>.npz
 python tool/save_net.py late <turn>.npz <river>.npz <tracked turn>.npz... <tracked river>.npz...
   As many tracked ones for the turn as for the river. The same with crowd_late.
+python tool/save_net.py crowd_turn <tracked turn>.npz...
 python tool/save_net.py tracked <net>.npz...
 python tool/save_net.py crowd <net>.npz
 python tool/save_net.py tracked_crowd <net>.npz...
@@ -36,6 +37,9 @@ if kind.startswith('tracked'):
     nets = ',\n'.join(text(p) for p in sys.argv[2:])
     name = 'Crowd' if kind == 'tracked_crowd' else ''
     save(kind + '_net_weights', f'const tracked{name}NetWeights = [\n{nets},\n];\n')
+elif kind == 'crowd_turn':
+    some = ',\n'.join(text(p) for p in sys.argv[2:])
+    save('crowd_turn_net_weights', f'const trackedCrowdTurnNetWeights = [\n{some},\n];\n')
 elif kind in ('late', 'crowd_late'):
     crowd = kind == 'crowd_late'
     start, middle = ('crowdTurn', 'Crowd') if crowd else ('turn', '')

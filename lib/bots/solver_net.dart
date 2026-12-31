@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../engine/holdem.dart';
 import 'crowd_net_weights.dart';
+import 'crowd_turn_net_weights.dart';
 import 'net_weights.dart';
 import 'late_net_weights.dart';
 import 'tracked_crowd_net_weights.dart';
@@ -55,7 +56,7 @@ Opinions askTrackedNets(TableView view, List<PlayerAction> options,
       hands: (120 * detail).round(), deals: (60 * detail).round());
   final hand = later.handFeatures(view.hole);
   final crowd = view.opponents.length > 1;
-  final late = crowd ? null : _trackedLateNets[view.street];
+  final late = (crowd ? _trackedCrowdLateNets : _trackedLateNets)[view.street];
   final spot = [
     ...spotFeatures(view, field, field.handFeatures(view.hole)),
     ...later.shape,
@@ -134,6 +135,9 @@ final _trackedLateNets = {
 };
 final _trackedNets = [for (final text in trackedNetWeights) _Net(text)];
 final _crowdNet = _Net(crowdNetWeights);
+final _trackedCrowdLateNets = {
+  Street.turn: [for (final text in trackedCrowdTurnNetWeights) _Net(text)],
+};
 final _trackedCrowdNets = [
   for (final text in trackedCrowdNetWeights) _Net(text)
 ];
