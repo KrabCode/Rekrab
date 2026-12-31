@@ -470,6 +470,8 @@ void main() {
       ..setAutoUpdate(true)..setKeepAwake(true)
       ..setEffort(Effort.medium)
       ..setStakes(2)
+      ..setName(0, 'Me')
+      ..setName(1, 'Someone')
       ..stack = 700
       ..rekrab()
       ..sitDown();
@@ -486,6 +488,7 @@ void main() {
       expect(g.hand, isNull);
       expect([...g.history, ...g.nets, ...g.rekrabs], isEmpty);
       expect(g.results, isEmpty);
+      expect(g.names, playerNames);
       expect(g.speed, 2);
       expect(g.effort, Effort.medium);
       expect(g.alwaysOnTop, isTrue);

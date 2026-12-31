@@ -389,6 +389,7 @@ class Game extends ChangeNotifier {
     results.clear();
     nets.clear();
     rekrabs.clear();
+    names = playerNames;
     _changed();
   }
 

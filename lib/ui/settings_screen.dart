@@ -159,7 +159,7 @@ class SettingsScreen extends StatelessWidget {
                           t(game.effort.label),
                           (v) => game.setEffort(Effort.values[v.round()]),
                           info: t(
-                              'How long the coach thinks about your moves after the flop. Slower levels are right more often.\n\nAgainst one Reg, it checks your move against what it learned from a poker solver. Fast gives the same grade as the solver 81% of the time, Medium 85% and Accurate 86%. With several Regs in the pot it is about 75% on every level.\n\nAgainst other types, it tries out every option many times to see which one earns the most against them. Slower levels try more often, so luck matters less.\n\nBefore the flop, all levels are the same.'),
+                              'How long the coach thinks about your moves after the flop. Slower levels are right more often.\n\nAgainst one Reg, it checks your move against what it learned from a poker solver. Fast gives the same grade as the solver 81% of the time, Medium 85% and Accurate 86%. With several Regs in the pot it is about 75% on every level.\n\nAgainst other types, it tries out every option many times to see which one earns the most against them. Slower levels try more often, so luck matters less. On the river against one opponent it calculates every option instead.\n\nBefore the flop, the level hardly matters.'),
                         ),
                         _toggle(t('Grade as I play'), game.gradeLive,
                             game.setGradeLive),

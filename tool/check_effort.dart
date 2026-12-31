@@ -97,7 +97,7 @@ List<_Spot> _run(int seconds, int seed) {
   final watch = Stopwatch()..start();
   if (canSolve(view)) {
     final depth = _levels.values.toList().indexOf(hands);
-    final solver = RiverSolver(view, options, types: types)
+    final solver = RiverSolver(view, optionsFor(view, action), types: types)
       ..run(depth < 0 ? 1200 : riverRoundsFor(Depth.values[depth]));
     final grade = reviewRiver(view, action, types, random, solver).grade;
     return (grade.index, watch.elapsedMilliseconds);

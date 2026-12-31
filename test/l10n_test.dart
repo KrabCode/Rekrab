@@ -38,7 +38,7 @@ void main() {
     for (final file in Directory('lib').listSync(recursive: true)) {
       if (file is! File || file.path.endsWith('l10n.dart')) continue;
       for (final m in used.allMatches(file.readAsStringSync())) {
-        expect(words.keys, contains(m[1]), reason: file.path);
+        expect(words.keys, contains(m[1]!.replaceAll(r'\n', '\n')), reason: file.path);
       }
     }
     expect(words.keys, containsAll(Leak.values.map((l) => l.label)));
