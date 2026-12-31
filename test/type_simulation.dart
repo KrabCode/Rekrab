@@ -81,7 +81,9 @@ _Totals _simulate(int bigBlind, int seed) {
         continue;
       }
       final view = TableView.of(h, seat);
-      final action = decide(view, types[seat], random);
+      // Solving every river takes too long for this many hands.
+      final action = decide(view, types[seat], random,
+          effort: n < _gradedPerWorker ? 1 : .5, types: types);
       if (n < _gradedPerWorker) {
         final grade = review(view, action, types, random, rollouts: 120).grade;
         grades[types[seat]]![grade.index]++;

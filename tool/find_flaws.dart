@@ -3,6 +3,7 @@
 // what is rare, so this sorts them by street, bets, board and hand.
 //
 // dart run tool/find_flaws.dart <seconds> <workers> <from>.jsonl...
+//   With NET set the bots only use the quick network, as in play-outs.
 //   Only boards the networks were not trained on count, or all with ALL set.
 import 'dart:convert';
 import 'dart:io';
@@ -10,6 +11,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:rekrab/bots/coach.dart';
+import 'package:rekrab/bots/reg.dart';
 import 'package:rekrab/bots/solver_net.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/cards.dart';
@@ -126,7 +128,9 @@ Future<List<_Row>> _score(List<String> lines, int seconds) => Isolate.run(() {
               _ => PlayerAction.raise(view.clampRaise(m[1] as int)),
             }
         ];
-        final mix = askNet(view, options).mix;
+        final mix = Platform.environment.containsKey('NET')
+            ? askNet(view, options).mix
+            : askReg(view, options).mix;
         final opinions = askCoach(view, options, Depth.tracked);
         var harsh = 0, lenient = 0;
         for (var i = 0; i < options.length; i++) {

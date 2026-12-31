@@ -3,6 +3,8 @@ import 'dart:math';
 import '../engine/cards.dart';
 import '../engine/holdem.dart';
 import 'habits.dart';
+import 'reads.dart';
+import 'river.dart';
 import 'solver_net.dart';
 import 'table_view.dart';
 
@@ -10,9 +12,14 @@ import 'table_view.dart';
 /// hands like its own, and never adjusts to anyone. The other types are the same
 /// with a [habit].
 PlayerAction playByNet(TableView view, Random random, double effort,
-    [Habit habit = const Habit()]) {
+    [Habit habit = const Habit(), List<PlayerType?>? types]) {
   final options = regOptions(view);
-  final answer = askNet(view, options, detail: max(.25, effort));
+  return pick(view, options,
+      askReg(view, options, effort: effort, types: types), random, habit);
+}
+
+PlayerAction pick(TableView view, List<PlayerAction> options, NetAnswer answer,
+    Random random, Habit habit) {
   final mix = withHabit(answer, options, habit, view.pot + view.toCall);
   // The rarest moves are more often noise than strategy.
   final kept = [for (final m in mix) m < .03 ? 0.0 : m];
@@ -22,6 +29,20 @@ PlayerAction playByNet(TableView view, Random random, double effort,
   }
   return options[mix.indexOf(mix.reduce(max))];
 }
+
+/// How the regular sees a spot. With time to think it solves the river against
+/// one opponent, since rare lines there are more than a network can learn.
+NetAnswer askReg(TableView view, List<PlayerAction> options,
+        {double effort = 1, List<PlayerType?>? types}) =>
+    effort >= 1 && canSolve(view)
+        ? solveRiver(view, options, rounds: regRounds, types: types)
+        : askNet(view, options, detail: max(.25, effort));
+
+const regRounds = 100;
+
+/// Only the river, against one opponent.
+bool canSolve(TableView view) =>
+    view.street == Street.river && view.opponents.length == 1;
 
 /// The moves the regular picks from.
 List<PlayerAction> regOptions(TableView view) => [

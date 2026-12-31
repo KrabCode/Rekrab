@@ -50,7 +50,7 @@ const _historyLimit = 500;
 
 class Game extends ChangeNotifier {
   Game({this.save, Random? random, this.pace = 1, this.onAction, this.onWin, this.onRefill,
-      this.grader}) : _random = random ?? Random() {
+      this.grader, this.thinker}) : _random = random ?? Random() {
     _load();
   }
 
@@ -71,6 +71,9 @@ class Game extends ChangeNotifier {
 
   /// Instead of the coach, for tests.
   final Grader? grader;
+
+  /// Decides for the opponents in the background, or else they do it right away.
+  final Thinker? thinker;
 
   /// The version whose notes were shown last. New players have nothing to see.
   String _notesSeen = patchNotes.first.$1;
@@ -590,6 +593,11 @@ class Game extends ChangeNotifier {
         }
         return;
       }
+      final next = h.toAct;
+      final thought = next == null || _skipping
+          ? null
+          : thinker?.call(
+              TableView.of(h, next), _playing[next]!, _playing, _random);
       await Future.wait([
         _pause(h.toAct == null
             ? (h.runningOut ? 1950 : 1050)
@@ -602,7 +610,11 @@ class Game extends ChangeNotifier {
         h.advance();
       } else {
         final price = h.currentBet;
-        h.act(decide(TableView.of(h, seat), _playing[seat]!, _random));
+        final action = await thought ??
+            decide(TableView.of(h, seat), _playing[seat]!, _random,
+                effort: _skipping ? .5 : 1, types: _playing);
+        if (run != _run) return;
+        h.act(action);
         if (h.currentBet != price && queued?.move != Move.fold) queued = null;
         _announce();
       }

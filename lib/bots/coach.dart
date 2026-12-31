@@ -145,6 +145,10 @@ Decision review(TableView view, PlayerAction action, List<PlayerType?> types,
   if (canAskNet(view, types)) {
     return reviewByNet(view, action, types, random, depth: depth);
   }
+  if (canSolve(view)) {
+    return reviewRiver(
+        view, action, types, random, riverSolver(view, action, types, depth));
+  }
   final options = optionsFor(view, action);
   return judge(
       view,
@@ -223,7 +227,41 @@ Decision reviewByNet(TableView view, PlayerAction action,
       .indexWhere((o) => o.move == action.move && o.to == action.to);
   return judge(view, action, options, [for (final v in values) [v]], types,
       random,
-      known: (equity: equity, grade: mildest(view, opinions, chosen)));
+      known: (
+        equity: equity,
+        grade: mildest(view, opinions, chosen),
+        folds: null,
+      ));
+}
+
+/// The river against one opponent who strays from the solver by their habit.
+/// Everything that can happen is known, so nothing has to be played out.
+RiverSolver riverSolver(TableView view, PlayerAction action,
+        List<PlayerType?> types, Depth depth) =>
+    RiverSolver(view, optionsFor(view, action), types: types)
+      ..run(riverRoundsFor(depth));
+
+int riverRoundsFor(Depth depth) => switch (depth) {
+      Depth.quick => 60,
+      Depth.tracked => 120,
+      Depth.solved => 300,
+    };
+
+Decision reviewRiver(TableView view, PlayerAction action,
+    List<PlayerType?> types, Random random, RiverSolver solver) {
+  final options = optionsFor(view, action);
+  final (:values, mix: _, :equity) =
+      solver.solution(habits[types[view.opponents.single]]!);
+  final chosen = options
+      .indexWhere((o) => o.move == action.move && o.to == action.to);
+  return judge(view, action, options, [for (final v in values) [v]], types,
+      random,
+      known: (
+        equity: equity,
+        grade: _gradeOfShare((values.reduce(max) - values[chosen]) /
+            (view.pot + view.toCall)),
+        folds: solver.folds[chosen],
+      ));
 }
 
 bool usesChart(TableView view) =>
@@ -663,7 +701,7 @@ bool isSettled(TableView view, PlayerAction action, List<PlayerAction> options,
 /// Turns finished [rollouts] of [options] into a graded decision.
 Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     Rollouts rollouts, List<PlayerType?> types, Random random,
-    {({double equity, Grade grade})? known}) {
+    {({double equity, Grade grade, double? folds})? known}) {
   final values = [for (final r in rollouts) _mean(r)];
   final chosen = options
       .indexWhere((o) => o.move == action.move && o.to == action.to);
@@ -703,7 +741,7 @@ Decision judge(TableView view, PlayerAction action, List<PlayerAction> options,
     reason: _explain(view, action, options[best], grade, eq, types,
         callValue: values[options.indexWhere((o) => o.move == Move.call)],
         bluff: grade == Grade.good && action.move == Move.raise
-            ? _bluff(view, action, eq, types, random,
+            ? _bluff(view, action, eq, types, random, known?.folds,
                 best: _beatsNotBetting(options, values, chosen))
             : null,
         cbet: _cbet(view, options, rollouts, types, random,
@@ -843,12 +881,13 @@ double boardShift(TableView view, List<PlayerType?> types, Random random,
 /// Names a bet with a weak hand. It is a good bluff when it is the [best] move
 /// and enough folds pay for it.
 String? _bluff(TableView view, PlayerAction action, double eq,
-    List<PlayerType?> types, Random random, {required bool best}) {
+    List<PlayerType?> types, Random random, double? known,
+    {required bool best}) {
   final fair = 1 / (view.opponents.length + 1);
   if (view.street == Street.preflop || eq > fair * .7) return null;
   final risk = action.to - view.bets[view.seat];
   final need = risk / (risk + view.pot);
-  final folds = foldsTo(view, action, types, random);
+  final folds = known ?? foldsTo(view, action, types, random);
   return '${best && folds >= need ? 'Good bluff' : 'Bluff'}: ${(folds * 100).round()}% folds, '
       '${(need * 100).round()}% needed.';
 }

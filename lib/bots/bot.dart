@@ -10,7 +10,7 @@ import 'table_view.dart';
 
 /// Lower [effort] thinks faster but less precisely.
 PlayerAction decide(TableView view, PlayerType type, Random random,
-    {double effort = 1}) {
+    {double effort = 1, List<PlayerType?>? types}) {
   final action = view.street == Street.preflop
       ? switch (type) {
           PlayerType.station => _stationPreflop(view, random),
@@ -19,7 +19,7 @@ PlayerAction decide(TableView view, PlayerType type, Random random,
           PlayerType.lag => _preflop(view, looseRanges, random, bluffs: .35, effort: effort),
           PlayerType.reg => _chartPreflop(view, random, effort),
         }
-      : playByNet(view, random, effort, habits[type]!);
+      : playByNet(view, random, effort, habits[type]!, types);
   // Never fold for free.
   if (action.move == Move.fold && view.toCall == 0) {
     return const PlayerAction.call();

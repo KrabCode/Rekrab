@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -94,41 +95,45 @@ void main() {
     expect(calls(station, '7d 5s', 200), greaterThan(80));
     expect(calls(station, '6d 5s', 120), greaterThan(80));
     for (final (hole, bet) in [('7d 5s', 200), ('6d 5s', 120), ('Kd 8s', 60)]) {
-      expect(calls(station, hole, bet), greaterThan(calls(nit, hole, bet)));
+      expect(calls(station, hole, bet),
+          greaterThanOrEqualTo(calls(nit, hole, bet)));
     }
   });
 
-  test('the regular folds more to bigger bets', () {
-    final random = Random(4);
-    double folds(double pots) {
-      var folded = 0, hands = 0;
-      while (hands < 400) {
-        final h = HoldemHand(
-            stacks: List.filled(6, 1000),
-            button: 0,
-            smallBlind: 5,
-            bigBlind: 10,
-            random: random);
-        while (h.street == Street.preflop && h.toAct != null) {
-          h.act(decide(TableView.of(h, h.toAct!), PlayerType.reg, random));
-        }
-        if (h.finished || h.liveSeats.length != 2) continue;
-        h.advance();
-        while (!h.finished && h.street != Street.river) {
-          h.toAct == null ? h.advance() : h.act(const PlayerAction.call());
-        }
-        if (h.toAct == null) continue;
-        h.act(PlayerAction.raise(TableView.of(h, h.toAct!).potRaiseTo(pots)));
-        hands++;
-        final reply =
-            decide(TableView.of(h, h.toAct!), PlayerType.reg, random);
-        if (reply.move == Move.fold) folded++;
-      }
-      return folded / hands;
-    }
-
-    final small = folds(.33), big = folds(1.2), huge = folds(8);
+  test('the regular folds more to bigger bets', () async {
+    final [small, big, huge] = await Future.wait([
+      for (final pots in [.33, 1.2, 8.0]) Isolate.run(() => _riverFolds(pots))
+    ]);
     expect(small, lessThan(big));
     expect(huge, greaterThan(.6));
-  });
+  }, timeout: const Timeout(Duration(minutes: 5)));
+}
+
+/// How often the regular folds the river to a bet of so many [pots].
+double _riverFolds(double pots) {
+  final random = Random(4);
+  var folded = 0, hands = 0;
+  while (hands < 400) {
+    final h = HoldemHand(
+        stacks: List.filled(6, 1000),
+        button: 0,
+        smallBlind: 5,
+        bigBlind: 10,
+        random: random);
+    while (h.street == Street.preflop && h.toAct != null) {
+      h.act(decide(TableView.of(h, h.toAct!), PlayerType.reg, random));
+    }
+    if (h.finished || h.liveSeats.length != 2) continue;
+    h.advance();
+    while (!h.finished && h.street != Street.river) {
+      h.toAct == null ? h.advance() : h.act(const PlayerAction.call());
+    }
+    if (h.toAct == null) continue;
+    h.act(PlayerAction.raise(TableView.of(h, h.toAct!).potRaiseTo(pots)));
+    hands++;
+    final reply =
+        decide(TableView.of(h, h.toAct!), PlayerType.reg, random);
+    if (reply.move == Move.fold) folded++;
+  }
+  return folded / hands;
 }

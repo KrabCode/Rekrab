@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'game/game.dart';
+import 'game/grading.dart';
 import 'game/save_file.dart'
     if (dart.library.js_interop) 'game/save_file_web.dart';
 import 'game/sounds.dart';
@@ -25,6 +26,7 @@ Future<void> main(List<String> args) async {
     onAction: sounds.play,
     onWin: sounds.playWin,
     onRefill: sounds.playRefill,
+    thinker: decideInBackground,
   );
   void apply() {
     sounds

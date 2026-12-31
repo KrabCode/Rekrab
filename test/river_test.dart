@@ -44,7 +44,7 @@ void main() {
     final view =
         TableView.of(river('Ah Qd', '2c 7d Qs 9h 3c', seat: 0)..act(call), 0);
     final options = optionsFor(view, call);
-    final (:values, :equity) = solveRiver(view, options);
+    final (:values, mix: _, :equity) = solveRiver(view, options);
     expect(equity, inExclusiveRange(.5, 1));
     expect(values[options.indexOf(call)], closeTo(equity * view.pot, .01));
   });
@@ -54,7 +54,7 @@ void main() {
         river('8h 8d', '2c 7d Qs 9h 3c', seat: 0)
           ..act(const PlayerAction.raise(40)),
         0);
-    final (:values, :equity) = solveRiver(view, [fold, call]);
+    final (:values, mix: _, :equity) = solveRiver(view, [fold, call]);
     expect(values[0], 0);
     expect(values[1],
         closeTo(equity * (view.pot + view.toCall) - view.toCall, .01));
@@ -85,7 +85,7 @@ void main() {
     final view = TableView.of(river('Ks Jd', '2c 7d Qs 9h 3c', seat: 2), 2);
     final options = optionsFor(view, call);
     final some = solveRiver(view, options).values;
-    final more = solveRiver(view, options, iterations: 1200).values;
+    final more = solveRiver(view, options, rounds: 1200).values;
     for (var i = 0; i < some.length; i++) {
       expect(some[i], closeTo(more[i], view.pot * .02));
     }

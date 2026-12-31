@@ -2,13 +2,20 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../bots/bot.dart';
 import '../bots/coach.dart';
+import '../bots/habits.dart';
 import '../bots/reads.dart';
+import '../bots/reg.dart';
+import '../bots/river.dart';
 import '../bots/table_view.dart';
 import '../engine/holdem.dart';
 
 typedef Grader = Future<Decision> Function(
     TableView view, PlayerAction action, List<PlayerType?> types, Random random);
+
+typedef Thinker = Future<PlayerAction> Function(TableView view, PlayerType type,
+    List<PlayerType?> types, Random random);
 
 const _workers = 6;
 
@@ -39,6 +46,16 @@ Future<Decision> gradeInBackground(TableView view, PlayerAction action,
     final job =
         (view, action, types, random.nextInt(1 << 31), effort.depth);
     return kIsWeb ? _net(job) : compute(_net, job);
+  }
+  if (canSolve(view)) {
+    if (!kIsWeb) {
+      return compute(_river,
+          (view, action, types, random.nextInt(1 << 31), effort.depth));
+    }
+    final solver = await _inPieces(
+        RiverSolver(view, optionsFor(view, action), types: types),
+        riverRoundsFor(effort.depth));
+    return reviewRiver(view, action, types, random, solver);
   }
   if (kIsWeb) return _gradeInPieces(view, action, types, random, effort);
   final options = optionsFor(view, action);
@@ -89,6 +106,39 @@ Future<Decision> _gradeInPieces(TableView view, PlayerAction action,
   }
   return judge(view, action, options, all, types, random);
 }
+
+/// What an opponent does, worked out without holding up the table.
+Future<PlayerAction> decideInBackground(TableView view, PlayerType type,
+    List<PlayerType?> types, Random random) async {
+  if (!canSolve(view)) return decide(view, type, random, types: types);
+  if (!kIsWeb) {
+    return compute(_decide, (view, type, types, random.nextInt(1 << 31)));
+  }
+  final options = regOptions(view);
+  final solver =
+      await _inPieces(RiverSolver(view, options, types: types), regRounds ~/ 2);
+  return pick(view, options, solver.solution(), random, habits[type]!);
+}
+
+PlayerAction _decide((TableView, PlayerType, List<PlayerType?>, int) job) =>
+    decide(job.$1, job.$2, Random(job.$4), types: job.$3);
+
+/// For browsers, with a short break after every piece to draw the table.
+Future<RiverSolver> _inPieces(RiverSolver solver, int rounds) async {
+  final clock = Stopwatch()..start();
+  for (var n = 0; n < rounds; n++) {
+    solver.run(1);
+    if (clock.elapsedMilliseconds < 12) continue;
+    await Future<void>.delayed(const Duration(milliseconds: 4));
+    clock.reset();
+  }
+  return solver;
+}
+
+Decision _river(
+        (TableView, PlayerAction, List<PlayerType?>, int, Depth) job) =>
+    reviewRiver(job.$1, job.$2, job.$3, Random(job.$4),
+        riverSolver(job.$1, job.$2, job.$3, job.$5));
 
 Decision _net((TableView, PlayerAction, List<PlayerType?>, int, Depth) job) =>
     reviewByNet(job.$1, job.$2, job.$3, Random(job.$4), depth: job.$5);
