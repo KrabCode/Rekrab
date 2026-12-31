@@ -84,7 +84,9 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 - Read `coach/README.md` before changing the coach or the bots after the flop. It
   has how to improve and measure it, and what did not work.
-- The Coach slider (`Effort` in `grading.dart`): against Regs it is the quick
+- The Coach slider starts with Off, where nothing is graded or recorded, so those hands are
+  missing from the stats. It is on by default.
+- The other stops (`Effort` in `grading.dart`): against Regs it is the quick
   network, the tracked ones, or those with the river solver. Against others it is
   up to 800, 2400 or 8000 hands per option, stopping from a quarter on once the
   grade is clear. Browsers start on Fast, Windows on Accurate. The tooltip quotes

@@ -37,6 +37,11 @@ class HandRecord {
       ? null
       : decisions.map((d) => d.grade).reduce((a, b) => a.index > b.index ? a : b);
 
+  static final _acts = RegExp(r'^(Hero|You) (folds|checks|calls|bets|raises)');
+
+  /// Whether the hero had a choice, graded or not.
+  bool get acted => log.any(_acts.hasMatch);
+
   static final _shows = RegExp(r'^(\S+) shows (\S+) (\S+),');
   static final _wins = RegExp(r'^(\S+) wins ');
 

@@ -160,15 +160,17 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         _slider(
                           t('Coach'),
-                          game.effort.index.toDouble(),
-                          (max: 2, divisions: 2, min: 0),
-                          t(game.effort.label),
-                          (v) => game.setEffort(Effort.values[v.round()]),
+                          game.coach ? game.effort.index + 1 : 0,
+                          (max: 3, divisions: 3, min: 0),
+                          t(game.coach ? game.effort.label : 'Off'),
+                          (v) => game.setCoach(v.round() == 0
+                              ? null
+                              : Effort.values[v.round() - 1]),
                           info: t(
                               'How long the coach thinks about your moves after the flop. Slower levels are right more often.\n\nAgainst one Reg, it checks your move against what it learned from a poker solver. Fast gives the same grade as the solver 81% of the time, Medium 85% and Accurate 86%. With several Regs in the pot it is about 75% on every level.\n\nAgainst other types, it tries out every option many times to see which one earns the most against them. Slower levels try more often, so luck matters less. On the river against one opponent it calculates every option instead.\n\nBefore the flop, the level hardly matters.'),
                         ),
-                        _toggle(t('Grade as I play'), game.gradeLive,
-                            game.setGradeLive),
+                        _toggle(t('Grade as I play'), game.gradesLive,
+                            game.coach ? game.setGradeLive : null),
                         _toggle(t('Deal next hand automatically'), game.autoDeal,
                             game.setAutoDeal),
                         _toggle(t('Skip hands folded preflop'), game.skipFolded,
@@ -301,7 +303,7 @@ class SettingsScreen extends StatelessWidget {
         info: info,
       );
 
-  Widget _toggle(String label, bool value, ValueChanged<bool> onChanged,
+  Widget _toggle(String label, bool value, ValueChanged<bool>? onChanged,
           {String? info}) =>
       MergeSemantics(
         child: _row(label, [Switch(value: value, onChanged: onChanged)],

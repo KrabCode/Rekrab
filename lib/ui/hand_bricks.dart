@@ -31,7 +31,11 @@ class HandBricks extends StatelessWidget {
     final worst = hand.worst;
     return Semantics(
       key: ObjectKey(hand),
-      label: worst == null ? t('No decision') : gradeName(worst),
+      label: worst != null
+          ? gradeName(worst)
+          : hand.acted
+              ? null
+              : t('No decision'),
       child: InkWell(
         onTap: () => onOpen(hand),
         borderRadius: BorderRadius.circular(9),

@@ -229,7 +229,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
               const SizedBox(width: 8),
               SizedBox(width: 42, child: Text(hand.position)),
               Expanded(
-                child: Text(worst == null ? t('No decision') : gradeName(worst),
+                child: Text(
+                    worst != null
+                        ? gradeName(worst)
+                        : hand.acted
+                            ? ''
+                            : t('No decision'),
                     style: TextStyle(
                         color: worst == null ? mist : gradeColor(worst))),
               ),
@@ -250,7 +255,7 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final all = [for (final h in hands) ...h.decisions];
-    if (all.isEmpty) return Text(t('No decisions yet'));
+    if (all.isEmpty) return Text(handCount(hands.length));
     int count(Grade g) => all.where((d) => d.grade == g).length;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -339,7 +344,7 @@ class _HandReview extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 20),
-                if (hand.decisions.isEmpty)
+                if (hand.decisions.isEmpty && !hand.acted)
                   Text(t('No decisions')),
                 for (var i = 0; i < hand.decisions.length; i++)
                   _DecisionView(game, hand, hand.decisions[i],

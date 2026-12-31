@@ -368,6 +368,50 @@ void main() {
         [...decisions.map((d) => d.street.index)]..sort());
   });
 
+  test('without the coach nothing is graded', () async {
+    final path = '${dir.path}/save.json';
+    expect(Game().coach, isTrue);
+    var asked = 0;
+    final game = Game(
+        save: SaveFile(path),
+        random: Random(1),
+        pace: 0,
+        grader: (view, action, types, random) {
+          asked++;
+          return quickGrader(view, action, types, random);
+        })
+      ..setCoach(null)
+      ..sitDown();
+    expect(Game(save: SaveFile(path)).coach, isFalse);
+    var acted = 0;
+    Future<void> play() async {
+      while (game.handRunning) {
+        await until(() => game.heroToAct || !game.handRunning);
+        if (!game.heroToAct) break;
+        game.act(const PlayerAction.call());
+        acted++;
+        expect(game.reading, game.coach);
+      }
+    }
+
+    await play();
+    expect(acted, greaterThan(0));
+    expect(asked, 0);
+    expect(game.history.first.decisions, isEmpty);
+    expect(game.history.first.acted, isTrue);
+    game
+      ..setCoach(Effort.fast)
+      ..rebuy();
+    acted = 0;
+    for (var n = 0; n < 5; n++) {
+      game.deal();
+      await play();
+    }
+    await game.graded;
+    expect(asked, acted);
+    expect(asked, greaterThan(0));
+  });
+
   test('a grade or an opponent that fails does not stop the game', () async {
     var failed = 0;
     final game = Game(
@@ -501,7 +545,7 @@ void main() {
       ..setAlwaysOnTop(true)
       ..setOpacity(0)
       ..setAutoUpdate(true)..setKeepAwake(true)
-      ..setEffort(Effort.medium)
+      ..setCoach(Effort.medium)
       ..setStakes(2)
       ..setName(0, 'Me')
       ..setName(1, 'Someone')

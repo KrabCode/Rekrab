@@ -69,6 +69,10 @@ const words = <String, (String, String)>{
     'Tlačítko s pohárkem je šedý jako nastavení.',
     'Кнопка з кубком тепер сіра, як і налаштування.'
   ),
+  'The coach can be turned off in the settings.': (
+    'Kouče jde v nastavení vypnout.',
+    'Тренера можна вимкнути в налаштуваннях.'
+  ),
   'What is new shows up here after an update.': (
     'Po aktualizaci se tu ukážou novinky.',
     'Після оновлення тут з’являтимуться новини.'
@@ -184,6 +188,7 @@ const words = <String, (String, String)>{
   ),
   'Keep Bluetooth awake': ('Neuspávat Bluetooth', 'Не присипляти Bluetooth'),
   'Coach': ('Kouč', 'Тренер'),
+  'Off': ('Vypnutej', 'Вимкнено'),
   'Fast': ('Rychlej', 'Швидкий'),
   'Medium': ('Střední', 'Середній'),
   'Accurate': ('Přesnej', 'Точний'),
@@ -284,7 +289,6 @@ const words = <String, (String, String)>{
   'No mistakes': ('Žádný chyby', 'Помилок нема'),
   'No decision': ('Bez rozhodnutí', 'Без рішень'),
   'No decisions': ('Bez rozhodnutí', 'Без рішень'),
-  'No decisions yet': ('Zatím nic k hodnocení', 'Ще нема що оцінювати'),
   'No hand selected': ('Není vybraná handa', 'Роздачу не вибрано'),
   'Most mistakes: {}, {} of {}': (
     'Nejvíc chyb: {}, {} z {}',

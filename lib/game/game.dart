@@ -155,6 +155,10 @@ class Game extends ChangeNotifier {
 
   Effort effort = Effort.standard;
 
+  /// Without the coach nothing is graded.
+  bool coach = true;
+  bool get gradesLive => coach && gradeLive;
+
   /// Keeps Bluetooth headphones from dozing off at the table.
   bool keepAwake = false;
 
@@ -355,8 +359,11 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
-  void setEffort(Effort value) {
-    effort = value;
+  /// Null turns the coach off.
+  void setCoach(Effort? value) {
+    coach = value != null;
+    effort = value ?? effort;
+    if (!coach) release();
     _changed();
   }
 
@@ -577,13 +584,19 @@ class Game extends ChangeNotifier {
     release();
     queued = null;
     final view = TableView.of(hand!, hero);
-    _grading = _grade(_grading, view, action, decisions);
-    unawaited(_keepUp(_read =
-        _grading.then((_) => Future.delayed(_resultPause))));
+    if (coach) {
+      _grading = _grade(_grading, view, action, decisions);
+      unawaited(_keepUp(_read =
+          _grading.then((_) => Future.delayed(_resultPause))));
+    } else {
+      gradeFailed = true;
+      _read = Future.value();
+      reading = false;
+    }
     hand!.act(action);
     _announce();
     // Without live grades there is nothing to read until the hand is over.
-    if (_autoSkipped && !gradeLive) _skipping = true;
+    if (_autoSkipped && !gradesLive) _skipping = true;
     notifyListeners();
     unawaited(_play(_run));
     if (_autoSkipped) unawaited(_skipOnceRead(_run));
@@ -648,7 +661,7 @@ class Game extends ChangeNotifier {
     final h = hand!;
     while (!h.finished) {
       if (h.toAct == hero) {
-        if (queued != null && gradeLive && reading) {
+        if (queued != null && gradesLive && reading) {
           final read = _read;
           await read;
           // Another action may have been played meanwhile.
@@ -678,7 +691,7 @@ class Game extends ChangeNotifier {
         _pause(h.toAct == null
             ? (h.runningOut ? 1950 : 1050)
             : 825 + _random.nextInt(675)),
-        if (gradeLive && !heroFolded && _mayEnd(h)) _read,
+        if (gradesLive && !heroFolded && _mayEnd(h)) _read,
       ]);
       if (held != null) await _whileHeld();
       if (run != _run) return;
@@ -870,6 +883,7 @@ class Game extends ChangeNotifier {
         'opacity': opacity,
         'autoUpdate': autoUpdate,
         'effort': effort.name,
+        'coach': coach,
         'keepAwake': keepAwake,
         'gameSpeed': speed,
         'resultPause': resultPause,
@@ -929,6 +943,7 @@ class Game extends ChangeNotifier {
     opacity = (j['opacity'] as num? ?? 1).toDouble().clamp(minOpacity, 1);
     autoUpdate = j['autoUpdate'] as bool? ?? false;
     effort = Effort.values.asNameMap()[j['effort']] ?? Effort.standard;
+    coach = j['coach'] as bool? ?? true;
     keepAwake = j['keepAwake'] as bool? ?? false;
     // Until 1.0.39 the usual speed was called 1.5, and 1 was the default.
     final old = (j['speed'] as num? ?? 1).toDouble();
