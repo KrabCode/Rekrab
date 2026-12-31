@@ -16,13 +16,14 @@ class PfrChip extends StatelessWidget {
 
 /// The type of a player, where there is no room for it next to the name.
 class TypeChip extends StatelessWidget {
-  const TypeChip(this.type, {super.key});
+  const TypeChip(this.type, {super.key, this.small = false});
 
   final PlayerType type;
+  final bool small;
 
   @override
   Widget build(BuildContext context) =>
-      _Chip(typeName(type), color: typeColor(type), text: ink);
+      _Chip(typeName(type), color: typeColor(type), text: ink, small: small);
 }
 
 class _Chip extends StatelessWidget {
@@ -45,9 +46,32 @@ class _Chip extends StatelessWidget {
         ),
         child: Text(label,
             style: TextStyle(
-                fontSize: small ? 7.5 : 10.5,
+                fontSize: small ? 8.5 : 10.5,
                 height: 1.1,
                 color: text,
                 fontWeight: FontWeight.w700)),
+      );
+}
+
+class DealerButton extends StatelessWidget {
+  const DealerButton({super.key, this.size = 16});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            color: foam,
+            shape: BoxShape.circle,
+            border: Border.all(color: ink)),
+        child: Text('D',
+            style: TextStyle(
+                color: ink,
+                fontSize: size * .65,
+                fontWeight: FontWeight.w700,
+                height: 1)),
       );
 }

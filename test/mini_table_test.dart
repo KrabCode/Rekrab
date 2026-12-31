@@ -5,10 +5,11 @@ import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
 import 'package:rekrab/game/hand_record.dart';
 import 'package:rekrab/ui/mini_table.dart';
+import 'package:rekrab/ui/portrait.dart';
 import 'package:rekrab/ui/tag_chip.dart';
 
 void main() {
-  testWidgets('the review only shows players who are still involved',
+  testWidgets('the review greys out players who folded',
       (tester) async {
     final table = TableSnapshot.fromJson({
       'button': 1,
@@ -38,14 +39,13 @@ void main() {
         decisions: const [decision]);
     await tester.pumpWidget(MaterialApp(
         home: Center(child: MiniTable(Game(), hand, decision, table))));
+    final portraits = tester.widgetList<Portrait>(find.byType(Portrait));
+    expect({for (final p in portraits) p.seat: p.folded},
+        {1: true, 2: true, 3: true, 4: false, 5: true});
     // Coral folded, but the chips are still in front.
-    for (final name in ['Hero', 'Coral', 'Pearl']) {
-      expect(find.text(name), findsOneWidget);
-    }
-    for (final name in ['Finn', 'Marlow', 'Oyster']) {
-      expect(find.text(name), findsNothing);
-    }
-    expect(find.byType(PfrChip), findsNothing);
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('495'), findsNothing);
+    expect(find.byType(PfrChip), findsOneWidget);
     expect(find.text('D'), findsOneWidget);
   });
 }

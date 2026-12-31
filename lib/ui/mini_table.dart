@@ -6,29 +6,12 @@ import '../game/game.dart';
 import '../game/hand_record.dart';
 import 'chips.dart';
 import 'playing_card.dart';
+import 'portrait.dart';
 import 'tag_chip.dart';
 import 'theme.dart';
 
-/// Same seat order as the real table, clockwise from the hero.
-const _seatSpots = [
-  Offset(170, 182),
-  Offset(38, 130),
-  Offset(48, 50),
-  Offset(170, 20),
-  Offset(292, 50),
-  Offset(302, 130),
-];
-
-const _betSpots = [
-  Offset(232, 152),
-  Offset(100, 124),
-  Offset(108, 74),
-  Offset(232, 44),
-  Offset(236, 74),
-  Offset(242, 124),
-];
-
-/// A still picture of the table as it was when a decision was made.
+/// A still picture of the table as it was when a decision was made, laid out
+/// like the real one.
 class MiniTable extends StatelessWidget {
   const MiniTable(this.game, this.hand, this.decision, this.table, {super.key});
 
@@ -39,71 +22,44 @@ class MiniTable extends StatelessWidget {
   final Decision decision;
   final TableSnapshot table;
 
-  /// Still in the hand, or folded with chips in front of them.
-  bool _shown(int seat) => table.live[seat] || table.bets[seat] > 0;
+  static const _portrait = 36.0;
+  static double _column(int seat) => 34 + (seat - 1) * 68;
 
   @override
   Widget build(BuildContext context) => SizedBox.fromSize(
         size: size,
         child: Stack(
-          clipBehavior: Clip.none,
           children: [
-            Positioned(
-              left: 34,
-              top: 22,
-              width: 272,
-              height: 154,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: felt,
-                  borderRadius: BorderRadius.circular(77),
-                  border: Border.all(color: line, width: 1.5),
-                ),
-              ),
-            ),
+            for (var i = 1; i < table.stacks.length; i++) ...[
+              _centered(Offset(_column(i), 35), 68, 70, _opponent(i)),
+              if (table.bets[i] > 0)
+                _centered(Offset(_column(i), 78), 66, 14, _bet(i)),
+            ],
             _centered(
-              const Offset(170, 66),
+              const Offset(170, 95),
+              200,
+              14,
               Text('Pot ${short(decision.pot)}',
                   style: const TextStyle(
                       fontSize: 12, height: 1, fontWeight: FontWeight.w700)),
             ),
             Positioned(
-                left: 109, top: 76, child: CardRow(decision.board, width: 22)),
-            for (var i = 0; i < table.stacks.length; i++) ...[
-              if (table.bets[i] > 0) _centered(_betSpots[i], _bet(i)),
-              if (_shown(i)) _centered(_seatSpots[i], _pod(i)),
-            ],
+                left: 109, top: 104, child: CardRow(decision.board, width: 22)),
+            if (table.bets[hero] > 0)
+              _centered(const Offset(170, 145), 80, 14, _bet(hero)),
             Positioned(
-                left: 145, top: 128, child: CardRow(hand.hole, width: 24)),
-            if (table.pfr case final pfr? when _shown(pfr))
-              _centered(_seatSpots[pfr] + const Offset(-22, 16),
-                  const PfrChip(small: true)),
-            _centered(
-              _seatSpots[table.button] + const Offset(32, -21),
-              Container(
-                width: 15,
-                height: 15,
-                alignment: Alignment.center,
-                decoration:
-                    const BoxDecoration(color: foam, shape: BoxShape.circle),
-                child: const Text('D',
-                    style: TextStyle(
-                        fontSize: 10,
-                        height: 1,
-                        color: ink,
-                        fontWeight: FontWeight.w700)),
-              ),
-            ),
+                left: 106, top: 156, child: CardRow(hand.hole, width: 28)),
+            Positioned(
+                left: 172, top: 154, width: 72, height: 44, child: _hero()),
           ],
         ),
       );
 
-  Widget _centered(Offset at, Widget child) => Positioned(
-        left: at.dx - 50,
-        top: at.dy - 20,
-        width: 100,
-        height: 40,
-        child: Center(child: child),
+  Widget _centered(Offset at, double width, double height, Widget child) =>
+      Positioned.fromRect(
+        rect: Rect.fromCenter(center: at, width: width, height: height),
+        child: Center(
+            child: FittedBox(fit: BoxFit.scaleDown, child: child)),
       );
 
   Widget _bet(int seat) {
@@ -118,54 +74,80 @@ class MiniTable extends StatelessWidget {
     );
   }
 
-  Widget _pod(int seat) {
+  Widget _opponent(int seat) {
     final type = hand.types.elementAtOrNull(seat);
-    final count = table.stacks.length;
-    final position = positionName((seat - table.button + count) % count);
-    final stack = table.stacks[seat];
-    return Container(
-      width: 74,
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: table.live[seat] ? raised : panel,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: seat == hero ? foam : line),
-      ),
-      child: Opacity(
-        opacity: table.live[seat] ? 1 : .45,
-        child: DefaultTextStyle.merge(
-          maxLines: 1,
-          style: const TextStyle(fontSize: 11, height: 1.2),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+    final live = table.live[seat];
+    return Column(
+      children: [
+        SizedBox(
+          width: 68,
+          height: _portrait + 4,
+          child: Stack(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(game.nameOf(seat),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                  Text(position,
-                      style: const TextStyle(fontSize: 9, color: mist)),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(child: Text(stack == 0 ? 'All in' : short(stack))),
-                  if (type != null)
-                    Text(typeName(type),
-                        style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: typeColor(type))),
-                ],
-              ),
+              Center(child: Portrait(seat, size: _portrait, folded: !live)),
+              if (type != null)
+                Align(
+                    alignment: Alignment.topRight,
+                    child: Opacity(
+                        opacity: live ? 1 : .5,
+                        child: TypeChip(type, small: true))),
+              if (table.pfr == seat)
+                const Align(
+                    alignment: Alignment.bottomLeft,
+                    child: PfrChip(small: true)),
+              if (table.button == seat)
+                const Align(
+                    alignment: Alignment(.8, 1), child: DealerButton(size: 14)),
             ],
           ),
         ),
-      ),
+        SizedBox(width: 66, height: 15, child: _name(seat, live)),
+        SizedBox(height: 15, child: live ? _stack(seat) : null),
+      ],
+    );
+  }
+
+  Widget _name(int seat, bool live) => Text(game.nameOf(seat),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+          fontSize: 11,
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+          color: live ? foam : mist));
+
+  Widget _stack(int seat) {
+    final stack = table.stacks[seat];
+    return Text(stack == 0 ? 'All in' : short(stack),
+        style: const TextStyle(fontSize: 11, height: 1.2));
+  }
+
+  Widget _hero() {
+    final count = table.stacks.length;
+    return Column(
+      children: [
+        SizedBox(height: 15, child: _name(hero, true)),
+        SizedBox(
+          height: 14,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(positionName((hero - table.button + count) % count),
+                  style: const TextStyle(fontSize: 9, color: mist)),
+              if (table.button == hero) ...const [
+                SizedBox(width: 3),
+                DealerButton(size: 13),
+              ],
+              if (table.pfr == hero) ...const [
+                SizedBox(width: 3),
+                PfrChip(small: true),
+              ],
+            ],
+          ),
+        ),
+        SizedBox(height: 15, child: _stack(hero)),
+      ],
     );
   }
 }

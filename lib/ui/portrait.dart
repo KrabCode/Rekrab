@@ -9,7 +9,7 @@ const crabAsset = 'assets/portraits/crab.png';
 /// An opponent, grey once they folded.
 class Portrait extends StatelessWidget {
   const Portrait(this.seat,
-      {super.key, required this.size, required this.folded});
+      {super.key, required this.size, this.folded = false});
 
   final int seat;
   final double size;

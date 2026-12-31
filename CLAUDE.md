@@ -32,7 +32,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   The exceptions are the info tooltips on "Keep Bluetooth awake" and "Coach".
   When a colour already says it, there are no words for it.
 - Opponent types are a switch in the main menu, off for new players: everyone is
-  then a Reg, nothing shows types and the menu draws a table with the names. The
+  then a Reg, nothing shows types and the menu only has their portraits and names. The
   coach always grades against who is really playing.
 - With types on, every stake has its own line-up, and higher stakes are harder.
   Names belong to the seats and never change with it.
@@ -54,7 +54,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
   amount, and the saved logs stay exact.
 - The table has no table: the opponents are a row at the top, clockwise from the hero,
   with their bets under them, then the pot, the board and the hero. Every screen size
-  uses it. Bets slide from the player to their spot, never over their text.
+  uses it, and so do the menu and the small pictures in the review. Bets slide from the player to their spot, never over their text.
 - Portraits are sea creatures in `portrait.dart`, one per seat, and turn grey on a fold.
   Cards turn up under them at showdown, where the bets were. No fish, whale or shark, which mean something in
   poker. They are pictures and not emoji text, to look the same everywhere.

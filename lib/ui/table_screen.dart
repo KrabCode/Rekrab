@@ -392,7 +392,7 @@ class TableScreen extends StatelessWidget {
               if (h.button == seat)
                 const Align(
                     alignment: Alignment.bottomRight,
-                    child: _DealerButton(size: 20)),
+                    child: DealerButton(size: 20)),
             ],
           ),
         ),
@@ -733,7 +733,7 @@ class _Pod extends StatelessWidget {
                       style: const TextStyle(fontSize: 12)),
                   if (hand.button == seat) ...[
                     const SizedBox(width: 4),
-                    _DealerButton(),
+                    DealerButton(),
                   ],
                   if (preflopRaiser(hand.events) == seat) ...[
                     const SizedBox(width: 4),
@@ -770,29 +770,6 @@ class _Pod extends StatelessWidget {
     }
     return '';
   }
-}
-
-class _DealerButton extends StatelessWidget {
-  const _DealerButton({this.size = 16});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            color: foam,
-            shape: BoxShape.circle,
-            border: Border.all(color: ink)),
-        child: Text('D',
-            style: TextStyle(
-                color: ink,
-                fontSize: size * .65,
-                fontWeight: FontWeight.w700,
-                height: 1)),
-      );
 }
 
 /// Holds the pot in place for a moment, then slides it to a winner. The timing

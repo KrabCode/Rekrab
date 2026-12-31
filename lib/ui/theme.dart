@@ -8,7 +8,6 @@ import '../l10n.dart';
 const background = Color(0xFF0E1214);
 const panel = Color(0xFF151B1E);
 const raised = Color(0xFF20282C);
-const felt = Color(0xFF1B1D1F);
 const line = Color(0xFF2E393E);
 const foam = Color(0xFFEBF0F0);
 const mist = Color(0xFF93A2A7);

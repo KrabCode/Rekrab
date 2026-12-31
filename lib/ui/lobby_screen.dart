@@ -9,6 +9,7 @@ import '../l10n.dart';
 import 'canvas.dart';
 import 'crab_button.dart';
 import 'name_field.dart';
+import 'portrait.dart';
 import 'review_screen.dart';
 import 'seats_table.dart';
 import 'settings_screen.dart';
@@ -130,7 +131,16 @@ class LobbyScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     if (game.useTypes)
                       for (var seat = 1; seat < 6; seat++) ...[
-                        SizedBox(height: 40, child: NameField(game, seat)),
+                        SizedBox(
+                          height: 40,
+                          child: Row(
+                            children: [
+                              Portrait(seat, size: 36),
+                              const SizedBox(width: 10),
+                              Expanded(child: NameField(game, seat)),
+                            ],
+                          ),
+                        ),
                         _types(seat, 64),
                         const SizedBox(height: 8),
                       ]
@@ -378,6 +388,8 @@ class LobbyScreen extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(height: 48),
+            Portrait(seat, size: 40),
+            const SizedBox(width: 12),
             Expanded(child: NameField(game, seat)),
             _types(seat, 76),
           ],

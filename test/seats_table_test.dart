@@ -12,6 +12,8 @@ import 'package:rekrab/l10n.dart';
 import 'package:rekrab/main.dart';
 import 'package:rekrab/ui/seats_table.dart';
 
+import 'portraits.dart';
+
 void main() {
   testWidgets('the menu shows a table until opponent types are on',
       (tester) async {
@@ -32,6 +34,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final shots = Platform.environment['REKRAB_SHOTS'];
       if (shots == null) return;
+      await loadPortraits(tester);
       final view = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(const ValueKey('shot')));
       await tester.runAsync(() async {
