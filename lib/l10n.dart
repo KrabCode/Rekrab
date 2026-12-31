@@ -105,9 +105,9 @@ const words = <String, (String, String)>{
   'Fast': ('Rychlej', 'Швидкий'),
   'Medium': ('Střední', 'Середній'),
   'Accurate': ('Přesnej', 'Точний'),
-  'Against one Reg, Fast gets 82% of the grades right and the others 84%, compared to a solver. Against several Regs all three get about 75%. Against other types it is 73%, 82% and 87%, compared to a very long count.': (
-    'Proti jednomu Regovi trefí rychlej 82 % hodnocení a ostatní 84 %, oproti solveru. Proti víc Regům trefí všechny kolem 75 %. Proti ostatním typům je to 73 %, 82 % a 87 %, oproti hodně dlouhýmu počítání.',
-    'Проти одного Reg швидкий вгадує 82 % оцінок, а решта 84 %, якщо порівняти із солвером. Проти кількох Reg усі три вгадують близько 75 %. Проти інших типів це 73 %, 82 % і 87 %, якщо порівняти з дуже довгим підрахунком.',
+  'Against one Reg, Fast gets 81% of the grades right and the others 84%, compared to a solver. Against several Regs all three get about 75%. Against other types it is 73%, 82% and 87%, compared to a very long count.': (
+    'Proti jednomu Regovi trefí rychlej 81 % hodnocení a ostatní 84 %, oproti solveru. Proti víc Regům trefí všechny kolem 75 %. Proti ostatním typům je to 73 %, 82 % a 87 %, oproti hodně dlouhýmu počítání.',
+    'Проти одного Reg швидкий вгадує 81 % оцінок, а решта 84 %, якщо порівняти із солвером. Проти кількох Reg усі три вгадують близько 75 %. Проти інших типів це 73 %, 82 % і 87 %, якщо порівняти з дуже довгим підрахунком.',
   ),
   'Game speed': ('Rychlost hry', 'Швидкість гри'),
   'Result pause': ('Pauza na výsledek', 'Пауза на результат'),
@@ -430,6 +430,10 @@ const _advice = <String, (String, String)>{
   // In hands saved before 1.0.26.
   'Raise for value.': ('Raise pro value.', 'Raise на value.'),
   'Bet for value.': ('Bet pro value.', 'Bet на value.'),
+  'Betting gets enough folds.': (
+    'Na bet bude dost foldů.',
+    'На bet буде досить fold.'
+  ),
   'Raising gets enough folds.': (
     'Na raise bude dost foldů.',
     'На raise буде досить fold.'

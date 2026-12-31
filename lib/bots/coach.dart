@@ -1007,7 +1007,9 @@ String _explain(TableView view, PlayerAction action, PlayerAction best,
         : "Villain's later bets cost more than you win.",
     (Move.call, Move.raise) => eq > .5
         ? 'Bet for value.'
-        : 'Raising gets enough folds.',
+        : view.toCall == 0
+            ? 'Betting gets enough folds.'
+            : 'Raising gets enough folds.',
     (Move.raise, Move.raise) => action.to > best.to
         ? cbet.size == _betSmall
             ? _betSmall

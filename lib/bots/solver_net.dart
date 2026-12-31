@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import '../engine/holdem.dart';
 import 'crowd_net_weights.dart';
 import 'net_weights.dart';
+import 'river_net_weights.dart';
 import 'tracked_crowd_net_weights.dart';
 import 'tracked_net_weights.dart';
 import 'tracked_ranges.dart';
@@ -35,8 +36,8 @@ NetAnswer askNet(TableView view, List<PlayerAction> options,
         [...spotFeatures(view, field, hand), ...crowdFeatures(view, field)],
         hand.first);
   }
-  return _answer(view, options, _net, spotFeatures(view, field, hand),
-      hand.first);
+  return _answer(view, options, view.street == Street.river ? _riverNet : _net,
+      spotFeatures(view, field, hand), hand.first);
 }
 
 /// Slower and closer. These also know what everyone could still have after
@@ -113,6 +114,10 @@ RangeField _fieldFor(TableView view, double detail, Random random) {
 }
 
 final _net = _Net(netWeights);
+
+/// Raises over raises are rare on the river, and one network for all streets
+/// hardly learned them.
+final _riverNet = _Net(riverNetWeights);
 final _trackedNets = [for (final text in trackedNetWeights) _Net(text)];
 final _crowdNet = _Net(crowdNetWeights);
 final _trackedCrowdNets = [

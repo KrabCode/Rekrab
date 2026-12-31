@@ -17,13 +17,14 @@ import 'package:rekrab/bots/reads.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/engine/holdem.dart';
 import 'package:rekrab/game/game.dart';
+import 'package:rekrab/game/grading.dart';
 import 'package:rekrab/game/save_file.dart';
 import 'package:rekrab/main.dart';
 
 import '../test/portraits.dart';
 
 const _folder = 'docs/screenshots';
-const _hands = 200;
+const _hands = 100;
 
 /// A session with ups and downs.
 final _seed = int.parse(Platform.environment['SEED'] ?? '10');
@@ -35,6 +36,11 @@ Future<Decision> _grade(TableView view, PlayerAction action,
     // Its own chance, so grading differently does not deal other hands.
     review(view, action, types, Random(1),
         rollouts: 1200, depth: Depth.quick);
+
+/// The same as in the app, on several cores. Only works while time is real.
+Future<Decision> _gradeFast(TableView view, PlayerAction action,
+        List<PlayerType?> types, Random _) =>
+    gradeInBackground(view, action, types, Random(1), effort: Effort.medium);
 
 PlayerAction _choose(Game game) {
   final h = game.hand!;
@@ -72,7 +78,7 @@ void main() {
       await _font('MaterialIcons', icons.buffer.asUint8List());
 
       final game =
-          Game(save: save, random: Random(_seed), pace: 0, grader: _grade)
+          Game(save: save, random: Random(_seed), pace: 0, grader: _gradeFast)
             ..setUseTypes(true)
             ..setVolume(.5)
             ..sitDown();

@@ -48,3 +48,15 @@ So 1.2.0 still got pots with all ins and with several players wrong too often.
   workers.
 - **Numbers by hand** are left in the habits of the types and in how they play
   before the flop.
+
+## 1.3.1: folding full houses
+
+1.3.0 folded an ace on 7h Ah 8d 7s Ac up to 67% of the time to a raise over a raise,
+where the solver never does. The coach then recommended bluffs that only worked because
+of it. The training data had almost no such rivers.
+
+- `solve_postflop.dart <seed> <seconds> rivers` solves rivers alone, about 3 a second.
+  The heads-up networks learned from 680 of them, and the river has its own quick network.
+- River folds against a TAG that the solver makes over 97% of the time, graded a Mistake or
+  worse: 36% before, 19% after. That hand folds up to 39% now, so it is better, not solved.
+- Ordinary grades did not change, and the Reg loses 1.0 ± 2.4 bb/100 to `exploit.dart`.

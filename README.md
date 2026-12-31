@@ -77,13 +77,15 @@ raises from a Nit who re-raises, use simple charts or a ranking of all starting 
 
 **After the flop against Regs**, a neural network answers what folding, checking or calling, and each bet size is worth.
 It learned that from a solver. The grade is how much your choice loses against the best option, as a share of the pot: up
-to 3% is Good, up to 8% Close, up to 25% a Mistake, and more is a Blunder. A move that the solver itself makes more than 15% of
-the time is Good too, and so is checking the flop to a Reg who raised before it. **Coach** in the settings sets how closely it looks:
+to 3% is Good, up to 8% Close, up to 25% a Mistake, and more is a Blunder. A move that the solver itself makes more than
+15% of the time is Good too, and so is checking the flop to a Reg who raised before it. **Coach** in the settings sets
+how closely it looks:
 
 - **Fast** asks one quick network.
 - **Medium** first works out which hands you both could still have after everything you did. Then three networks judge
   each option, and the mildest grade counts.
-- **Accurate** looks at more hands and boards, and on the river against one Reg it also solves the hand and takes the middle of both.
+- **Accurate** looks at more hands and boards, and on the river against one Reg it also solves the hand and takes the
+  middle of both.
 
 **After the flop against anyone else**, and before it when a call costs a large part of your stack, every option is played out:
 
@@ -124,11 +126,12 @@ saves how often each of the 169 kinds of hands calls and raises in 140 spots, an
 1. `tool/solve_postflop.dart` solves flops in common heads-up pots, with different stacks and bet sizes up to all in, and
    the hands a Reg would really have there. It does the same with three players, where most start on the turn, since
    whole flops hardly fit on a graphics card. It follows lines through each one and saves what every move is worth and
-   how often the solver makes it. The networks learned from about 550 heads-up flops and 1.3 million decisions, and
-   370 with three players and 424,000 decisions.
+   how often the solver makes it. Whole flops rarely get to raises over raises on the river, so it also solves hundreds
+   of rivers alone, half of them with pairs on the board. The networks learned from about 550 flops, 680 rivers and
+   1.7 million decisions heads-up, and 370 boards and 424,000 decisions with three players.
 2. `tool/value_data.dart` describes each decision in numbers: how the hand does against what the opponent could have, now
    and on the cards to come, plus position, stacks, bets and the board.
-3. `tool/train_values.py` trains the networks. Every sixth flop is kept out and used as an exam, so they cannot just
+3. `tool/train_values.py` trains the networks. Every sixth board is kept out and used as an exam, so they cannot just
    remember boards.
 
 Several opponents count as one, who holds the best of their hands. That way the networks for them could start from what
@@ -136,7 +139,7 @@ the others learned heads-up, and work with any number of players.
 
 **Checks:**
 
-- `tool/check_coach.dart` compares the coach with the solver on flops the networks have never seen. Only 3 to 4% of
+- `tool/check_coach.dart` compares the coach with the solver on boards the networks have never seen. Only 3 to 4% of
   the moves that Medium calls a mistake or worse were really good, heads-up, after all ins and with three players.
 - `tool/exploit.dart` looks for ways to beat the Reg. It found that the Reg called far too many huge bets, which nothing
   else had noticed.

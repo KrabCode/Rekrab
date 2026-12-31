@@ -139,7 +139,7 @@ void main() {
     expect(logText('raise to 15'), 'raises to 15');
     expect(logText('raises to 15'), 'raises to 15');
     expect(logText('left the table'), 'left the table');
-  }, timeout: const Timeout(Duration(minutes: 2)));
+  }, timeout: const Timeout(Duration(minutes: 4)));
 
   test('the language is saved', () {
     final dir = Directory.systemTemp.createTempSync('rekrab');

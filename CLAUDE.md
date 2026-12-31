@@ -136,7 +136,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - After the flop every other type is the Reg with a habit, `habits.dart`, with any
   number of players. Improve the Reg and all of them improve. No rules by hand: teach
   the networks instead.
-- The networks are the four `*net_weights.dart`, two of them for several opponents, made by
+- The networks are the five `*net_weights.dart`, two of them for several opponents and one
+  for the river, made by
   `tool/solve_postflop.dart`, `value_data.dart`, `train_values.py` and `save_net.py`.
   Never edit them by hand.
 - `tool/exploit.dart` learns the best answers to a type and scores them on other
@@ -149,8 +150,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Stats
 
-- The quadrant borders, 33% of hands played and 64% raises among raises and
-  calls, put each bot in its own corner. Nit and TAG are close, 61% and 67%.
+- The quadrant borders, 33% of hands played and 66% raises among raises and
+  calls, put each bot in its own corner. Nit and TAG are close, 63% and 68%.
 - `leakOf` in `lib/game/stats.dart` reads the English labels of a decision.
 
 ## Languages

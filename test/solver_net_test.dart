@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rekrab/bots/coach.dart';
 import 'package:rekrab/bots/reads.dart';
+import 'package:rekrab/bots/reg.dart';
 import 'package:rekrab/bots/solver_net.dart';
 import 'package:rekrab/bots/table_view.dart';
 import 'package:rekrab/bots/tracked_ranges.dart';
@@ -102,5 +103,37 @@ void main() {
       ..act(call)
       ..advance();
     expect(strong(after), greaterThan(strong(before) * 3));
+  });
+
+  test('nobody folds nearly the best hand to a raise over a raise', () {
+    final board = parseCards('7h Ah 8d 7s Ac');
+    final rest = [
+      for (var c = 0; c < 52; c++)
+        if (!board.contains(c)) c
+    ];
+    // Any ace is a full house that only quads beat. The solver never folds one,
+    // 1.3.0 folded up to 67% and the river network up to 39%.
+    for (final ace in ['Ad Kc', 'As Td', 'Ad 5d']) {
+      for (final to in [141, 209, 274, 519]) {
+        final h = HoldemHand(
+            stacks: List.filled(6, 541),
+            button: 4,
+            smallBlind: 2,
+            bigBlind: 5,
+            deck: [...rest.take(12), ...board, ...rest.skip(12)]);
+        for (final a in [
+          fold, fold, const PlayerAction.raise(13), fold, fold, call, null, //
+          call, const PlayerAction.raise(9), call, null, call, call, null, //
+          const PlayerAction.raise(15), const PlayerAction.raise(76),
+          PlayerAction.raise(to),
+        ]) {
+          a == null ? h.advance() : h.act(a);
+        }
+        h.seats[h.toAct!].hole = parseCards(ace);
+        final view = TableView.of(h, h.toAct!);
+        final folds = askNet(view, regOptions(view)).mix.first;
+        expect(folds, lessThan(.45), reason: '$ace facing $to');
+      }
+    }
   });
 }

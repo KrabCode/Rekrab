@@ -9,6 +9,9 @@
 //   graphics card with some of everyone's hands and few sizes.
 // dart run tool/solve_postflop.dart <seed> <seconds> shoves
 //   Two players again, who can go all in at any time.
+// dart run tool/solve_postflop.dart <seed> <seconds> rivers
+//   Two players on the river only, to coach/data/rivers.jsonl, for raises over
+//   raises and boards with pairs. Whole flops hardly ever get there.
 // dart run tool/solve_postflop.dart <seed> <seconds> turns
 //   Three players from the turn on, to coach/data/three_turns.jsonl, with all
 //   the hands the networks think they still have. Takes 6 seconds each.
@@ -60,6 +63,10 @@ Future<void> main(List<String> args) async {
   final seconds = int.parse(args[1]);
   if (args.elementAtOrNull(2) == 'turns') {
     await _solveTurns(args[0], seconds, random);
+    return;
+  }
+  if (args.elementAtOrNull(2) == 'rivers') {
+    await _solveRivers(args[0], seconds, random);
     return;
   }
   if (args.elementAtOrNull(2) == 'flops') {
@@ -153,6 +160,101 @@ Future<void> main(List<String> args) async {
         '${rows.length} decisions, ${clock.elapsed.inSeconds} s');
   }
   _client.close();
+}
+
+/// Every river comes from another hand, with what the networks think both still
+/// have.
+Future<void> _solveRivers(String seed, int seconds, Random random) async {
+  final out = File('coach/data/rivers.jsonl');
+  final clock = Stopwatch()..start();
+  String one(List<String> of) => of[random.nextInt(of.length)];
+  var n = 0;
+  while (clock.elapsed.inSeconds < seconds) {
+    final pot = _pots[random.nextInt(_pots.length)];
+    final deck = [for (var c = 0; c < 52; c++) c]..shuffle(random);
+    final board = deck.take(5).toList();
+    final ranks = {for (final c in board) rankOf(c)}.length;
+    // Boards with pairs are half of them, and with two pairs or trips a quarter.
+    final wanted = const [5, 5, 4, 3][n % 4];
+    if (ranks != wanted) continue;
+    final stack = _stacks[random.nextInt(_stacks.length)];
+    final hand = preflop(pot, board, stack);
+    final line = <Object>[];
+    while (!hand.finished && hand.street != Street.river) {
+      if (hand.toAct == null) {
+        hand.advance();
+        line.add(_text(hand.board.last));
+        continue;
+      }
+      final view = TableView.of(hand, hand.toAct!);
+      final facing = view.toCall > 0;
+      if (view.canRaise && random.nextInt(facing ? 8 : 3) == 0) {
+        final to = view.potRaiseTo(const [.33, .5, .67, 1.0][random.nextInt(4)]);
+        line.add([facing ? 'raise' : 'bet', to]);
+        hand.act(PlayerAction.raise(to));
+      } else {
+        line.add([facing ? 'call' : 'check', view.toCall]);
+        hand.act(const PlayerAction.call());
+      }
+    }
+    if (hand.finished || hand.toAct == null) continue;
+    final players = [...hand.liveSeats]
+      ..sort((a, b) => (a + 5) % 6 - (b + 5) % 6);
+    final known = trackRanges(TableView.of(hand, players.first));
+    final ranges = [for (final seat in players) _combosIn(known[seat]!)];
+    final menu = {
+      'bet': one(const ['33,75', '75', '50,150', '75,a', '33,100,a', '50,200']),
+      'raise': one(const ['50,100', '80', '60,a', '100,a', '40,150', '50,100,a']),
+      'donk': '',
+    };
+    menu['donk'] = menu['bet']!;
+    try {
+      await _ask('spot', {
+        'board': board.map(_text).join(),
+        'range_oop': ranges[0],
+        'range_ip': ranges[1],
+        'starting_pot': hand.pot / _bb,
+        'effective_stack': hand.seats[players[0]].stack / _bb,
+        'oop': [menu, menu, menu],
+        'ip': [menu, menu, menu],
+        'allin_threshold': 60,
+        'max_raises': 4,
+      });
+      await _ask('solve', {'max_iterations': 400, 'target_exploit_pct': .3});
+      Map<String, dynamic> status;
+      do {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        status = await _ask('status');
+      } while (status['state'] == 'running');
+      final rows = <String>[];
+      final seen = <String, Map<String, dynamic>>{};
+      for (var walk = 0; walk < 12; walk++) {
+        await _walk('$seed-$n', [pot.$1, pot.$2, pot.$3], stack, walk < 3,
+            random, rows, seen,
+            before: line);
+      }
+      n++;
+      out.writeAsStringSync(rows.join(), mode: FileMode.append);
+      stdout.writeln('$pot $stack bb ${board.map(_text).join()} off by '
+          '${(status['exploit_pct'] as num?)?.toStringAsFixed(2)}%, '
+          '${rows.length} decisions, ${clock.elapsed.inMilliseconds} ms');
+    } on HttpException catch (e) {
+      n++;
+      stdout.writeln('$pot $stack bb skipped: $e');
+    }
+  }
+  _client.close();
+}
+
+/// The hands in [range] as GTOpen reads them.
+String _combosIn(List<double> range) {
+  final most = range.reduce(max);
+  return [
+    for (var i = 0; i < range.length; i++)
+      if (range[i] > most * .003)
+        '${_text(combos[i].$1)}${_text(combos[i].$2)}:'
+            '${(range[i] / most).toStringAsFixed(4)}'
+  ].join(',');
 }
 
 /// Every turn comes from another flop, which the networks play.
