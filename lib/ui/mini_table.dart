@@ -135,7 +135,10 @@ class MiniTable extends StatelessWidget {
         children: [
           Text(positionName((hero - table.button + count) % count),
               style: const TextStyle(
-                  fontSize: 18, height: 1.1, fontWeight: FontWeight.w700)),
+                  color: mist,
+                  fontSize: 18,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700)),
           if (table.button == hero || table.pfr == hero)
             Row(
               spacing: 3,

@@ -490,6 +490,7 @@ class TableScreen extends StatelessWidget {
               children: [
                 Text(positionName(h.positionOf(hero)),
                     style: const TextStyle(
+                        color: mist,
                         fontSize: 34,
                         height: 1.1,
                         fontWeight: FontWeight.w700)),
