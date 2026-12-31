@@ -164,4 +164,57 @@ void main() {
     await tester.tap(find.text('Raise to 60 (R)'));
     expect(size, 4);
   });
+
+  testWidgets('a bet is remembered as a part of the pot', (tester) async {
+    var size = .5;
+    Future<void> show(HoldemHand hand) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: ActionBar(
+                key: ValueKey(hand),
+                keys: Keybinds(),
+                hand: hand,
+                onAction: (_) {},
+                openSize: 3,
+                onOpenSize: (_) => fail('not an open'),
+                betSize: size,
+                onBetSize: (s) => size = s),
+          ),
+        ));
+
+    /// On the flop against the big blind, with the hero on the button.
+    HoldemHand flop(int raise) {
+      final hand = HoldemHand(
+          stacks: List.filled(6, 2000),
+          button: 0,
+          smallBlind: 2,
+          bigBlind: 5);
+      while (hand.toAct != 0) {
+        hand.act(const PlayerAction.fold());
+      }
+      hand
+        ..act(PlayerAction.raise(raise))
+        ..act(const PlayerAction.fold())
+        ..act(const PlayerAction.call())
+        ..advance()
+        ..act(const PlayerAction.call());
+      expect(hand.street, Street.flop);
+      expect(hand.toAct, 0);
+      return hand;
+    }
+
+    // The pot is 42, and then 122.
+    await show(flop(20));
+    await tester.tap(find.text('Bet 21 (R)'));
+    expect(size, .5);
+    await tester.tap(find.text('¾ pot'));
+    await tester.pump();
+    await tester.tap(find.text('Bet 32 (R)'));
+    expect(size, .75);
+    await show(flop(60));
+    expect(find.text('Bet 92 (R)'), findsOneWidget);
+    await tester.tap(find.text('All in'));
+    await tester.pump();
+    await tester.tap(find.textContaining('All in 1940'));
+    expect(size, .75);
+  });
 }

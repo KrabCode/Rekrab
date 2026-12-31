@@ -109,9 +109,15 @@ void main() {
       }
       expect(game.stack, auto ? 1000 : lessThan(1000));
       expect(game.tableStack, auto ? 500 : lessThan(501));
-      expect(game.rekrabs, hasLength(auto ? 1 : 0));
+      // The graph only restarts when the player asks for chips.
+      expect(game.rekrabs, isEmpty);
       game.leave();
     }
+
+    final broke = Game()
+      ..stack = 0
+      ..setAutoRefill(true);
+    expect(broke.stack, 1000);
   });
 
   test('hands folded before the flop can be skipped', () async {
@@ -490,16 +496,17 @@ void main() {
     }
   });
 
-  test('the last opening size is forgotten at a new table', () {
+  test('the last sizes are forgotten at a new table', () {
     final game = Game(save: SaveFile('${dir.path}/save.json'))
       ..sitDown()
-      ..setOpenSize(5);
-    expect(game.openSize, 5);
+      ..setOpenSize(5)
+      ..setBetSize(.75);
+    expect((game.openSize, game.betSize), (5, .75));
     game
       ..leave()
       ..setStakes(2)
       ..sitDown();
-    expect(game.openSize, 3);
+    expect((game.openSize, game.betSize), (3, .5));
     game.leave();
   });
 

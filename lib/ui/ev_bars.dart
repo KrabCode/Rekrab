@@ -43,17 +43,24 @@ class EvBars extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: small ? 80 : 128,
-            child: Text(actionText(o.label),
-                maxLines: 1,
-                style: TextStyle(
-                        fontWeight: chosen ? FontWeight.w700 : FontWeight.w400)
-                    .merge(size)),
+            width: small ? 76 : 124,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(actionText(o.label),
+                  style: TextStyle(
+                          fontWeight:
+                              chosen ? FontWeight.w700 : FontWeight.w400)
+                      .merge(size)),
+            ),
           ),
+          const SizedBox(width: 4),
           SizedBox(
               width: small ? 34 : 46,
-              child: Text(_chips(o.value),
-                  maxLines: 1, textAlign: TextAlign.right, style: size)),
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(_chips(o.value), style: size))),
           SizedBox(width: small ? 8 : 12),
           Expanded(
             child: Align(

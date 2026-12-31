@@ -129,11 +129,14 @@ class Game extends ChangeNotifier {
   /// Keeps Bluetooth headphones from dozing off at the table.
   bool keepAwake = false;
 
-  static const _openSize = 3.0;
+  static const _openSize = 3.0, _betSize = .5;
 
   /// The last raise used to open the pot, in big blinds. Lasts until the hero
   /// sits down again.
   double openSize = _openSize;
+
+  /// The last other bet or raise, as a part of the pot. Lasts as long.
+  double betSize = _betSize;
 
   /// How many times faster than normal the table plays.
   double speed = 1;
@@ -296,6 +299,11 @@ class Game extends ChangeNotifier {
     _changed();
   }
 
+  void setBetSize(double value) {
+    betSize = value;
+    _changed();
+  }
+
   void setAutoUpdate(bool value) {
     autoUpdate = value;
     _changed();
@@ -334,6 +342,10 @@ class Game extends ChangeNotifier {
 
   void setAutoRefill(bool value) {
     autoRefill = value;
+    if (value && !handRunning && canRekrab) {
+      _refill();
+      if (hand != null) _scheduleAutoDeal();
+    }
     _changed();
   }
 
@@ -371,6 +383,7 @@ class Game extends ChangeNotifier {
       rekrabQueued = !rekrabQueued;
     } else {
       _refill();
+      rekrabs.add(nets.length);
     }
     _changed();
   }
@@ -402,7 +415,6 @@ class Game extends ChangeNotifier {
   void _refill() {
     stack = bankroll;
     if (hand != null) _topUp();
-    rekrabs.add(nets.length);
   }
 
   // ---- Playing ----
@@ -415,6 +427,7 @@ class Game extends ChangeNotifier {
     sessionHands = 0;
     sessionNet = 0;
     openSize = _openSize;
+    betSize = _betSize;
     hand = null;
     deal();
   }
@@ -630,7 +643,11 @@ class Game extends ChangeNotifier {
     sessionNet += net;
     nets.add(net);
     // Winning the hand can make a queued refill unnecessary.
-    if ((rekrabQueued || autoRefill) && canRekrab) _refill();
+    if ((rekrabQueued || autoRefill) && canRekrab) {
+      _refill();
+      // Automatic ones are too many for the graph.
+      if (rekrabQueued) rekrabs.add(nets.length);
+    }
     if (rebuyQueued) _topUp();
     rekrabQueued = rebuyQueued = false;
     final (hands, total) = results[stakes.name] ?? (0, 0);

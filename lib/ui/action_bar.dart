@@ -12,6 +12,7 @@ import 'canvas.dart';
 import 'theme.dart';
 
 const _openSizes = <num>[2.5, 3, 4, 5];
+const _potSizes = [('⅓ pot', 1 / 3), ('½ pot', .5), ('¾ pot', .75), ('Pot', 1.0)];
 
 /// How far apart round sizes are around [to]. Single chips only matter in the
 /// smallest pots.
@@ -68,6 +69,8 @@ class ActionBar extends StatefulWidget {
     required this.onAction,
     required this.openSize,
     required this.onOpenSize,
+    this.betSize = .5,
+    this.onBetSize,
     this.enabled = true,
     this.waiting = false,
     this.queued,
@@ -83,6 +86,10 @@ class ActionBar extends StatefulWidget {
   /// The raise to start from when first in, in big blinds.
   final double openSize;
   final ValueChanged<double> onOpenSize;
+
+  /// Any other bet or raise to start from, as a part of the pot.
+  final double betSize;
+  final ValueChanged<double>? onBetSize;
 
   /// Otherwise the last options stay up, faded, until there is a new choice.
   final bool enabled;
@@ -104,39 +111,34 @@ class ActionBar extends StatefulWidget {
 
 /// What the hero can do right now.
 class _Options {
-  _Options(HoldemHand hand, double openSize)
+  _Options(HoldemHand hand, double openSize, double betSize)
       : spot = (hand, hand.street, hand.currentBet),
         low = hand.minRaiseTo(hero),
         high = hand.maxRaiseTo(hero),
         toCall = hand.toCall(hero),
         canRaise = hand.canRaise(hero),
         bigBlind = hand.bigBlind,
+        currentBet = hand.currentBet,
+        pot = hand.pot + hand.toCall(hero),
         opening = hand.currentBet == 0 {
-    final unraised = hand.street == Street.preflop &&
+    unraised = hand.street == Street.preflop &&
         hand.currentBet == hand.bigBlind;
     firstIn = unraised && !hand.events.any((e) => e.kind == EventKind.call);
-    int pot(double f) =>
-        hand.currentBet + ((hand.pot + toCall) * f).round();
     presets = unraised
         ? [
             for (final size in _openSizes)
               ('$size BB', (bigBlind * size).round()),
           ]
-        : [
-            ('⅓ pot', pot(1 / 3)),
-            ('½ pot', pot(.5)),
-            ('¾ pot', pot(.75)),
-            ('Pot', pot(1)),
-          ];
-    final legal = presets.where((p) => fits(p.$2)).toList();
-    start = firstIn
-        ? (bigBlind * openSize).round().clamp(low, high)
-        : legal.length > 1
-            ? legal[1].$2
-            : legal.isEmpty
-                ? low
-                : high;
+        : [for (final (label, part) in _potSizes) (label, ofPot(part))];
+    final size = firstIn
+        ? (bigBlind * openSize).round()
+        : unraised
+            ? bigBlind * 3
+            : ofPot(betSize);
+    start = size.clamp(low, max(low, high));
   }
+
+  int ofPot(double part) => currentBet + (pot * part).round();
 
   bool fits(int to) => to >= low && to < high;
 
@@ -147,7 +149,12 @@ class _Options {
   final int toCall;
   final bool canRaise;
   final int bigBlind;
+  final int currentBet;
+
+  /// Once the hero has called.
+  final int pot;
   final bool opening;
+  late final bool unraised;
   late final bool firstIn;
   late final List<(String, int)> presets;
 
@@ -156,7 +163,8 @@ class _Options {
 }
 
 class _ActionBarState extends State<ActionBar> {
-  late _Options _now = _Options(widget.hand, widget.openSize);
+  late _Options _now =
+      _Options(widget.hand, widget.openSize, widget.betSize);
   int? _picked;
   int get _to => _picked ?? _now.start;
 
@@ -165,7 +173,7 @@ class _ActionBarState extends State<ActionBar> {
     super.didUpdateWidget(old);
     if (!widget.enabled) return;
     final spot = _now.spot;
-    _now = _Options(widget.hand, widget.openSize);
+    _now = _Options(widget.hand, widget.openSize, widget.betSize);
     if (_now.spot != spot) _picked = null;
   }
 
@@ -197,7 +205,17 @@ class _ActionBarState extends State<ActionBar> {
   }
 
   void _act(PlayerAction action) {
-    if (action.move == Move.raise) _picked = action.to;
+    if (action.move == Move.raise) {
+      if (_picked != null && !_now.unraised && action.to < _now.high) {
+        // Chips are rounded here too.
+        widget.onBetSize?.call(_potSizes
+                .where((size) => _now.ofPot(size.$2) == action.to)
+                .firstOrNull
+                ?.$2 ??
+            (action.to - _now.currentBet) / _now.pot);
+      }
+      _picked = action.to;
+    }
     if (action.move == Move.raise && _now.firstIn && action.to < _now.high) {
       // Chips are rounded, so a button's own size is more exact.
       final bb = _now.bigBlind;

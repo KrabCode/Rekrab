@@ -396,11 +396,23 @@ class TableScreen extends StatelessWidget {
           child: showing ? _shown(h, seat, at) : _portrait(h, seat, at),
         ),
         // The cards need all of the portrait, and the bets are gone.
-        if (showing && type != null)
+        if (showing)
           Positioned.fromRect(
             rect: Rect.fromCenter(
-                center: at.bets[seat], width: 80, height: 28),
-            child: Center(child: TypeChip(type)),
+                center: at.bets[seat], width: at.betWidth, height: 28),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  spacing: 4,
+                  children: [
+                    if (preflopRaiser(h.events) == seat) const PfrChip(),
+                    if (type != null) TypeChip(type),
+                    if (h.button == seat) const DealerButton(size: 20),
+                  ],
+                ),
+              ),
+            ),
           ),
       ],
       if (seat != hero)
@@ -702,6 +714,8 @@ class TableScreen extends StatelessWidget {
           onAction: game.choose,
           openSize: game.openSize,
           onOpenSize: game.setOpenSize,
+          betSize: game.betSize,
+          onBetSize: game.setBetSize,
           enabled: game.heroToAct || game.canQueue,
           waiting: !game.heroToAct || game.queued != null,
           queued: game.queued,

@@ -39,7 +39,7 @@ void main() {
                 board: [],
                 pot: 40,
                 toCall: 15,
-                chosen: 'Raise to 170',
+                chosen: 'Raise to 17000',
                 best: 'Raise to 133',
                 grade: Grade.mistake,
                 reason: "46% equity, 27% needed to call. Villain's later bets "
@@ -49,7 +49,7 @@ void main() {
                   OptionValue('Call 15', -22),
                   OptionValue('Raise to 133', 30),
                   OptionValue('Raise to 152', -130),
-                  OptionValue('Raise to 170', -244),
+                  OptionValue('Raise to 17000', -9244),
                 ],
               ));
       await tester.pumpWidget(RepaintBoundary(
@@ -68,6 +68,12 @@ void main() {
       final bars = tester.getRect(find.byType(EvBars));
       final text = tester.getRect(find.textContaining('46% equity'));
       expect(bars.overlaps(text), isFalse);
+      for (final cut in ['Raise to 17000', '-9244']) {
+        final whole = tester.renderObject<RenderParagraph>(find.descendant(
+            of: find.byType(EvBars), matching: find.text(cut)));
+        expect(whole.size.width,
+            greaterThanOrEqualTo(whole.getMaxIntrinsicWidth(double.infinity)));
+      }
       final paragraph = tester
           .renderObject<RenderParagraph>(find.textContaining('46% equity'));
       expect(paragraph.didExceedMaxLines, isFalse);
