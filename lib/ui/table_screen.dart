@@ -593,16 +593,10 @@ class TableScreen extends StatelessWidget {
               ? RefillButton(
                   queued: game.rebuyQueued,
                   onPressed: game.rebuy,
-                  icon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.vertical_align_top,
-                          size: 15,
-                          semanticLabel:
-                              'Re-buy, ${caption(t('Up to {}', [game.fullBuyIn]), game.rebuyQueued)}'),
-                      const PokerChip(25, size: 14),
-                    ],
-                  ),
+                  icon: Icon(Icons.vertical_align_top,
+                      size: 24,
+                      semanticLabel:
+                          'Re-buy, ${caption(t('Up to {}', [game.fullBuyIn]), game.rebuyQueued)}'),
                 )
               : const SizedBox(),
     );

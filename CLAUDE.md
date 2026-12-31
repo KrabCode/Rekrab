@@ -49,7 +49,7 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 - Buy-in is 100 big blinds, or the whole bankroll if that is less. The crab
   refills the bankroll to 1000 and only shows below 1000. Re-buy tops up the
   table stack and shows when the bankroll is 1000 or more. Both are small icons next
-  to the chip count, a crab and a chip with an arrow up to a line, with a ring while they wait for the hand to end.
+  to the chip count, a crab and an arrow up to a line, with a ring while they wait for the hand to end.
   The menu says "Refill chips" next to the crab. A setting refills
   after every hand, which does not count as a Rekrab in the graph.
 - Numbers from 10000 on are short, like 10.4k. The action bar, where you pick an
