@@ -252,7 +252,8 @@ class _ActionBarState extends State<ActionBar> {
                   IgnorePointer(ignoring: !_now.canRaise, child: _sizing()),
                   usable: _now.canRaise),
             ),
-            const SizedBox(height: 8),
+            // The amount above the slider needs the room more.
+            if (widget.stacked) const SizedBox(height: 8),
             Row(
               children: [
                 _button(

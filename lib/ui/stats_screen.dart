@@ -9,11 +9,12 @@ import '../game/stats.dart';
 import '../l10n.dart';
 import 'back_link.dart';
 import 'canvas.dart';
+import 'mouse_navigation.dart';
 import 'review_screen.dart';
 import 'theme.dart';
 
 void openStats(BuildContext context, Game game) => Navigator.push(context,
-    MaterialPageRoute<void>(builder: (_) => StatsScreen(game: game)));
+    ScreenRoute(builder: (_) => StatsScreen(game: game)));
 
 class StatsScreen extends StatelessWidget {
   const StatsScreen({super.key, required this.game});

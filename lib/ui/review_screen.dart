@@ -10,6 +10,7 @@ import 'canvas.dart';
 import 'ev_bars.dart';
 import 'hand_log.dart';
 import 'mini_table.dart';
+import 'mouse_navigation.dart';
 import 'playing_card.dart';
 import 'theme.dart';
 
@@ -27,7 +28,7 @@ void openReview(BuildContext context, Game game,
   final shown = hands ?? List.of(game.history);
   Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      ScreenRoute(
           builder: (_) =>
               ReviewScreen(
                   game: game, hands: shown, hand: hand, decision: decision)));

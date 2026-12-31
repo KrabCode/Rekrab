@@ -129,8 +129,11 @@ class Game extends ChangeNotifier {
   /// Keeps Bluetooth headphones from dozing off at the table.
   bool keepAwake = false;
 
-  /// The last raise used to open the pot, in big blinds.
-  double openSize = 3;
+  static const _openSize = 3.0;
+
+  /// The last raise used to open the pot, in big blinds. Lasts until the hero
+  /// sits down again.
+  double openSize = _openSize;
 
   /// How many times faster than normal the table plays.
   double speed = 1;
@@ -411,6 +414,7 @@ class Game extends ChangeNotifier {
     _button = _random.nextInt(6);
     sessionHands = 0;
     sessionNet = 0;
+    openSize = _openSize;
     hand = null;
     deal();
   }
@@ -726,7 +730,6 @@ class Game extends ChangeNotifier {
         'autoUpdate': autoUpdate,
         'effort': effort.name,
         'keepAwake': keepAwake,
-        'openSize': openSize,
         'gameSpeed': speed,
         'resultPause': resultPause,
         'handNumber': _handNumber,
@@ -769,7 +772,6 @@ class Game extends ChangeNotifier {
     autoUpdate = j['autoUpdate'] as bool? ?? false;
     effort = Effort.values.asNameMap()[j['effort']] ?? Effort.standard;
     keepAwake = j['keepAwake'] as bool? ?? false;
-    openSize = (j['openSize'] as num? ?? 3).toDouble();
     // Until 1.0.39 the usual speed was called 1.5, and 1 was the default.
     final old = (j['speed'] as num? ?? 1).toDouble();
     speed = (j['gameSpeed'] as num?)?.toDouble() ??

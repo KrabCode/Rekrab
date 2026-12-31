@@ -159,6 +159,8 @@ hand or in the review afterwards. See `README.md` for the folder layout.
 
 ## Keys
 
+- The mouse's back and forward buttons work on review, settings and stats, which open
+  as a `ScreenRoute`. They never leave the table or close a dialog. Browsers use their own.
 - `lib/game/keybinds.dart` has them all, and the settings change them. They go
   by the place on the keyboard, so they work in every layout. The runner only
   switches full screen when Dart asks it to.

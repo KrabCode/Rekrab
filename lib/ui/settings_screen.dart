@@ -11,6 +11,7 @@ import '../l10n.dart';
 import 'back_link.dart';
 import 'canvas.dart';
 import 'keys_dialog.dart';
+import 'mouse_navigation.dart';
 import 'name_field.dart';
 import 'theme.dart';
 import 'update_button.dart';
@@ -18,7 +19,7 @@ import 'update_button.dart';
 void openSettings(BuildContext context, Game game, [Updater? updater]) =>
     Navigator.push(
         context,
-        MaterialPageRoute<void>(
+        ScreenRoute(
             builder: (_) => SettingsScreen(game: game, updater: updater)));
 
 /// With the time it was built. Only `tool/web.ps1` sets it.

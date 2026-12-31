@@ -462,7 +462,6 @@ void main() {
       ..setAlwaysOnTop(true)
       ..setOpacity(0)
       ..setAutoUpdate(true)..setKeepAwake(true)
-      ..setOpenSize(2.5)
       ..setEffort(Effort.medium)
       ..setStakes(2)
       ..stack = 700
@@ -487,9 +486,21 @@ void main() {
       expect(g.opacity, minOpacity);
       expect(g.autoUpdate, isTrue);
       expect(g.keepAwake, isTrue);
-      expect(g.openSize, 2.5);
       expect(g.stakesIndex, 2);
     }
+  });
+
+  test('the last opening size is forgotten at a new table', () {
+    final game = Game(save: SaveFile('${dir.path}/save.json'))
+      ..sitDown()
+      ..setOpenSize(5);
+    expect(game.openSize, 5);
+    game
+      ..leave()
+      ..setStakes(2)
+      ..sitDown();
+    expect(game.openSize, 3);
+    game.leave();
   });
 
   test('a broken save is set aside, not overwritten', () {

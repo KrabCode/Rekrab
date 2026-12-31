@@ -12,6 +12,7 @@ import 'game/sounds.dart';
 import 'game/updater.dart';
 import 'game/window.dart';
 import 'ui/lobby_screen.dart';
+import 'ui/mouse_navigation.dart';
 import 'ui/theme.dart';
 import 'ui/zoom.dart';
 
@@ -57,18 +58,29 @@ Future<Updater?> _updater(Game game, bool failed) async {
   );
 }
 
-class RekrabApp extends StatelessWidget {
+class RekrabApp extends StatefulWidget {
   const RekrabApp({super.key, required this.game, this.updater});
 
   final Game game;
   final Updater? updater;
 
   @override
+  State<RekrabApp> createState() => _RekrabAppState();
+}
+
+class _RekrabAppState extends State<RekrabApp> {
+  final _mouse = MouseNavigation();
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Rekrab',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        builder: (_, child) => Zoom(game: game, child: child!),
-        home: LobbyScreen(game: game, updater: updater),
+        navigatorObservers: [_mouse],
+        builder: (_, child) => Listener(
+          onPointerDown: _mouse.onPointerDown,
+          child: Zoom(game: widget.game, child: child!),
+        ),
+        home: LobbyScreen(game: widget.game, updater: widget.updater),
       );
 }
