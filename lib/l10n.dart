@@ -73,6 +73,14 @@ const words = <String, (String, String)>{
     'Kouče jde v nastavení vypnout.',
     'Тренера можна вимкнути в налаштуваннях.'
   ),
+  'The winnings graph counts all your hands, also after a Rekrab.': (
+    'Graf výher počítá všechny tvoje handy, i po Rekrabu.',
+    'Графік виграшів рахує всі твої роздачі, навіть після Rekrab.'
+  ),
+  'The buttons in the top right corner line up with the text next to them.': (
+    'Tlačítka vpravo nahoře jsou zarovnaný s textem vedle.',
+    'Кнопки вгорі праворуч вирівняні з текстом поруч.'
+  ),
   'What is new shows up here after an update.': (
     'Po aktualizaci se tu ukážou novinky.',
     'Після оновлення тут з’являтимуться новини.'

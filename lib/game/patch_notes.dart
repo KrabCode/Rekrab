@@ -4,6 +4,13 @@ import 'updater.dart' show isNewer;
 /// an entry, translated in l10n.dart.
 const patchNotes = <(String, List<String>)>[
   (
+    '1.6.1',
+    [
+      'The winnings graph counts all your hands, also after a Rekrab.',
+      'The buttons in the top right corner line up with the text next to them.',
+    ]
+  ),
+  (
     '1.6.0',
     [
       'The coach can be turned off in the settings.',
