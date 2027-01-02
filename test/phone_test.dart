@@ -108,6 +108,17 @@ void main() {
 
       expect(find.byType(TypeChip), findsNWidgets(5));
 
+      final leave = tester.getRect(find.text(t('Leave table')));
+      final open = tester.getRect(
+          find.text(t(tall ? 'Review' : 'Review hands')).last);
+      for (final icon in [
+        Icons.fullscreen, Icons.emoji_events, Icons.settings, //
+      ]) {
+        final rect = tester.getRect(find.byIcon(icon));
+        expect(rect.center.dy, closeTo(leave.center.dy, 1.5));
+        expect(rect.left, greaterThan(open.right + 6));
+      }
+
       // The buttons are inside the screen.
       final bar = tester.getRect(find.byType(ActionBar));
       expect((Offset.zero & size).contains(bar.bottomRight), isTrue);

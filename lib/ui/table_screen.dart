@@ -146,7 +146,8 @@ class TableScreen extends StatelessWidget {
                       (game.grading || game.decisions.isNotEmpty)),
         ),
         Positioned(top: 0, left: 0, right: 0, height: at.tall ? 84 : 56, child: at.tall ? _tallTop(context) : _top(context)),
-        SettingsButton(game, updater),
+        // Level with the text next to it.
+        SettingsButton(game, updater, top: at.tall ? 0 : 4),
         if (h != null) ...[
           if (!h.finished)
             _inPot(at, ChipPiles(h.pot, label: _potText(h), single: at.tall))

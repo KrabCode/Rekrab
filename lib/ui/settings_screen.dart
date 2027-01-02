@@ -29,16 +29,18 @@ const _browserVersion = String.fromEnvironment('VERSION');
 /// In the same corner of every screen that has it, next to the achievements and
 /// the button for full screen in browsers.
 class SettingsButton extends StatelessWidget {
-  const SettingsButton(this.game, this.updater, {super.key});
+  const SettingsButton(this.game, this.updater, {super.key, this.top = 4});
 
-  static double get width => canFillScreen ? 126 : 86;
+  static double get width => canFillScreen ? 142 : 94;
+
+  final double top;
 
   final Game game;
   final Updater? updater;
 
   @override
   Widget build(BuildContext context) => Positioned(
-        top: 4,
+        top: top,
         right: 6,
         child: Row(
           children: [
