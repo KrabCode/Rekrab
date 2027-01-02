@@ -297,6 +297,7 @@ void main() {
     expect(game.stack, 1000);
     expect(find.byType(CrabButton), findsNothing);
     expect(find.byType(WinningsChart), findsOneWidget);
+    expect(find.text('${game.nets.length} hands'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
 
     await tester.tap(find.byIcon(Icons.settings));

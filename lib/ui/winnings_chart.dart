@@ -61,7 +61,7 @@ class _WinningsChartState extends State<WinningsChart> {
                 child: Text('Rekrab',
                     style: TextStyle(fontSize: 13, color: crabRed)),
               ),
-            Text(hovered == null ? handCount(at - start) : t('Hand {}', [at]),
+            Text(hovered == null ? handCount(last) : t('Hand {}', [at]),
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(width: 12),
             Text(signed(total),
